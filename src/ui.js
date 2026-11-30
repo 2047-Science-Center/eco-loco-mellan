@@ -274,12 +274,10 @@ let expanded = null;
 // Motorns selectCard är alltid den auktoritativa gränsen oavsett UI.
 const flerByggen = () => { const cap = E()?.cfg?.maxBuildsPerYear; return cap == null || cap > 1; };
 let voteOpenFor = null;
-// 3 s klick-lås på röst-knapparna när en omröstning/dilemma dyker upp (undviker ström-klick som röstar).
-let voteLockUntil = 0;
-function armVoteLock() {
-  voteLockUntil = Date.now() + 3000;
-  const b = $('vote-btns'); if (b) { b.classList.add('clicklock'); setTimeout(() => b.classList.remove('clicklock'), 3000); }
-}
+// 3 s klick-lås BARA på det som poppar upp: ja/nej-erbjudandet och spelledarens A/B-dilemma mitt i byggfasen
+// (så att ett ström-klick inte röstar). Politik och dilemman i örådet har inget lås (Klara 2026-11-30).
+let erbjudandeLastTill = 0, dilemmaOppnad = 0;
+const spelledarDilemma = id => !!E()?.getState()?.gmDecisionsUsed?.includes(id);
 let klarLag = new Set();   // lag som tryckt AVSLUTA denna runda (online)
 const queue = [];
 let running = false;
@@ -1504,7 +1502,6 @@ function propKons(type) {
 }
 function openVoteModal(p) {
   voteOpenFor = p;
-  armVoteLock();   // 3 s innan rösten går att trycka
   $('vote-btns').classList.remove('dilemma'); $('votestat').classList.remove('dilemma');   // ja/nej → grön/röd
   $('btn-nej').innerHTML = 'NEJ';                                                           // återställ efter ev. dilemma (B — …)
   // Händelse-frestelse (typ:'event', t.ex. sponsrat): varje lag väljer själv, ingen 3/4-grind.
@@ -1581,7 +1578,8 @@ function renderDilemmaVotes() {   // lag-pluttar: blå=A / guld=B / grå=ej rös
   $('dz-foot').innerHTML = `<div class="dz-votes">${dots}</div>${dilemmaPicked ? '' : `<div class="dz-hint">Flest röster vinner</div>`}`;
 }
 function dilemmaVoteClick(choice) {
-  if (Date.now() < voteLockUntil || dilemmaPicked) return;   // 3 s klick-lås; en röst per spelare
+  if (dilemmaPicked) return;   // en röst per spelare
+  if (spelledarDilemma(dilemmaVote?.id) && Date.now() < dilemmaOppnad + 3000) return;
   audio.play('vote');
   game.vote(choice);
   dilemmaPicked = choice;
@@ -1589,8 +1587,8 @@ function dilemmaVoteClick(choice) {
 }
 function openDilemmaModal(p) {
   dilemmaVote = p; dilemmaPicked = null; dzResolved = false;
+  dilemmaOppnad = Date.now();
   dzVotedSet.clear();
-  armVoteLock();   // 3 s innan valen går att trycka
   voteOpenFor = { type: 'dilemma' };
   const img = $('dz-img'), fallback = 'assets/event_tundra_major.png';
   img.onerror = () => { img.onerror = null; img.src = fallback; };   // dilemma-bild saknas → platshållare
@@ -1630,7 +1628,7 @@ function renderSponsratVotes() {
   $('dz-foot').innerHTML = `<div class="dz-votes">${dots}</div>${sponsratPicked !== null ? '' : `<div class="dz-hint">Varje lag väljer själv</div>`}`;
 }
 function sponsratVoteClick(yes) {
-  if (Date.now() < voteLockUntil || sponsratPicked !== null) return;
+  if (Date.now() < erbjudandeLastTill || sponsratPicked !== null) return;
   audio.play('vote');
   game.vote(yes);
   sponsratPicked = yes ? 'JA' : 'NEJ';
@@ -1638,7 +1636,7 @@ function sponsratVoteClick(yes) {
 }
 function openSponsratModal(p) {
   sponsratVote = p; sponsratPicked = null; dilemmaVote = null; dzResolved = false;
-  armVoteLock();
+  erbjudandeLastTill = Date.now() + 3000;
   voteOpenFor = p;
   const ev = p.event || {};
   const img = $('dz-img'), fallback = 'assets/event_stad_major.png';
@@ -1654,7 +1652,6 @@ function openSponsratModal(p) {
 $('btn-ja').addEventListener('click', () => humanVote(dilemmaVote ? 'A' : true));
 $('btn-nej').addEventListener('click', () => humanVote(dilemmaVote ? 'B' : false));
 function humanVote(choice) {
-  if (Date.now() < voteLockUntil) return;             // 3 s klick-lås — hinner uppfatta omröstningen först
   audio.play('vote');
   game.vote(choice);                                  // ja/nej (bool) eller A/B (sträng)
   $('vote-btns').style.display = 'none';
@@ -2850,18 +2847,14 @@ async function runCoachOnboarding(myLag) {
 
 // Spelar-start = ALLTID utan spelledare (selfplay). Spelledar-läget styrs från spelledar-pulten
 // (den kan ta över riggen/prisutdelningen när som helst) — spelarna väljer det inte i lobbyn.
-// Paus (spelledare): fryser BARA spelmotorn — ambiencen i riggen fortsätter spela.
-$('btn-paus')?.addEventListener('click', () => game.pause());
-$('ov-paus')?.addEventListener('click', () => game.pause());
+// Paus styrs BARA från spelledarpulten (Klara 2026-11-30): spelskärmarna har ingen knapp, de visar bara pausläget.
 game.on('paused', m => {
   const manual = !!m.paused;          // MANUELL spelledarpaus → visa "Spelet är pausat"-overlayen
   const any = manual || !!m.auto;     // händelse-/dilemma-paus (auto): frys men visa INGEN overlay
   uiPaused = any;                     // fryser award-popupens auto-nedräkning vid ALL paus
   $('ov-paus')?.classList.toggle('open', manual);   // overlay BARA vid manuell paus (ej händelse-/dilemmapaus)
-  $('btn-paus')?.classList.toggle('aktiv', manual);
 });
-game.on('start',   () => { const pb = $('btn-paus'); if (pb) pb.style.display = ''; });
-game.on('gameEnd', () => { const pb = $('btn-paus'); if (pb) pb.style.display = 'none'; $('ov-paus')?.classList.remove('open'); });
+game.on('gameEnd', () => $('ov-paus')?.classList.remove('open'));
 
 $('btn-start').addEventListener('click', async () => {
   audio.unlock();
