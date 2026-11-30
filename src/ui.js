@@ -1964,12 +1964,19 @@ function doljTrailer() {
   if (!introFoljer) { ov.style.transition = 'opacity 1.4s ease-in-out'; ov.style.opacity = 0; }
   trailerRiv = setTimeout(rivTrailer, TRAILER_UTTONING_MS);
 }
+// Filmens iframe navigeras med location.replace → INGEN post i fönstrets historik. (ram.src= / removeAttribute('src')
+// lägger till en post; har fönstret > 1 post vägrar Chromium window.close() → den dolda kiosk-avsluta-knappen i
+// vänstra hörnet (src/kiosk-exit.js) slutade fungera efter första introfilmen.)
+function ramNavigera(ram, url) {
+  try { ram.contentWindow.location.replace(url); }
+  catch { ram.src = url; }   // nödfall (ska inte hända: samma ursprung)
+}
 function rivTrailer() {
   clearTimeout(trailerRiv); trailerRiv = null;
   const v = $('trailer-video');
   try { v.pause?.(); } catch {}
   const ram = $('trailer-ram');
-  if (ram) { ram.removeAttribute('src'); ram.style.display = 'none'; }   // stoppa HTML-filmen helt
+  if (ram) { ramNavigera(ram, 'about:blank'); ram.style.display = 'none'; }   // stoppa HTML-filmen helt
   const ov = $('ov-trailer');
   ov.classList.remove('open'); ov.style.transition = ''; ov.style.opacity = '';
 }
@@ -1985,7 +1992,7 @@ game.on('trailer', p => {
     $('trailer-video').style.display = 'none'; $('trailer-fallback').style.display = 'none';
     const startAt = Number(p?.start_at) || (Date.now() + 1500);
     ram.style.display = '';
-    ram.src = `${src}${src.includes('?') ? '&' : '?'}start_at=${startAt}`;
+    ramNavigera(ram, `${src}${src.includes('?') ? '&' : '?'}start_at=${startAt}`);
   } else {
     const v = videoEllerFallback('trailer-video', 'trailer-fallback', src);   // saknas klippet → placeholder
     if (v) {
