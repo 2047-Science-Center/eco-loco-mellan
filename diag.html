@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eco Loco — versionsdiagnostik</title>
+<style>
+  :root{ color-scheme:dark; } *{box-sizing:border-box;}
+  body{margin:0;background:#0f120d;color:#e9e4d6;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:18px 22px 50px;}
+  h1{font-size:18px;margin:0 0 2px;} .sub{color:#9aa08c;font-size:12.5px;margin:0 0 16px;}
+  .grid{display:grid;grid-template-columns:200px 1fr;gap:4px 14px;font-size:13.5px;max-width:720px;}
+  .grid .k{color:#9aa08c;} .grid .v{font-family:ui-monospace,Menlo,monospace;}
+  .card{background:#14120e;border:1px solid #2a301f;border-radius:12px;padding:14px 16px;margin-bottom:16px;}
+  .ok{color:#3DD68C;} .warn{color:#F0875B;font-weight:700;} .bad{color:#F0564B;font-weight:800;}
+  table{border-collapse:collapse;width:100%;font-size:13px;margin-top:4px;}
+  th,td{border:1px solid #2a301f;padding:5px 9px;text-align:left;} th{color:#9aa08c;font-weight:600;}
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:700;}
+  .pill.ok{background:rgba(61,214,140,.15);color:#3DD68C;} .pill.bad{background:rgba(240,86,75,.15);color:#F0564B;}
+  .banner{border-radius:10px;padding:10px 14px;margin-bottom:14px;font-weight:700;}
+  .banner.ok{background:rgba(61,214,140,.12);color:#3DD68C;border:1px solid #2f6b4a;}
+  .banner.bad{background:rgba(240,86,75,.12);color:#F0564B;border:1px solid #7a3630;}
+  code{color:#cfe7ee;}
+</style>
+</head>
+<body>
+  <h1>Versionsdiagnostik</h1>
+  <p class="sub">Pollar <code>/version</code> varje 2 s. Kör mot server-NUC:en (där spelet levereras ifrån). <span id="host"></span></p>
+  <div id="banner"></div>
+  <div class="card"><div style="font-weight:700;margin-bottom:8px">Central server</div><div class="grid" id="srv"></div></div>
+  <div class="card"><div style="font-weight:700;margin-bottom:8px">Anslutna spelbänkar <span id="ccount" class="sub"></span></div>
+    <table id="clients"><thead><tr><th>Lag</th><th>Klient-build</th><th>Matchar servern?</th><th>Online</th><th>Senast ansluten</th></tr></thead><tbody></tbody></table>
+    <p class="sub" id="cempty" style="display:none">Inga klienter anslutna.</p>
+  </div>
+<script>
+const host = location.origin;
+document.getElementById('host').textContent = host;
+const row = (k,v,cls='') => `<div class="k">${k}</div><div class="v ${cls}">${v}</div>`;
+async function tick(){
+  let d; try { d = await (await fetch('/version',{cache:'no-store'})).json(); }
+  catch(e){ document.getElementById('banner').innerHTML = `<div class="banner bad">✖ Når inte servern (${host}/version) — kör den? rätt IP?</div>`; return; }
+  // banner: körande vs installerad kod
+  const warns = [];
+  if (d.codeChanged) warns.push(`Servern kör en ÄLDRE commit (<code>${d.bootCommit}</code>) än den installerade (<code>${d.diskCommit}</code>) → <b>starta om server-tjänsten</b>.`);
+  if (d.clientHashChanged) warns.push('Klientfilerna på disk har ändrats sedan serverstart (nya filer serveras, men servern själv kör gammal kod tills omstart).');
+  const staleClients = (d.clients||[]).filter(c=>c.build && !c.match);
+  if (staleClients.length) warns.push(`${staleClients.length} bänk(ar) kör GAMMAL cachad kod (bygg-hash ≠ serverns) → <b>ladda om den/de skärmarna</b>.`);
+  document.getElementById('banner').innerHTML = warns.length
+    ? `<div class="banner bad">⚠ ${warns.join('<br>')}</div>`
+    : `<div class="banner ok">✓ Servern kör installerad kod och alla anslutna bänkar matchar.</div>`;
+  // server-block
+  const s = document.getElementById('srv');
+  s.innerHTML =
+    row('Repo', d.repo) + row('Branch', d.branch) +
+    row('Commit (körande / disk)', `${d.bootCommit} / ${d.diskCommit}`, d.codeChanged?'warn':'ok') +
+    row('Klient-hash (körande / disk)', `${d.bootClientHash} / ${d.diskClientHash}`, d.clientHashChanged?'warn':'ok') +
+    row('Serverstart', new Date(d.serverStarted).toLocaleString('sv-SE')) +
+    row('Variant (nästa / pågående)', `${d.selectedVariant} / ${d.runningVariant ?? '—'}`) +
+    row('Mode (vald variant)', d.variantMode) +
+    row('Spel igång?', d.started ? 'ja' : 'nej (lobby)') + row('Fas', d.phase ?? '—') + row('Node', d.node);
+  // klienter
+  const tb = document.querySelector('#clients tbody');
+  const cs = d.clients || [];
+  document.getElementById('ccount').textContent = `(${cs.length})`;
+  document.getElementById('cempty').style.display = cs.length ? 'none' : 'block';
+  document.getElementById('clients').style.display = cs.length ? '' : 'none';
+  tb.innerHTML = cs.map(c=>{
+    const m = c.build==null ? '<span class="sub">— (rapporterar ej)</span>'
+      : c.match ? '<span class="pill ok">matchar</span>' : '<span class="pill bad">GAMMAL KOD</span>';
+    return `<tr><td>${c.lag ?? '<span class="sub">(åskådare)</span>'}</td><td class="v">${c.build ?? '—'}</td><td>${m}</td><td>${c.online?'ja':'nej'}</td><td class="sub">${c.seen? new Date(c.seen).toLocaleTimeString('sv-SE'):'—'}</td></tr>`;
+  }).join('');
+}
+tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>

@@ -11,7 +11,9 @@
 // Offline/LAN-först: inga externa beroenden i drift utöver den vendrade ws-modulen.
 
 import http from 'node:http';
-import { readFileSync, existsSync, statSync, createReadStream } from 'node:fs';
+import { readFileSync, existsSync, statSync, createReadStream, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { execSync } from 'node:child_process';
 import { join, extname, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -77,6 +79,40 @@ const ROOT = join(fileURLToPath(import.meta.url), '..', '..');
 const manifest = JSON.parse(readFileSync(join(ROOT, 'spec', 'assets.json')));
 const basename = s => String(s).split('/').pop();   // 'assets/audio/rigg/x.mp3' → 'x.mp3' (rigg-ljud-id)
 
+// ─── Versionsdiagnostik (2026-11-27): installerad (disk) vs körande (boot) kod + per klient ───
+function gitInfo() {
+  try {
+    const g = c => execSync(c, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    return { commit: g('git rev-parse --short HEAD'), branch: g('git rev-parse --abbrev-ref HEAD'),
+             remote: g('git remote get-url origin').replace(/\.git$/, '') };
+  } catch { return { commit: 'okänd', branch: '?', remote: '?' }; }
+}
+// sha av klientbunten (det klienten FAKTISKT laddar) → ändras när någon klientfil ändras.
+function clientHash() {
+  const h = createHash('sha256');
+  const add = rel => { const full = join(ROOT, rel); if (!existsSync(full)) return;
+    if (statSync(full).isDirectory()) { for (const n of readdirSync(full).sort()) add(rel + '/' + n); }
+    else if (/\.(js|html|css)$/.test(rel)) h.update(rel).update(readFileSync(full)); };
+  for (const f of ['spel.html', 'spelledare.html', 'src', 'spec/content', 'spec/config', 'spec/engine.js', 'spec/effects.js', 'spec/systems']) add(f);
+  return h.digest('hex').slice(0, 12);
+}
+const BOOT = { ...gitInfo(), clientHash: clientHash(), started: new Date().toISOString() };
+function versionInfo() {
+  const disk = gitInfo(), dh = clientHash();
+  const clients = [...wss.clients].map(ws => ({
+    lag: ws._lag ?? null, build: ws._build ?? null, online: ws._online ?? true,
+    seen: ws._seen ?? null, match: (ws._build ?? null) === dh,
+  }));
+  return {
+    repo: BOOT.remote, branch: BOOT.branch, node: process.version,
+    bootCommit: BOOT.commit, diskCommit: disk.commit, codeChanged: BOOT.commit !== disk.commit,
+    bootClientHash: BOOT.clientHash, diskClientHash: dh, clientHashChanged: BOOT.clientHash !== dh,
+    serverStarted: BOOT.started, selectedVariant, runningVariant, started, phase,
+    variantMode: (() => { try { return buildEngineConfig(manifest.config || {}, selectedVariant).mode; } catch { return '?'; } })(),
+    clients,
+  };
+}
+
 // ——— Statiska filer (så iPad/NUC bara behöver en URL) ———
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.css': 'text/css',
@@ -87,10 +123,25 @@ const httpServer = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ now_ms: Date.now() })); return;
   }
+  if (p === '/version') {   // versionsdiagnostik (server + anslutna klienter) — GM-panel/diag.html pollar denna
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(versionInfo(), null, 1)); return;
+  }
+  if (p === '/admin/reload') {   // internt: uppdaterings-skriptet ber anslutna skärmar ladda om sig (mjukt, ingen watchdog). Endast localhost.
+    const ip = req.socket.remoteAddress || '';
+    if (ip !== '127.0.0.1' && ip !== '::1' && !ip.startsWith('::ffff:127.')) { res.writeHead(403); res.end('endast lokalt'); return; }
+    broadcast({ type: 'reloadClients' });
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('reload skickat'); return;
+  }
   if (p === '/') p = '/spel.html';
   const file = join(ROOT, normalize(p).replace(/^([.][.][/\\])+/, ''));
   if (!file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) {
     res.writeHead(404); res.end('404'); return;
+  }
+  if (p === '/spel.html' || p === '/src/ui.js') {   // injicera build-stämpeln i HTML OCH huvudmodulen → klientens diagnostik följer FAKTISKT laddad JS (ny HTML + gammal cachad JS avslöjas)
+    const body = readFileSync(file, 'utf8').replace('__ECOBUILD__', clientHash());
+    res.writeHead(200, { 'Content-Type': MIME[extname(file)], 'Cache-Control': 'no-store, no-cache, must-revalidate' });
+    res.end(body); return;
   }
   const type = MIME[extname(file)] || 'application/octet-stream';
   const size = statSync(file).size;
@@ -1064,6 +1115,7 @@ wss.on('connection', ws => {
     switch (m.type) {
 
       case 'hello': {
+        ws._build = m.build ?? null; ws._online = true; ws._seen = new Date().toISOString();   // versionsdiagnostik: klientens laddade kod-hash
         if (m.lag && TEAMS.includes(m.lag) && (!claims[m.lag] || claims[m.lag] === 'bot' || claims[m.lag].readyState !== 1)) {
           const varBot = claims[m.lag] === 'bot';
           claims[m.lag] = ws; ws._lag = m.lag;

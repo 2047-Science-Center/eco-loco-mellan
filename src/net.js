@@ -26,7 +26,11 @@ export class ServerNet {
     return new Promise(resolve => {
       const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
       this.ws = new WebSocket(url);
-      this.ws.addEventListener('open', () => { this.connected = true; this._send({ type: 'hello', lag: wishLag }); });
+      this.ws.addEventListener('open', () => { this.connected = true;
+        // versionsdiagnostik: stämpeln ur den FAKTISKT laddade JS-koden (window.__ECO_BUILD, serverinjicerad i ui.js) → fångar gammal cachad JS. Meta i spel.html är fallback.
+        const build = (typeof window !== 'undefined' && window.__ECO_BUILD && window.__ECO_BUILD !== '__ECOBUILD__' && window.__ECO_BUILD)
+          || (typeof document !== 'undefined' && document.querySelector('meta[name=eco-build]')?.content) || null;
+        this._send({ type: 'hello', lag: wishLag, build }); });
       this.ws.addEventListener('message', e => {
         const m = JSON.parse(e.data);
         if (typeof m.phase === 'string') this.phase = m.phase;   // RUMS-FLÖDE: fasen bärs i varje send()
