@@ -213,6 +213,20 @@
       </div>
     </div>
 
+    <!-- Coach-iPad: AI-strategicoach för spelarna (vänster-station), egen server på 8790 -->
+    <div class="card compact" style="margin-bottom:14px">
+      <h2>COACH-iPad <span class="hint">— AI-strategicoach för spelarna (vänster-station)</span></h2>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <code id="coach-url" style="font-size:18px;font-weight:800;color:var(--gold);background:#000;padding:6px 12px;border-radius:8px;user-select:all">http://…:8790</code>
+        <span class="note" style="margin:0">Skriv in i Chrome på coach-iPaden (liggande). Startas med pulten; dör vid omladdning/uppdatering.</span>
+      </div>
+    </div>
+    <script>
+      // Coachen kör på samma maskin som pulten, port 8790. Visa .local-namnet om pulten
+      // öppnats via det (fin länk), annars värdens IP — alltid rätt för iPaden på samma nät.
+      try { document.getElementById('coach-url').textContent = 'http://' + location.hostname + ':8790'; } catch (e) {}
+    </script>
+
     <!-- Två tydliga grupper sida vid sida -->
     <div class="opgrid">
 
