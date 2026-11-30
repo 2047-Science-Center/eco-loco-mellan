@@ -1,4 +1,24 @@
 #!/usr/bin/env bash
-# oppna-pulten.sh — öppnar spelledar-pulten i webbläsaren (helskärm = tryck F11 själv).
-# Mål för skrivbordsknappen "Öppna spelledar-pulten". Körs bara meningsfullt på navet.
-xdg-open "http://localhost:8765/spelledare.html" >/dev/null 2>&1 &
+# oppna-pulten.sh — startar strateg-coachen (AI-strategicoach för coach-iPaden, port 8790) och öppnar
+# spelledar-pulten i webbläsaren (helskärm = tryck F11 själv).
+# Mål för skrivbordsknappen "Öppna spelledar-pulten" (installeras av installera-knappar.sh). Körs på navet.
+#
+# Coachen är INGEN alltid-på-tjänst (Klara 2026-11-30): den startas med pulten och får dö vid omstart/
+# uppdatering (uppdatera.sh stoppar den, så nästa pult-öppning kör ny kod). Redan igång → rörs inte.
+# Nyckeln ligger i strateg/server/.env (ALDRIG i git). Saknas .env svarar coachen ändå, men utan AI.
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+STRATEG="$REPO/strateg"
+LOGG="/tmp/eco-strateg.log"
+
+if [ -d "$STRATEG" ] && ! (ss -ltn 2>/dev/null | grep -q ':8790 '); then
+  if [ ! -d "$STRATEG/node_modules" ]; then        # första gången / ny maskin: hämta coachens beroenden
+    (cd "$STRATEG" && npm install --omit=dev >>"$LOGG" 2>&1)
+  fi
+  (cd "$STRATEG" && setsid nohup node server/index.js >>"$LOGG" 2>&1 </dev/null &)
+fi
+
+# Öppna pulten via maskinens .local-namn när det går → panelens COACH-iPad-ruta visar då en länk som
+# iPadsen kan skriva in (http://<namn>.local:8790) och som överlever IP-byte. Annars localhost.
+HOST="$(hostname).local"
+getent hosts "$HOST" >/dev/null 2>&1 || HOST="localhost"
+xdg-open "http://$HOST:8765/spelledare.html" >/dev/null 2>&1 &

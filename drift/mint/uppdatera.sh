@@ -92,6 +92,8 @@ if is_server; then
     echo "  ✓ servern svarar ($GIT_AFTER)"
   fi
   systemctl --user list-unit-files 2>/dev/null | grep -q '^eco-loco-hjarna' && { systemctl --user restart eco-loco-hjarna && echo "  ✓ rigg-hjärna omstartad"; }
+  # strateg-coachen (startas av pult-knappen, ingen tjänst) stoppas → nästa pult-öppning kör den nya koden
+  pkill -f "strateg/server/index.js" 2>/dev/null && echo "  ✓ strateg-coachen stoppad (startar igen när pulten öppnas)"
   # be anslutna bänkar ladda om sig (via reloadScreens; ingen watchdog behövs)
   sleep 3
   if [ -d "$REPO/node_modules/ws" ]; then
