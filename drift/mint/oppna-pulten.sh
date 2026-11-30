@@ -14,7 +14,8 @@ if [ -d "$STRATEG" ] && ! (ss -ltn 2>/dev/null | grep -q ':8790 '); then
   if [ ! -d "$STRATEG/node_modules" ]; then        # första gången / ny maskin: hämta coachens beroenden
     (cd "$STRATEG" && npm install --omit=dev >>"$LOGG" 2>&1)
   fi
-  (cd "$STRATEG" && setsid nohup node server/index.js >>"$LOGG" 2>&1 </dev/null &)
+  # full sökväg i kommandoraden → uppdatera.sh kan stoppa den med pkill -f "strateg/server/index.js"
+  (cd "$STRATEG" && setsid nohup node "$STRATEG/server/index.js" >>"$LOGG" 2>&1 </dev/null &)
 fi
 
 # Öppna pulten via maskinens .local-namn när det går → panelens COACH-iPad-ruta visar då en länk som
