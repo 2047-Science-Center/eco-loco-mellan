@@ -7,8 +7,7 @@
 // Byggnaderna är de beskurna stickersen (assets/bygg/<id>.png) med per-typ-ankare/proportion (src/bygg.js).
 // Kompositionen i KORTEN (markunderlag) är skild från detta — ändringar här rör inte korten.
 //
-// MEDVETET ORÖRT (per Klara 2026-11-27): TEAM_MARKERS och händelsebilder. Markörvärdena ligger kvar i den
-// GAMLA geografin (stad/tundra-hörnen är inte omkastade för nya kartan) — det är dokumenterat följdarbete (beslut.md).
+// MEDVETET ORÖRT (per Klara 2026-11-27): händelsebilderna.
 //
 // Koordinatsystem: kartbildens pixlar, 0–1448 × 0–1086. SVG:ns viewBox är något större för hav + markörer.
 
@@ -18,7 +17,9 @@ import { segment, placeForLoad } from './placering.js';
 import { GEO, buildingSrc } from './bygg.js';
 
 export const VIEW = { w: 1448, h: 1086 };                  // nya kartbildens mått
-const VB = { x: -150, y: -70, w: 1760, h: 1230 };          // viewBox med havsmarginal (rymmer markörerna)
+// viewBox beskuren tätt runt ön så den blir så stor som möjligt (Klara 2026-11-30, förslag B). Bredden följer
+// kartrutans proportion (≈1094×613) → lag-markörerna får plats i havet i hörnen.
+const VB = { x: -224, y: 18, w: 1904, h: 1066 };
 export const MAP_IMAGE = 'assets/karta-kandidat-4.png';
 const N_FIXED = 12;                                        // antal förberäknade byggplatser per område
 
@@ -37,9 +38,12 @@ const OUTLINE = [
   [497,142],[597,115],[697,101],[799,74],[922,35],[1049,52],[1167,108],[1313,163],[1390,288],[1424,431],
 ];
 
-// Lag-markörer i havet vid respektive hörn (badge + namn). ORÖRT per Klara (gamla geografin).
+// Lag-markörer i havet, i hörnet vid respektive område (nya geografin: Åker NV · Skog NÖ · Stad SV · Tundra SÖ).
+const MARK = 200;
+const MX = [VB.x + MARK / 2 + 20, VB.x + VB.w - MARK / 2 - 20];     // vänster · höger
+const MY = [VB.y + MARK / 2 + 34, VB.y + VB.h - MARK / 2 - 66];     // uppe · nere (namnet ligger under märket)
 const TEAM_MARKERS = {
-  aker: [-20, 130], skog: [1590, 170], stad: [1600, 800], tundra: [-20, 760],
+  aker: [MX[0], MY[0]], skog: [MX[1], MY[0]], stad: [MX[0], MY[1]], tundra: [MX[1], MY[1]],
 };
 
 // De fem ölägena → filter på ön + overlay + rök/gnistor. (Kartan ÄR öhälso-visningen.)
@@ -125,7 +129,8 @@ export function renderMap(container, { mode = 'neutralt', mapImage = MAP_IMAGE }
 
   const world = el('g'); // allt som tonas av öhälso-filtret
   svg.appendChild(world);
-  world.appendChild(el('rect', { x: VB.x, y: VB.y, width: VB.w, height: VB.h, fill: 'url(#sea)' }));
+  // havet ritas med marginal så det täcker rutan även om dess proportion avviker något från viewBoxen
+  world.appendChild(el('rect', { x: VB.x - 200, y: VB.y - 200, width: VB.w + 400, height: VB.h + 400, fill: 'url(#sea)' }));
 
   // svallring runt ön
   world.appendChild(el('polygon', {
@@ -148,8 +153,7 @@ export function renderMap(container, { mode = 'neutralt', mapImage = MAP_IMAGE }
   const buildLayer = el('g');
   world.appendChild(buildLayer);
 
-  // — Lag-markörer i havet (badge + namn) — ORÖRT —
-  const MARK = 156;
+  // — Lag-markörer i havet (badge + namn) —
   for (const [id, [x, y]] of Object.entries(TEAM_MARKERS)) {
     const g = el('g');
     g.innerHTML = logoSVG(id, MARK);
@@ -157,7 +161,7 @@ export function renderMap(container, { mode = 'neutralt', mapImage = MAP_IMAGE }
     badge.setAttribute('x', x - MARK / 2);
     badge.setAttribute('y', y - MARK / 2);
     const t = el('text', {
-      x, y: y + MARK / 2 + 26, 'text-anchor': 'middle', 'font-size': 26, 'font-weight': 800,
+      x, y: y + MARK / 2 + 34, 'text-anchor': 'middle', 'font-size': 32, 'font-weight': 800,
       fill: '#EFE8D6', 'letter-spacing': '2',
       style: 'paint-order: stroke; stroke: #1C4E60; stroke-width: 6px;',
     });
@@ -165,7 +169,7 @@ export function renderMap(container, { mode = 'neutralt', mapImage = MAP_IMAGE }
     g.appendChild(t);
     const area = AREAS.find(a => a.id === id);
     g.style.cursor = 'pointer';
-    g.addEventListener('click', ev => { ev.stopPropagation(); showTip({ x, y: y + 44 }, [
+    g.addEventListener('click', ev => { ev.stopPropagation(); showTip({ x, y: y < VB.y + VB.h / 2 ? y + MARK / 2 + 8 : y - MARK / 2 + 130 }, [   // uppe: rutan under namnet · nere: ovanför märket
       { t: area?.namn || id.toUpperCase(), size: 34, weight: 800, fill: area?.farg || '#EFE8D6' },
       { t: `Område: ${AREA_NAMES[id]}`, size: 25, weight: 700, fill: '#C9BFA6' },
       { t: `Tillverkar: ${area?.sektor === 'pengar' ? 'Pengar' : 'Material'}`, size: 25, weight: 700, fill: area?.sektor === 'pengar' ? '#F0B33C' : '#8FB3C4' },

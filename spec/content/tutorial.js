@@ -55,9 +55,9 @@
 export const ANCHORS = {
   ar:        { sel: '#roundnum',   x: 300,  y: 190 },
   matare:    { sel: '.ohbar',      x: 520,  y: 190 },
-  byggkort:  { sel: '.handbar',    x: 520,  y: 588 },
-  prodBox:   { sel: null,          x: 412,  y: 300 },   // sel sätts av tolken: #box-pengar/#box-material
-  topbar:    { sel: '.topbar',     x: 420,  y: 160 },
+  byggkort:  { sel: '.handbar',    x: 545,  y: 588 },   // till höger om Stads lagmärke (kartan 2026-11-30)
+  prodBox:   { sel: null,          x: 412,  y: 322 },   // BREDVID lagets valutarutor (tydlig koppling), under Åkermarks märke; sel sätts av tolken
+  topbar:    { sel: '.topbar',     x: 60,  y: 150 },   // under öns hälsa, över vänsterpanelen → fri från karta och lagmärken
   on:        { sel: '.col-island', x: 520,  y: 420 },
   karta:     { sel: '.col-island', x: 690,  y: 676 },   // liten ruta nedanför ön (handen-demon)
   sektor:    { sel: '#me-sektor',  x: 300,  y: 330 },
@@ -67,8 +67,8 @@ export const ANCHORS = {
   getBox:    { sel: null,          x: 300,  y: 300 },    // sel sätts av tolken: #box-pengar/#box-material
   minruta:   { sel: '.col-me',     x: 412,  y: 300 },    // HELA vänsterpanelen (lag + pengar + material) — tänds så man ser siffrorna ändras
   telefon:   { sel: null,          x: 1130, y: 270 },
-  coach:     { sel: null,          x: 1210, y: 640 },
-  orad:      { sel: null,          x: 1210, y: 640 },
+  coach:     { sel: null,          x: 1150, y: 800 },   // nedanför kartan, nära AVSLUTA ÅR (täcker inte Tundras märke)
+  orad:      { sel: null,          x: 1150, y: 800 },   // samma plats som coach
   avsluta:   { sel: '#endwrap',    x: 1590, y: 650 },
 };
 
@@ -128,7 +128,7 @@ export const TUTORIALS = {
       { typ: 'setup', gor: 'rensaVagg' },
       { typ: 'pause', ms: 500 },
       // Ingen automatisk handrörelse: ruta med handikon som väntar på att man trycker på en byggnad. Handen pekar först efter 10 s utan tryck (som övriga steg).
-      { typ: 'beat', ix: 1, ankare: 'karta', ic: 'hand', txt: 'Tryck på en byggnad',
+      { typ: 'beat', ix: 1, ankare: 'karta', ic: 'hand', txt: 'Tryck på en byggnad<br>och se vad andra byggt',
         until: 'buildingInfo', autoDo: 'visaByggnad', nudge: 'g[data-building][style*="pointer"]' },   // 2 s upplyst info-ruta sköts i buildingInfo
       { typ: 'say', ix: 2, ankare: 'telefon', ic: 'telefon',
         txt: 'Ring de andra lagen' },
