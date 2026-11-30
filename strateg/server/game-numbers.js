@@ -8,11 +8,12 @@
  * eller spelets WebSocket — den är fristående.
  *
  * Allt som behövs exporteras redan av engine.js:
- *   DEFAULT_CONFIG, AREAS, EVENT_CONFIG, EVENTS, handFor()
+ *   DEFAULT_CONFIG, AREAS, EVENTS, handFor()
  * handFor(areaId) ger kort-tiers (smutsig/standard/grön) med kp/km/gp/gm/oh,
  * så MATERIAL_HAND/PENGAR_HAND/NAMES behöver inte exporteras separat.
  */
-import { DEFAULT_CONFIG, AREAS, EVENT_CONFIG, EVENTS, handFor } from '../../spec/engine.js'
+// (EVENT_CONFIG togs bort ur engine.js 2026-11-19 när det slumpade händelsesystemet ersattes — importeras ej.)
+import { DEFAULT_CONFIG, AREAS, EVENTS, handFor } from '../../spec/engine.js'
 
 const sign = (n) => (n >= 0 ? `+${n}` : `${n}`)
 
@@ -81,6 +82,6 @@ POLITIK (ett förslag/runda, kräver 3 av 4 JA)
   • Miljöskatt: värsta boven betalar ${c.taxAmount} pengar, delas lika mellan de andra.
   • Förbjud smutsigt: nästa runda kan ingen välja det smutsiga kortet.
 
-HÄNDELSER (chans ${Math.round(EVENT_CONFIG.chansPerRunda * 100)}%/runda i auto-läge, utan återläggning: ${EVENT_CONFIG.utanAterlaggning ? 'ja' : 'nej'})
+HÄNDELSER (företagshändelser när ett lag når en gräns, öhälsohändelser efter bokslut, spelledarhändelser — ingen ren slump; erbjudanden Ö-rådet kan rösta om:)
 ${EVENTS.map(fmtEvent).join('\n')}`
 }
