@@ -1,19 +1,20 @@
 // map.js — Maktspelet (Mellan): AI-genererad ö-bild som terräng (assets/karta-kandidat-4.png, frilagd PNG),
 // med hav, lag-markörer, byggnadslager och öhälso-overlay ritade i kod ovanpå/bakom.
 //
-// NY KARTA + DYNAMISK PLACERING (2026-11-27): kartbilden segmenteras i webbläsaren (src/placering.js)
-// och byggplatserna RÄKNAS FRAM dynamiskt per område i stället för fasta slots i assets.json. Positionerna
-// förberäknas EN gång vid kartladdning (stabila → byggnader hoppar aldrig) och fylls i spridd ordning.
-// Byggnaderna är de beskurna stickersen (assets/bygg/<id>.png) med per-typ-ankare/proportion (src/bygg.js).
-// Kompositionen i KORTEN (markunderlag) är skild från detta — ändringar här rör inte korten.
+// NY KARTA + ORGANISK KLUSTRING (2026-11-30): kartbilden segmenteras i webbläsaren (src/placering.js) och
+// byggplatserna RÄKNAS FRAM med organisk klustring (styrka 0,70): byggnader av samma typ dras ihop till
+// naturliga verksamhetsområden. Inkrementellt + deterministiskt (stateful placerare per zon): varje byggnad
+// placeras i tur och ordning ur lagets byggnadshistorik (team.slots) → samma state ⇒ samma ö på alla klienter.
+// Befintliga byggnader flyttas/krymper aldrig (fast storlek). Fin-fallback + aldrig-tappa (ingen försvinner).
+// Byggnaderna = beskurna stickers (assets/bygg/<id>.png) med per-typ-ankare/proportion (src/bygg.js).
+// Kompositionen i KORTEN (markunderlag) är skild från detta. Se design/KARTA-KLUSTRING-SLUTRAPPORT.md.
 //
-// MEDVETET ORÖRT (per Klara 2026-11-27): händelsebilderna.
-//
+// MEDVETET ORÖRT: händelsebilderna.
 // Koordinatsystem: kartbildens pixlar, 0–1448 × 0–1086. SVG:ns viewBox är något större för hav + markörer.
 
 import { logoSVG } from './logos.js';
 import { AREAS } from '../spec/engine.js';   // lag-metadata (namn, sektor) för klickbara företags-ikoner
-import { segment, placeForLoad } from './placering.js';
+import { segment, makeClusterPlacer, sizeForZone, N_TARGET } from './placering.js';
 import { GEO, buildingSrc } from './bygg.js';
 
 export const VIEW = { w: 1448, h: 1086 };                  // nya kartbildens mått
@@ -21,7 +22,7 @@ export const VIEW = { w: 1448, h: 1086 };                  // nya kartbildens m�
 // kartrutans proportion (≈1094×613) → lag-markörerna får plats i havet i hörnen.
 const VB = { x: -224, y: 18, w: 1904, h: 1066 };
 export const MAP_IMAGE = 'assets/karta-kandidat-4.png';
-const N_FIXED = 12;                                        // antal förberäknade byggplatser per område
+const CLUSTER_STRENGTH = 0.70;                             // organisk klustring (godkänt slutval)
 
 export const AREA_COLORS = {
   aker: '#E7C24C', skog: '#3F8F4A', tundra: '#D98A3C', stad: '#8A8F96',
@@ -80,28 +81,6 @@ function clampToIsland(x, y) {
     if (pointInPoly(nx, ny, SHRUNK)) return { x: nx, y: ny };
   }
   return { x: ISLAND_CENTROID[0], y: ISLAND_CENTROID[1] };
-}
-
-// Ordna punkter i SPRIDD sekvens (greedy farthest-first) → även få byggnader fördelas över ytan.
-function spreadOrder(points) {
-  if (points.length <= 2) return points.map(p => ({ x: p[0], y: p[1] }));
-  const P = points.map(p => ({ x: p[0], y: p[1] }));
-  let cx = 0, cy = 0; for (const p of P) { cx += p.x; cy += p.y; } cx /= P.length; cy /= P.length;
-  let start = 0, bd = Infinity;
-  P.forEach((p, i) => { const d = (p.x - cx) ** 2 + (p.y - cy) ** 2; if (d < bd) { bd = d; start = i; } });
-  const used = new Array(P.length).fill(false), order = [start]; used[start] = true;
-  const mind = P.map(() => Infinity);
-  while (order.length < P.length) {
-    const last = P[order[order.length - 1]]; let pick = -1, pd = -1;
-    for (let i = 0; i < P.length; i++) {
-      if (used[i]) continue;
-      const d = (P[i].x - last.x) ** 2 + (P[i].y - last.y) ** 2;
-      if (d < mind[i]) mind[i] = d;
-      if (mind[i] > pd) { pd = mind[i]; pick = i; }
-    }
-    used[pick] = true; order.push(pick);
-  }
-  return order.map(i => P[i]);
 }
 
 const pts = p => p.map(q => q.join(',')).join(' ');
@@ -256,9 +235,10 @@ export function renderMap(container, { mode = 'neutralt', mapImage = MAP_IMAGE }
   }
   setOhalsaMode(mode);
 
-  // ── Dynamiska byggplatser: segmentera kartbilden EN gång → positioner + bredd per område ──
-  let POS = null, WS = null;                 // POS[area] = [{x,y}…] (spridd ordning), WS[area] = sprite-bredd (px)
-  const pending = [];                        // byggen som anropades innan positionerna var klara
+  // ── Organisk klustring: segmentera kartbilden EN gång → en STATEFUL placerare per zon ──
+  // Byggnader läggs i tur och ordning (placer.add); same state ⇒ samma ö (deterministiskt). Befintliga rörs ej.
+  let PLACERS = null;                        // { zon: klusterplacerare }
+  const pending = [];                        // byggen som anropades innan segmenteringen var klar
   const segImg = new Image(); segImg.crossOrigin = 'anonymous';
   segImg.onload = () => {
     try {
@@ -267,37 +247,34 @@ export function renderMap(container, { mode = 'neutralt', mapImage = MAP_IMAGE }
       const cx = c.getContext('2d', { willReadFrequently: true }); cx.drawImage(segImg, 0, 0);
       const seg = segment(cx.getImageData(0, 0, W, H).data, W, H);
       const wMin = Math.round(0.055 * W), wMax = Math.round(0.130 * W);
-      const pl = placeForLoad(seg, N_FIXED, wMin, wMax);
-      POS = {}; WS = {};
+      PLACERS = {};
       for (const area of ['aker', 'skog', 'tundra', 'stad']) {
-        POS[area] = spreadOrder(pl.foots[area] || []);
-        WS[area] = pl.Ws[area];
+        const w = sizeForZone(seg, area, N_TARGET, wMin, wMax, 101 + N_TARGET * 7 + area.charCodeAt(0));  // FAST storlek
+        PLACERS[area] = makeClusterPlacer(seg, area, w, CLUSTER_STRENGTH);
       }
-      for (const b of pending) drawBuilding(b.area, b.slotIndex, b.assetId, b.info);
+      for (const b of pending) place1(b.area, b.slotIndex, b.assetId, b.info);
       pending.length = 0;
-    } catch (e) { console.warn('[map] dynamisk placering misslyckades:', e); }
+    } catch (e) { console.warn('[map] klustringsplacering misslyckades:', e); }
   };
   segImg.src = MAP_IMAGE;
 
-  // Ritar en byggnad på en förberäknad position (beskuren sticker, per-typ-ankare/proportion).
-  function drawBuilding(area, slotIndex, assetId, info) {
-    const list = POS[area] || [];
-    const p = list[slotIndex] || list[list.length - 1];      // fler byggen än platser → sista platsen
+  // Placera NÄSTA byggnad i zonens kluster (anropas i slotIndex-ordning) och rita den.
+  function place1(area, slotIndex, assetId, info) {
+    const placer = PLACERS[area]; if (!placer) return null;
+    const tier = String(assetId).split('_')[1];
+    const p = placer.add(tier);                              // stabil: befintliga rörs aldrig; tappar aldrig
     if (!p) return null;
-    const foot = clampToIsland(p.x, p.y);
+    const foot = clampToIsland(p.x, p.y);                    // extra säkerhet (placeringen är redan innanför ön)
     const g = el('g', { 'data-building': `${area}-${slotIndex}`, 'data-y': foot.y });
     if (info) {
       g.style.cursor = 'pointer';
       g.addEventListener('click', ev => { ev.stopPropagation(); showTip(foot, buildingLines(info)); });
     }
-    const w = WS[area] || 150;
+    const w = placer.w;
     const geo = GEO[assetId] || { ay: 0.84, aspect: 1.1 };
     const h = w / geo.aspect;
-    // kontaktskugga under motivets markkontakt
-    g.appendChild(el('ellipse', {
-      cx: foot.x, cy: foot.y + w * 0.04, rx: w * 0.30, ry: w * 0.12,
-      fill: '#000', opacity: 0.28, filter: 'url(#bshadow)',
-    }));
+    // Ingen tillagd kontaktskugga: de beskurna stickersen har egen mark/skugga inbakad →
+    // en extra skugg-ellips fick dem att se ut att sväva. Byggnaden läggs direkt på marken.
     g.appendChild(el('image', {
       href: buildingSrc(assetId), x: foot.x - w / 2, y: foot.y - geo.ay * h, width: w, height: h,
       class: 'ecoloco-drop', preserveAspectRatio: 'xMidYMid meet',
@@ -307,15 +284,16 @@ export function renderMap(container, { mode = 'neutralt', mapImage = MAP_IMAGE }
     return g;
   }
 
-  // Publikt API: köar om positionerna inte hunnit räknas fram än.
+  // Publikt API: köar om segmenteringen inte hunnit bli klar än.
   function placeBuilding(area, slotIndex, assetId, info = null) {
-    if (!POS) { pending.push({ area, slotIndex, assetId, info }); return null; }
-    return drawBuilding(area, slotIndex, assetId, info);
+    if (!PLACERS) { pending.push({ area, slotIndex, assetId, info }); return null; }
+    return place1(area, slotIndex, assetId, info);
   }
 
   return {
     svg, setOhalsaMode, placeBuilding,
     showSlots(v) { slotLayer.style.display = v ? '' : 'none'; },
-    clearBuildings() { hideTip(); buildLayer.replaceChildren(); pending.length = 0; },
+    // Rensa = töm byggnadslagret OCH nollställ placerarna (nästa rebuild återskapar identiskt ur team.slots).
+    clearBuildings() { hideTip(); buildLayer.replaceChildren(); pending.length = 0; if (PLACERS) for (const z in PLACERS) PLACERS[z].reset(); },
   };
 }

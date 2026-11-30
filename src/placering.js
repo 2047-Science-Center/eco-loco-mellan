@@ -251,3 +251,99 @@ export function placeForLoad(seg, N, wMin, wMax){
   }
   return {Ws, foots, fit};
 }
+
+/* ───────── ORGANISK KLUSTRING (mjuk preferens, INKREMENTELL) ─────────
+ * Vidareutveckling av v5: när en ny byggnad placeras väljs den giltiga terräng-positionen som
+ * bäst balanserar (a) närhet till SAMMA typ (klustring), (b) spridning, (c) terräng-rymlighet.
+ * HÅRT: terräng (zon-dt), kollision (kärnavstånd), kust/topp. Klustring = MJUK poängterm.
+ * Inga fasta delområden. Befintliga byggnader flyttas ALDRIG (stabilt/inkrementellt).
+ * strength ∈ [0,1]: 0 = jämn spridning (= "Blandad"), 1 = hård klustring.
+ */
+// Per-typ kärn-footprint-RADIE / sprite-bredd (styr kollisionsavstånd). Default = CORE[zon]/2.
+// Vindkraft får större radie (breda rotorblad) → parken glesas, bladen överlappar mindre.
+export const FOOTR = { tundra_gron: 0.30 };
+function footR(id){ const z=id.split('_')[0]; return FOOTR[id] ?? CORE[z]/2; }
+export const N_TARGET = 14;   // FAST storleksmål: w väljs för detta antal → byggnader krymper ALDRIG när fler byggs.
+
+// RIKTAD KUST-FINJUSTERING (Stad/Tundra): intern-kant-marginalen är redundant vid KUSTEN
+// (islandDT + kust-prober skyddar redan) → släpp den mot SAFE_INT nära kusten så framkantens plana
+// mark blir byggbar. Åker/Skog oförändrade.
+const COAST_RELAX = new Set(['stad','tundra']);
+function needAt(zoneName, w, idv){
+  const need=w*EDGECORE[zoneName]/2+SAFE_INT;
+  if(!COAST_RELAX.has(zoneName)) return need;
+  return SAFE_INT + (need-SAFE_INT)*Math.min(1, idv/(w*0.70));
+}
+function candidateGrid(seg, zoneName, w){
+  const {W,H,zones,islandDT}=seg, dt=zones[zoneName].dt;
+  const edge=w*EDGE_FRAC, coast=coastProbesFor(w,zoneName,islandDT,W,H);
+  const step=Math.max(6,(w*CORE[zoneName]*GAP*0.42)|0), cs=[]; let dmax=1;
+  for(let y=2;y<H;y+=step)for(let x=2;x<W;x+=step){ const i=y*W+x;
+    if(dt[i]>=needAt(zoneName,w,islandDT[i]) && islandDT[i]>=edge && coast(x,y)){ cs.push([x,y,dt[i]]); if(dt[i]>dmax)dmax=dt[i]; } }
+  return {cs, dmax};
+}
+// Stateful placerare för EN zon: add(tier) lägger nästa byggnad stabilt (befintliga rörs ALDRIG).
+// Kollision = PER-TYP (footR, par-specifikt). Finns ingen kollisionsfri plats → fallback till den
+// giltiga punkt med MINST överlapp (tappar ALDRIG en byggnad så länge NÅGON terrängpunkt finns).
+export function makeClusterPlacer(seg, zoneName, w, strength, perTypeFoot=true){
+  const {cs,dmax}=candidateGrid(seg,zoneName,w), placed=[];
+  const {W,H,zones,islandDT}=seg, dt=zones[zoneName].dt;
+  const edge=w*EDGE_FRAC, coast=coastProbesFor(w,zoneName,islandDT,W,H);
+  const spaceRef=(CORE[zoneName]*GAP)*w;
+  const fr=id=> perTypeFoot ? footR(id) : CORE[zoneName]/2;   // finjustering av = uniform footprint
+  // FIN-fallback: lokalt finare sök kring en överlapps-plats → minst överlapp (flyttar bara overflow-byggnaden).
+  function refine(fb, rSelf){
+    const win=(CORE[zoneName]*GAP*w*1.5)|0, st=Math.max(3,(w*0.035)|0); let best=fb, bestslack=-1e18;
+    for(let y=fb[1]-win;y<=fb[1]+win;y+=st)for(let x=fb[0]-win;x<=fb[0]+win;x+=st){
+      const ix=x|0,iy=y|0; if(ix<0||iy<0||ix>=W||iy>=H)continue; const i=iy*W+ix;
+      if(dt[i]<needAt(zoneName,w,islandDT[i])||islandDT[i]<edge||!coast(x,y))continue;
+      let ms=1e18; for(const p of placed){ const d=Math.hypot(x-p[0],(y-p[1])/YC), s=d-(rSelf+fr(`${zoneName}_${p[2]}`)*w*GAP); if(s<ms)ms=s; }
+      if(ms>bestslack){bestslack=ms;best=[x,y];}
+    }
+    return best;
+  }
+  function add(tier){
+    const rSelf=fr(`${zoneName}_${tier}`)*w*GAP;
+    let best=null,bestscore=-1e18, fb=null,fbslack=-1e18;
+    for(const c of cs){ const x=c[0],y=c[1],terr=c[2];
+      let hard=true, nsame=1e18, nall=1e18, minSlack=1e18;
+      for(const p of placed){ const dx=x-p[0],dy=(y-p[1])/YC,d=Math.sqrt(dx*dx+dy*dy);
+        const md=rSelf+fr(`${zoneName}_${p[2]}`)*w*GAP, slack=d-md;
+        if(slack<minSlack)minSlack=slack; if(slack<0)hard=false;
+        if(d<nall)nall=d; if(p[2]===tier&&d<nsame)nsame=d; }
+      if(!hard){ if(minSlack>fbslack){fbslack=minSlack;fb=[x,y];} continue; }
+      const terrN=terr/dmax; let score;
+      if(!placed.length) score=terrN;
+      else{
+        const sameAttr = nsame<1e17 ? Math.exp(-((nsame-2*rSelf)**2)/(2*(1.8*rSelf)**2)) : 0;
+        const spreadN = Math.min(nall/(spaceRef*3),1);
+        score = strength*1.6*sameAttr + (1-strength)*1.2*spreadN + 0.35*terrN;
+        if(COAST_RELAX.has(zoneName)){   // Stad/Tundra: locka mot LEDIG framkant (nära kust + inget intill)
+          const frontN=Math.max(0, 1 - islandDT[(y|0)*W+(x|0)]/(w*0.70));
+          score += 0.6*frontN*spreadN;
+        }
+      }
+      if(score>bestscore){bestscore=score;best=[x,y];}
+    }
+    const pick = best || (fb ? refine(fb, rSelf) : null);
+    if(!pick) return null;
+    placed.push([pick[0],pick[1],tier]); return {x:pick[0],y:pick[1],tier, overflow: !best};
+  }
+  return { add, w, reset:()=>{ placed.length=0; }, list:()=>placed.map(p=>({x:p[0],y:p[1],tier:p[2]})) };
+}
+// Hel klustrad placering. sequences = {zon:[tier,…]}. strength 0..1.
+// opts.finetune (default true): FAST storlek (N_TARGET, ingen omskalning) + per-typ-footprint.
+//   false = "före finjustering": storlek skalar med antalet + uniform footprint (för jämförelse).
+export function placeClustered(seg, sequences, strength, wMin, wMax, opts={}){
+  const finetune = opts.finetune!==false;
+  const foots={}, Ws={}, overflow={};
+  for(const z of Object.keys(ZCODE)){
+    const seq=sequences[z]||[];
+    const sizeN = finetune ? N_TARGET : Math.max(1,seq.length);
+    const w=sizeForZone(seg,z,sizeN,wMin,wMax,101+sizeN*7+z.charCodeAt(0));
+    const placer=makeClusterPlacer(seg,z,w,strength,finetune), out=[]; let ov=0;
+    for(const t of seq){ const p=placer.add(t); if(p){ out.push(p); if(p.overflow)ov++; } }
+    foots[z]=out; Ws[z]=w; overflow[z]=ov;
+  }
+  return {foots, Ws, overflow};
+}
