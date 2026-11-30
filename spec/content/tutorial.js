@@ -22,6 +22,7 @@
 //     'setup'    { gor:'<namn>' } tolk-registrerad förberedelse mellan steg (t.ex. markera "slå-i-väggen"-kort).
 //     'say'      instruktion som LIGGER och sedan går vidare. Fält: txt, ankare, hold?, ms?, ix?.
 //                hold:true → NÄSTA-knapp, väntar på tryck (kiosk-säkring). annars auto efter ms.
+//                pek:'vanster' → handen står till vänster om rutan och pekar åt vänster så länge rutan visas.
 //     'gate'     TYST "GÖR"-grind: lyser upp ett ankare (t.ex. knappen) och väntar på en spel-händelse
 //                (until) UTAN instruktionsruta. autoDo görs åt en övergiven skärm. Fält: ankare, until, autoDo.
 //     'beat'     "GÖR"-steg: väntar på en spel-händelse. Fält: txt, ankare, until, autoDo, ix?.
@@ -67,8 +68,8 @@ export const ANCHORS = {
   getBox:    { sel: null,          x: 300,  y: 300 },    // sel sätts av tolken: #box-pengar/#box-material
   minruta:   { sel: '.col-me',     x: 412,  y: 300 },    // HELA vänsterpanelen (lag + pengar + material) — tänds så man ser siffrorna ändras
   telefon:   { sel: null,          x: 1130, y: 270 },
-  coach:     { sel: null,          x: 1150, y: 800 },   // nedanför kartan, nära AVSLUTA ÅR (täcker inte Tundras märke)
-  orad:      { sel: null,          x: 1150, y: 800 },   // samma plats som coach
+  coach:     { sel: null,          x: 150,  y: 450 },   // vid VÄNSTER kant: handen pekar ut mot coach-iPaden bredvid skärmen
+  orad:      { sel: null,          x: 1150, y: 800 },   // nedanför kartan, nära AVSLUTA ÅR (täcker inte Tundras märke)
   avsluta:   { sel: '#endwrap',    x: 1590, y: 650 },
 };
 
@@ -137,8 +138,8 @@ export const TUTORIALS = {
       { typ: 'barrier', n: 3 },                                  // (gamla politik-steget borttaget)
 
       // 4) COACH-TIPS + ÖRÅD
-      { typ: 'say', ix: 2, ankare: 'coach', ic: 'coach',
-        txt: 'Fråga coachen' },
+      { typ: 'say', ix: 2, ankare: 'coach', ic: 'coach', pek: 'vanster',   // handen pekar åt vänster, mot iPaden
+        txt: 'Fråga coachen<div class="sub">På iPaden här bredvid finns<br>en tränad coach som hjälper er</div>' },
       { typ: 'say', ix: 3, ankare: 'orad', ic: 'orad',
         txt: 'Efter varje år: öråd' },
 

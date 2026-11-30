@@ -2792,7 +2792,12 @@ async function runTutStep(step, myLag) {
       }
       const anc = tutAnchor(step.ankare);
       if (step.ohReveal) tutRevealOh(myLag);                    // baren sjunker i takt med att konsekvens-rutan poppar upp
-      await tutSay({ ix: step.ix || 0, txt: resolve(step.txt), ic: step.ic, x: anc.x, y: anc.y, focus: anc.sel, hold: !!step.hold });
+      const visad = tutSay({ ix: step.ix || 0, txt: resolve(step.txt), ic: step.ic, x: anc.x, y: anc.y, focus: anc.sel, hold: !!step.hold });
+      if (step.pek === 'vanster' && !tutAbort) {             // handen vid rutans vänsterkant, pekar ut från skärmen
+        tutHandTip(24, anc.y + $('tutbox').offsetHeight / 2, 'left', true); tutHandBob(true);
+      }
+      await visad;
+      if (step.pek) tutHandHide();
       return;
     }
     case 'beat': {
