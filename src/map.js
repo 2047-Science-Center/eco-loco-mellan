@@ -15,13 +15,13 @@
 import { logoSVG } from './logos.js';
 import { AREAS } from '../spec/engine.js';   // lag-metadata (namn, sektor) för klickbara företags-ikoner
 import { segment, makeClusterPlacer, sizeForZone, N_TARGET } from './placering.js';
-import { GEO, buildingSrc } from './bygg.js';
+import { GEO, buildingSrc, assetQ } from './bygg.js';
 
 export const VIEW = { w: 1448, h: 1086 };                  // nya kartbildens mått
 // viewBox beskuren tätt runt ön så den blir så stor som möjligt (Klara 2026-11-30, förslag B). Bredden följer
 // kartrutans proportion (≈1094×613) → lag-markörerna får plats i havet i hörnen.
 const VB = { x: -224, y: 18, w: 1904, h: 1066 };
-export const MAP_IMAGE = 'assets/karta-kandidat-4.png';
+export const MAP_IMAGE = `assets/${assetQ}karta-kandidat-4.png`;   // lätt (standard) / full via ?full=1 (se bygg.js)
 const CLUSTER_STRENGTH = 0.70;                             // organisk klustring (godkänt slutval)
 
 export const AREA_COLORS = {

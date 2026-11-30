@@ -22,8 +22,14 @@ export const COMP = {
   stad_smutsig:{scale:86,dx:0,dy:6}, stad_standard:{scale:85,dx:0,dy:4}, stad_gron:{scale:87,dx:0,dy:6},
 };
 
-export const groundSrc   = zone => `assets/bygg/mark/${zone}.png`;
-export const buildingSrc = id   => `assets/bygg/${id}.png`;
+// Bildkvalitet: STANDARD = lätta bilder (−91 %, assets/bygg/<id>.png) → snabbt även på WiFi.
+//   ?full=1 i URL:en → fullstora originalen (assets/bygg/full/<id>.png, assets/full/karta...) för
+//   maximal skärp när nätet räcker (kabel). Båda uppsättningarna ligger som filer sida vid sida.
+//   Växeln läses en gång vid laddning; spelledaren byter genom att ladda om skärmarna med/utan ?full=1.
+export const assetQ = (typeof location !== 'undefined'
+  && new URLSearchParams(location.search).get('full')) ? 'full/' : '';
+export const groundSrc   = zone => `assets/bygg/mark/${assetQ}${zone}.png`;
+export const buildingSrc = id   => `assets/bygg/${assetQ}${id}.png`;
 
 // HTML-sträng för en komposition (byggnad på markunderlag), fyller sin kvadratiska behållare.
 // `id` = byggnads-id (t.ex. 'aker_smutsig'). Behållaren ska vara position:relative, kvadratisk.
