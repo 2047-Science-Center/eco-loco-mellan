@@ -149,6 +149,33 @@
     border-radius:12px;opacity:0;pointer-events:none;transition:opacity 180ms var(--ease),transform 180ms var(--ease)}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+  /* ——— Operatörs-layout (omstrukturering 2026-11-30) ——— */
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:860px){.grid2{grid-template-columns:1fr}}
+  .span2{grid-column:span 2}
+  .op-lbl{display:block;font-size:11px;letter-spacing:1.5px;color:var(--dim);font-weight:800;margin:0 0 7px}
+  .btn.big{font-size:18px;min-height:64px;font-weight:800}
+  .card.op-start{border-color:var(--gold)}                         /* primär startruta framhävd */
+  details.advanced{margin-top:16px;border:2px dashed var(--edge2);border-radius:14px;padding:4px 14px;background:#120f0a}
+  details.advanced>summary{cursor:pointer;color:var(--gold);font-weight:800;letter-spacing:2px;font-size:14px;padding:12px 2px;list-style:none}
+  details.advanced>summary::-webkit-details-marker{display:none}
+  details.advanced>summary::before{content:'▸ ';}
+  details.advanced[open]>summary::before{content:'▾ ';}
+  details.advanced .hint{font-weight:600}
+  .ctx-hint{font-size:13px;color:var(--dim);font-style:italic;margin:6px 0 0}
+  .st .mini{font-size:12px;font-weight:700;color:var(--gold)}     /* variant i statusfältet */
+  /* kompakt operatörs-vy: två kolumner sida vid sida, mindre scroll */
+  .opgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  @media(max-width:900px){.opgrid{grid-template-columns:1fr}}
+  @media(min-width:900px){.laglist{grid-template-columns:repeat(4,1fr)}}  /* 4 stationer på en rad */
+  .card.compact{padding:14px 16px}
+  .card.compact>h2{margin:0 0 10px}
+  .card.compact .btn{min-height:46px}
+  .op-divider{border:none;border-top:1px solid var(--edge);margin:12px 0}
+  .introrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  #versioncard.compact{padding:10px 14px}
+  #versioncard.compact>h2{margin:0 0 4px;font-size:15px}
 </style>
 </head>
 <body>
@@ -156,7 +183,9 @@
 <div class="status">
   <div class="dot off" id="st-dot" title="Anslutning"></div>
   <div class="s"><small>SERVER</small><b id="st-conn">Ansluter…</b></div>
-  <div class="s"><small>RUNDA</small><b class="num" id="st-round">–/8</b></div>
+  <div class="s"><small>VARIANT</small><b class="mini" id="st-variant">–</b></div>
+  <div class="s"><small>FAS</small><b class="mini" id="st-fas">–</b></div>
+  <div class="s"><small>ÅR</small><b class="num" id="st-round">–/–</b></div>
   <div class="s"><small>ÖHÄLSA</small><b class="num" id="st-oh">–</b></div>
   <div class="s"><small>TIMER</small><b class="num" id="st-timer">--:--</b></div>
   <div class="spacer"></div>
@@ -168,35 +197,91 @@
 <div class="paused-banner">⏸ PAUSAD — spelmotorn fryst</div>
 
 <main>
-  <!-- ── VY: SPEL (grupp A) ── -->
-  <section class="view sel" data-view="spel">
-    <div class="card span" style="margin-bottom:14px">
-      <h2>STATIONER <span class="hint">— lag · spelare eller bot · hänger de med?</span></h2>
-      <div id="lag-list" class="laglist"></div>
+  <!-- ── VY: SPELLEDARE (sammanslagen SPEL + ADMIN) ── -->
+  <section class="view sel" data-view="spelledare">
+
+    <!-- Kompakt referens: stationer + version sida vid sida -->
+    <div class="opgrid" style="margin-bottom:14px">
+      <div class="card compact">
+        <h2>STATIONER <span class="hint">— lag · spelare/bot · tempo</span></h2>
+        <div id="lag-list" class="laglist"></div>
+      </div>
+      <div class="card compact" id="versioncard">
+        <h2>VERSION</h2>
+        <div id="ver-banner" style="font-size:13px;margin-bottom:4px">Hämtar…</div>
+        <div id="ver-body" style="font-size:12px;color:var(--dim);line-height:1.45"></div>
+      </div>
     </div>
-    <div class="card span" id="versioncard" style="margin-bottom:14px">
-      <h2>VERSION <span class="hint">— kör server + bänkar rätt kod?</span></h2>
-      <div id="ver-banner" style="font-size:13px;margin-bottom:5px">Hämtar…</div>
-      <div id="ver-body" style="font-size:12.5px;color:var(--dim);line-height:1.5"></div>
-    </div>
-    <div class="grid3">
-      <div class="card">
-        <h2>PRISUTDELNING</h2>
-        <button class="btn primary" id="award-btn" disabled>
-          NÄSTA PRIS <span class="prog" id="award-prog">–</span>
-        </button>
-        <p class="note" id="award-info">Aktiv i spelledarläge under prisutdelningen. Skärm + rigg i takt.</p>
+
+    <!-- Två tydliga grupper sida vid sida -->
+    <div class="opgrid">
+
+      <!-- 1 · SÄTT UPP & STARTA -->
+      <div class="card op-start compact">
+        <h2>1 · SÄTT UPP &amp; STARTA <span class="hint">— gäller nästa start</span></h2>
+        <label class="op-lbl">Spelvariant</label>
+        <div class="row three">
+          <button class="btn" id="variant-flash" data-variant="flash">FLASH</button>
+          <button class="btn primary" id="variant-mellan" data-variant="mellan">MELLAN</button>
+          <button class="btn" id="variant-skola" data-variant="skola">SKOLA</button>
+        </div>
+        <p class="note" style="margin:6px 0 0">Nästa: <b id="variant-selected" style="color:var(--gold)">Mellan</b> · Pågående: <b id="variant-running">–</b></p>
+
+        <div class="masterbar span" id="gm-switch" style="margin-top:12px">
+          <div class="label"><b>SPELLEDARLÄGE</b><span>du styr händelser + prisutdelning själv. AV = automatiskt.</span></div>
+          <div class="switch"><span class="txt off">AV</span><span class="txt on">PÅ</span></div>
+        </div>
+
+        <button class="btn primary big span" id="startspel-btn" style="margin-top:12px">▶ STARTA SPELET<small>intro → tutorial → nedräkning → runda 1</small></button>
+
+        <hr class="op-divider">
+        <label class="op-lbl">Starta om / intro</label>
+        <button class="btn" id="attract-btn">⏮ NY GRUPP → ATTRACT<small>börja om för nästa besöksgrupp (→ startskärm + film)</small></button>
+        <button class="btn" id="lobby-btn" style="margin-top:8px">↺ OMSTART → LOBBYN<small>avbryt och ta alla till lobbyn</small></button>
+        <div class="introrow">
+          <button class="btn" id="trailer-btn">🎬 TRAILER</button>
+          <button class="btn" id="skipintro-btn">⏭ SKIPPA</button>
+        </div>
       </div>
 
-      <div class="card">
-        <h2>DIREKTA GM-HÄNDELSER <span class="hint">— verkställs direkt</span></h2>
-        <div class="eventpick" id="gm-event-grid"></div>
-        <p class="note">Varje händelse kan köras en gång per spel. Spelet pausas ~10 s medan effekten visas; resurser kan aldrig bli negativa.</p>
-      </div>
+      <!-- 2 · UNDER SPELET -->
+      <div class="card compact">
+        <h2>2 · UNDER SPELET <span class="hint">— fas: <b id="partifas" style="color:var(--gold)">–</b></span></h2>
+        <button class="btn" id="pausbtn">⏸ PAUSA SPELET</button>
 
-      <div class="card">
-        <h2>DILEMMAN &amp; OMRÖSTNINGAR <span class="hint">— befintliga banker</span></h2>
-        <div class="eventpick">
+        <div id="award-wrap" style="margin-top:12px">
+          <label class="op-lbl">Stega prisutdelning</label>
+          <button class="btn primary" id="award-btn" disabled>NÄSTA PRIS <span class="prog" id="award-prog">–</span></button>
+          <p class="note" id="award-info" style="margin-top:4px">Aktiv i spelledarläge under prisutdelningen.</p>
+        </div>
+
+        <div id="gmev-wrap" style="margin-top:12px">
+          <label class="op-lbl">GM-händelser <span class="hint">— verkställs direkt, en gång/spel</span></label>
+          <div class="eventpick" id="gm-event-grid"></div>
+        </div>
+
+        <div id="peng-wrap" style="margin-top:12px">
+          <label class="op-lbl">Livlina</label>
+          <button class="btn safe" id="pengbtn">💸 PENGASLÄPP<small>+10 pengar &amp; +10 material till alla · bekräfta</small></button>
+        </div>
+
+        <p class="ctx-hint" id="ingame-hint">Spelet styr sig självt — kontrollerna tänds när de behövs.</p>
+      </div>
+    </div>
+
+    <!-- Mer / Avancerat (stängt som standard) -->
+    <details class="advanced span">
+      <summary>MER / AVANCERAT <span class="hint">— tekniska ingrepp &amp; felsökning</span></summary>
+      <div class="grid3" style="margin-top:12px">
+        <div class="card">
+          <h2>START / HOPPA <span class="hint">— grå = går inte i denna fas</span></h2>
+          <button class="btn" id="tillrunda1-btn">⏩ HOPPA TILL RUNDA 1<small>skippar trailer + tutorial</small></button>
+          <button class="btn" id="forcestart-btn" style="margin-top:8px">⏱ TVINGA NEDRÄKNINGEN<small>om en bänk är seg/tom</small></button>
+          <button class="btn" id="reload-btn" style="margin-top:8px">⟳ LADDA OM ALLA SKÄRMAR<small>t.ex. efter variant-byte</small></button>
+        </div>
+
+        <div class="card">
+          <h2>MANUELLA BESLUT <span class="hint">— GM-läge, byggfasen</span></h2>
           <label>Kollektivt dilemma (A/B)</label>
           <div class="row pick">
             <select id="dilemma-val" disabled></select>
@@ -207,25 +292,25 @@
             <select id="rost-val" disabled></select>
             <button class="btn safe" id="rost-aktivera" disabled>🗳 AKTIVERA</button>
           </div>
-          <button class="btn" id="decision-slumpa" disabled style="margin-top:8px">🎲 SLUMPA BESLUT</button>
-          <p class="note" id="dilemma-note">Spelet pausas, lagen röstar, sedan återupptas bygget automatiskt. Varje beslut en gång per spel.</p>
+          <p class="note" id="dilemma-note">Spelet pausas, lagen röstar, sedan återupptas bygget. En gång per spel.</p>
+        </div>
+
+        <div class="card">
+          <h2>SPELLEDARFLAGGAN <span class="hint">— manuell finkontroll</span></h2>
+          <div class="row two">
+            <button class="btn" id="sl-utan">UTAN</button>
+            <button class="btn primary" id="sl-med">MED</button>
+          </div>
+          <p class="note" id="sl-note">Läge: <b id="sl-val">MED</b> spelledare. Samma effekt som toggeln i grupp 1 — tystar även riggen.</p>
+          <h2 style="margin-top:14px">SKÄRMLÄGE (config.mode)</h2>
+          <p class="note">Sätts per skärm i <code>assets.json</code> / <code>?mode=</code> — går inte att fjärrväxla.</p>
+          <h2 style="margin-top:14px">UTVÄRDERINGAR (CSV)</h2>
+          <a class="btn" id="dl-besokare" target="_blank" rel="noopener">⬇ BESÖKAR-SVAR</a>
+          <a class="btn" id="dl-partier" target="_blank" rel="noopener" style="margin-top:8px">⬇ SLUTDEL / PARTI-SVAR</a>
+          <a class="note" id="utv-admin" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;color:var(--gold)">Full översikt →</a>
         </div>
       </div>
-
-      <div class="card">
-        <h2>TEMPO</h2>
-        <button class="btn" id="pausbtn">⏸ PAUSA SPELET</button>
-        <h2 style="margin-top:4px">LIVLINA <span class="badge">BEKRÄFTA</span></h2>
-        <button class="btn safe" id="pengbtn">
-          💸 PENGASLÄPP<small>+10 pengar &amp; +10 material till alla lag</small>
-        </button>
-      </div>
-
-      <div class="masterbar span" id="gm-switch">
-        <div class="label"><b>SPELLEDARLÄGE</b><span>styr awards + händelser själv, och driver riggen manuellt</span></div>
-        <div class="switch"><span class="txt off">AV</span><span class="txt on">PÅ</span></div>
-      </div>
-    </div>
+    </details>
   </section>
 
   <!-- ── VY: RIGG (grupp B) ── -->
@@ -252,7 +337,6 @@
           <button class="btn amb" data-amb="5">⑤ LJUS<small>mycket bra</small></button>
           <button class="btn amb" data-amb="daligt" style="border-color:var(--led-red)">🎵 DÅLIGT LÄGE<small>musik</small></button>
           <button class="btn amb" data-amb="bra" style="border-color:var(--led-green)">🎵 BRA LÄGE<small>musik</small></button>
-          <button class="btn" id="amb-auto" style="color:var(--gold)">AUTO<small>följer hälsan</small></button>
         </div>
       </div>
 
@@ -269,12 +353,12 @@
         </div>
       </div>
 
-      <div class="masterbar rig span" id="rig-master">
+      <button class="btn primary span" id="rig-auto" style="text-align:left;color:#1a1710">↩︎ ÅTERSTÄLL RIGGEN → AUTOMATIK<small style="display:block;font-weight:700;color:#2a2410;opacity:1;margin-top:4px">släpper master, kris, manuell ljus &amp; stämning — riggen lyssnar på spelets öhälsa igen</small></button>
+
+      <div class="masterbar rig span" id="rig-master" style="margin-top:12px">
         <div class="label"><b>TA ÖVER RIGGEN (MASTER)</b><span>nödhandtag för "utan spelledare" — tystar spelets cues så du regisserar fritt</span></div>
         <div class="switch"><span class="txt off">AV</span><span class="txt on">PÅ</span></div>
       </div>
-
-      <button class="btn primary span" id="rig-auto" style="margin-top:12px;text-align:left">↩︎ ÅTERSTÄLL RIGGEN → AUTOMATIK<small style="display:block;font-weight:600;color:var(--dim);margin-top:4px">släpper master, kris, manuell ljus &amp; stämning — riggen lyssnar på spelets öhälsa igen</small></button>
 
       <div class="card span">
         <details class="look">
@@ -291,8 +375,14 @@
     </div>
   </section>
 
-  <!-- ── VY: SLUTDEL ── -->
-  <section class="view" data-view="slutdel">
+  <!-- ── VY: SKOLA (fd SLUTDEL) ── -->
+  <!-- Framtida syfte: samlar skolspecifika funktioner och pedagogiska moment för Skola-varianten.
+       Just nu = den befintliga SLUTDEL-funktionaliteten (oförändrad). Utökas när Skola-varianten färdigställs. -->
+  <section class="view" data-view="skola">
+    <div class="card span" style="margin-bottom:14px">
+      <h2>SKOLA <span class="hint">— skolspecifika funktioner &amp; pedagogiska moment (byggs ut)</span></h2>
+      <p class="note">Här samlas verktygen för skolvarianten. Tills vidare finns slutdelen (podie-frågor + avslöjande efter partislut). Fler pedagogiska moment tillkommer när Skola-varianten färdigställs.</p>
+    </div>
     <div class="grid3">
       <div class="card">
         <h2>SLUTDEL <span class="badge">EFTER PARTISLUT</span></h2>
@@ -311,62 +401,12 @@
     </div>
   </section>
 
-  <!-- ── VY: ADMIN ── -->
-  <section class="view" data-view="admin">
-    <div class="grid3">
-      <div class="card">
-        <h2>SPELVERSION <span class="hint">— gäller NÄSTA parti</span></h2>
-        <p class="note" style="margin-bottom:10px">Nästa: <b id="variant-selected" style="color:var(--gold)">Mellan</b> · Pågående: <b id="variant-running">–</b></p>
-        <div class="row three">
-          <button class="btn" id="variant-flash" data-variant="flash">FLASH</button>
-          <button class="btn primary" id="variant-mellan" data-variant="mellan">MELLAN</button>
-          <button class="btn" id="variant-skola" data-variant="skola">SKOLA</button>
-        </div>
-        <p class="note" style="margin-top:8px">Byte ändrar inte ett pågående parti — det slår in när nästa parti startas.</p>
-      </div>
-      <div class="card">
-        <h2>PARTI <span class="hint">— fungerar alltid</span></h2>
-        <p class="note" style="margin-bottom:10px">Fas just nu: <b id="partifas" style="color:var(--gold)">–</b></p>
-        <button class="btn primary" id="lobby-btn">↺ OMSTART → LOBBYN<small>river allt (spel/intro/tutorial) och tar alla till lobbyn</small></button>
-        <button class="btn" id="attract-btn" style="margin-top:10px">⏮ NY GRUPP → ATTRACT<small>hela vägen till attract-skärmen + filmen</small></button>
-        <button class="btn" id="reload-btn" style="margin-top:10px">⟳ LADDA OM ALLA SKÄRMAR<small>hård omladdning — t.ex. efter variant-byte, så alla hamnar rätt på nya versionen</small></button>
-      </div>
-      <div class="card">
-        <h2>STARTA / HOPPA <span class="hint">— grå = går inte i denna fas</span></h2>
-        <button class="btn primary" id="startspel-btn">▶ STARTA SPELET<small>kör hela flödet: intro-trailer → tutorial → nedräkning → runda 1</small></button>
-        <button class="btn" id="tillrunda1-btn" style="margin-top:10px">⏩ HOPPA TILL RUNDA 1<small>skippar trailer OCH tutorial — startar partiet direkt</small></button>
-        <button class="btn" id="trailer-btn" style="margin-top:10px">🎬 SPELA INTRO-TRAILER<small>spelar trailern på alla skärmar</small></button>
-        <button class="btn" id="skipintro-btn" style="margin-top:10px">⏭ SKIPPA TRAILERN<small>hoppar förbi trailern → tutorial</small></button>
-        <button class="btn" id="forcestart-btn" style="margin-top:10px">⏱ TVINGA NEDRÄKNINGEN<small>kör gemensam nedräkning → runda 1 (om en bänk är seg/tom)</small></button>
-      </div>
-      <div class="card">
-        <h2>MED / UTAN SPELLEDARE <span class="hint">(gäller nästa start)</span></h2>
-        <div class="row two">
-          <button class="btn" id="sl-utan">UTAN</button>
-          <button class="btn primary" id="sl-med">MED</button>
-        </div>
-        <p class="note" id="sl-note">Läge: <b id="sl-val">MED</b> spelledare.</p>
-      </div>
-      <div class="card">
-        <h2>SKÄRMLÄGE (config.mode)</h2>
-        <p class="note">Sätts per skärm i <code>assets.json</code> eller <code>?mode=</code> i skärmens URL — går inte att fjärrväxla i nuvarande bygge.</p>
-      </div>
-      <div class="card">
-        <h2>UTVÄRDERINGAR (CSV)</h2>
-        <p class="note">Ladda ner svaren till datorn — öppnas i Excel/Numbers. Hämtas från strateg-NUC:en (port 8790).</p>
-        <a class="btn" id="dl-besokare" target="_blank" rel="noopener">⬇ BESÖKAR-SVAR</a>
-        <a class="btn" id="dl-partier" target="_blank" rel="noopener" style="margin-top:8px">⬇ SLUTDEL / PARTI-SVAR</a>
-        <a class="note" id="utv-admin" target="_blank" rel="noopener" style="display:inline-block;margin-top:10px;color:var(--gold)">Öppna full översikt →</a>
-      </div>
-    </div>
-  </section>
 </main>
 
 <nav class="tabs">
-  <button class="sel" data-go="spel">SPEL</button>
+  <button class="sel" data-go="spelledare">SPELLEDARE</button>
+  <button data-go="skola">SKOLA</button>
   <button data-go="rigg">RIGG</button>
-  <button data-go="slutdel">SLUTDEL</button>
-  <button data-go="admin">ADMIN</button>
 </nav>
 
 <div id="toast"></div>
@@ -459,7 +499,8 @@ function S() { return net.reader?.S || {}; }
 function render() {
   const s = S();
   // status
-  $('#st-round').textContent = (s.round ? s.round : '–') + '/8';
+  const totY = net.reader?.cfg?.rounds || '–';          // rätt årtotal per variant (Flash 4 / Mellan 8 / Skola 10)
+  $('#st-round').textContent = (s.round ? s.round : '–') + '/' + totY;
   if (typeof s.oh === 'number') { const z = s.oh < 30 ? 'var(--oh-red)' : s.oh < 60 ? 'var(--oh-yellow)' : 'var(--oh-green)';
     $('#st-oh').style.color = z; $('#st-oh').textContent = s.oh; } else { $('#st-oh').textContent = '–'; }
   const tEl = $('#st-timer');
@@ -513,7 +554,6 @@ function render() {
   if (rsel._n !== rkat.length) { rsel.innerHTML = rkat.map(r => `<option value="${r.id}">${r.namn}</option>`).join(''); rsel._n = rkat.length; }
   [...rsel.options].forEach(o => o.textContent = (rkat.find(r => r.id === o.value)?.namn || o.value) + (beslutAnvanda.includes(o.value) ? ' ✓' : ''));
   rsel.disabled = !kanGm; $('#rost-aktivera').disabled = !kanGm;
-  $('#decision-slumpa').disabled = !kanGm;
 
   // slutdel
   const over = !!s.over;
@@ -538,7 +578,19 @@ function render() {
   // net.phase bärs i varje servermeddelande: 'lobby' | 'intro' | 'tutorial' | 'spel' | 'slutdel'.
   const ph = net.phase || (over ? 'spel' : 'lobby');
   const FASNAMN = { lobby: 'LOBBY (väntar på spelare)', intro: 'INTRO-TRAILER', tutorial: 'TUTORIAL', spel: 'SPEL PÅGÅR', slutdel: 'SLUTDEL' };
+  const FAS_KORT = { lobby: 'LOBBY', intro: 'INTRO', tutorial: 'TUTORIAL', spel: 'SPEL', slutdel: 'SLUTDEL' };
   $('#partifas').textContent = FASNAMN[ph] || ph.toUpperCase();
+  // kompakt statusfält: variant + fas (+ PAUSAD om fryst)
+  $('#st-variant').textContent = vNamn((partiPagar ? vi.running : vi.selected) ?? null);
+  $('#st-fas').textContent = paused ? 'PAUSAD' : (FAS_KORT[ph] || ph.toUpperCase());
+  $('#st-fas').style.color = paused ? 'var(--oh-red)' : 'var(--gold)';
+  // kontextuell synlighet i "UNDER SPELET": visa bara det som är aktivt i aktuell fas
+  const inSpel = s.started && !s.over;
+  $('#award-wrap').style.display = award ? '' : 'none';
+  $('#gmev-wrap').style.display = (gmOn && inSpel) ? '' : 'none';
+  $('#peng-wrap').style.display = inSpel ? '' : 'none';                      // livlina: under pågående parti
+  $('#ingame-hint').style.display = (award || inSpel) ? 'none' : '';
+  $('#ingame-hint').textContent = (ph === 'intro' || ph === 'tutorial') ? 'Partiet startar (intro/tutorial)…' : 'Inget parti pågår just nu.';
   const foreSpel = ph === 'lobby' || ph === 'intro' || ph === 'tutorial';   // partiet har inte börjat än
   $('#startspel-btn').disabled  = ph !== 'lobby';         // hela flödet startas bara från lobbyn
   $('#tillrunda1-btn').disabled = !foreSpel;              // hoppa in när som helst innan spelet börjat
@@ -595,7 +647,6 @@ const PRIS = { led: '🏆 Ledande', foretagare: '🏆 Ledande', eld: '🌱 Eldsj
 $('#award-btn').onclick = () => { net.gmcmd({ cmd: 'award_next' }); toast('Nästa pris'); };
 $('#dilemma-aktivera').onclick = () => { net.gmcmd({ cmd: 'gmDecision', id: $('#dilemma-val').value, kind: 'dilemma' }); toast('Aktiverar dilemma (byggfasen pausas)'); };
 $('#rost-aktivera').onclick    = () => { net.gmcmd({ cmd: 'gmDecision', id: $('#rost-val').value, kind: 'event' }); toast('Aktiverar omröstning (byggfasen pausas)'); };
-$('#decision-slumpa').onclick  = () => { net.gmcmd({ cmd: 'gmRandomDecision' }); toast('Slumpar ett beslut'); };
 $('#pausbtn').onclick   = () => { net.gmcmd({ cmd: 'pause', on: !paused }); };
 $('#pengbtn').onclick   = (e) => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'pengaslapp' }); toast('Pengasläpp (+10/+10 till alla)'); });
 $('#gm-switch').onclick = () => {
@@ -624,13 +675,10 @@ $('#allagron-btn').onclick = () => { net.rigcmd(R + 'gm/alla_grona', '1'); toast
 // ——— STÄMNING: manuell ambience-preset (1..5) eller AUTO (dirigenten byter ambience-loop) ———
 const AMB_NAMN = { '1': 'Kris', '2': 'Oro', '3': 'Neutral', '4': 'Varm', '5': 'Ljus', 'bra': 'Bra läge (musik)', 'daligt': 'Dåligt läge (musik)' };
 $$('.amb').forEach(b => b.onclick = () => {
-  $$('.amb').forEach(x => x.classList.remove('active')); $('#amb-auto').classList.remove('active'); b.classList.add('active');
+  $$('.amb').forEach(x => x.classList.remove('active')); b.classList.add('active');
   net.rigcmd(R + 'ambience', b.dataset.amb); toast('Stämning: ' + AMB_NAMN[b.dataset.amb]);
 });
-$('#amb-auto').onclick = (e) => {
-  $$('.amb').forEach(x => x.classList.remove('active')); e.currentTarget.classList.add('active');
-  net.rigcmd(R + 'ambience', 'auto'); toast('Stämning: AUTO (följer öns hälsa)');
-};
+// AUTO-knappen borttagen (Klara 2026-11-30): "ÅTERSTÄLL RIGGEN → AUTOMATIK" nedan återför stämningen till auto.
 $('#slack-btn').onclick = () => {
   // SLÄCK ALLT = allt av: släpp ev. kris (annars äger krisen looken), blandare av, wave av,
   // scen slut (LED + ambience av), alla spots av.
@@ -646,7 +694,6 @@ $('#rig-auto').onclick = () => {
   net.rigcmd(R + 'gm/auto', '1');
   $('#rig-master').classList.remove('on-state');                       // spegla: master av
   $$('.spot, .amb, #wave-btn, #blandare-btn').forEach(x => x.classList.remove('active'));
-  $('#amb-auto').classList.add('active');                               // stämning åter AUTO
   toast('Riggen återställd → automatik (följer öns hälsa)');
 };
 $$('[data-scen]').forEach(b => b.onclick = () => { net.rigcmd(R + 'scen', b.dataset.scen); toast('Scen: ' + b.dataset.scen); });
