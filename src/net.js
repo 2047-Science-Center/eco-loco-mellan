@@ -43,6 +43,16 @@ export class ServerNet {
         switch (m.type) {
           case 'hello-ack':
             this.me = m.lag;
+            // Fick inte tillbaka laget (servern trodde att den gamla, döda anslutningen ägde det) → GE INTE UPP:
+            // försök igen var 2,5 s i upp till 60 s. Servern kopplar ned den döda inom ~3 s → claim lyckas.
+            clearInterval(this._claimRetry);
+            if (wishLag && !m.lag) {
+              const t0 = Date.now();
+              this._claimRetry = setInterval(() => {
+                if (this.me || Date.now() - t0 > 60000) { clearInterval(this._claimRetry); return; }
+                if (this.connected) this.claim(wishLag);
+              }, 2500);
+            }
             this.reader = new EcoLoco({});
             this.reader.cfg = m.config;
             this.reader.S = m.state;

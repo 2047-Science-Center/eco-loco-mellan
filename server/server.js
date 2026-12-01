@@ -1141,6 +1141,18 @@ wss.on('connection', ws => {
           touchLag(m.lag);   // färsk aktivitet → idle-vakten tar inte tillbaka laget direkt
           if (varBot && started && !engine.getState().over) broadcast({ type: 'notis', text: `🧑 En spelare tog över ${NAMN[m.lag]}` });
         }
+        // ÅTERANSLUTNING EFTER WIFI-AVBROTT (2026-12-01): bänken kommer tillbaka innan servern märkt att den
+        // gamla anslutningen dött (hjärtslaget går var 10:e s) → laget ägs "fortfarande" av den döda → nekas.
+        // Pinga den gamla NU; svarar den inte på 3 s kopplas den ned (→ laget blir ledigt/bot) och bänkens
+        // claim-försök (net.js försöker igen) tar tillbaka laget. Lever den gamla rörs den inte (inget pingpong).
+        if (m.lag && TEAMS.includes(m.lag) && ws._lag !== m.lag) {
+          const gammal = claims[m.lag];
+          if (gammal && gammal !== 'bot' && gammal !== ws && gammal.readyState === 1 && !gammal._provas) {
+            gammal._provas = true; gammal._alive = false;
+            try { gammal.ping(); } catch {}
+            setTimeout(() => { gammal._provas = false; if (gammal._alive === false && claims[m.lag] === gammal) { console.log(`[spel] ${m.lag}: gammal anslutning svarar inte — kopplas ned så bänken kan ta tillbaka laget`); gammal.terminate(); } }, 3000);
+          }
+        }
         send(ws, { type: 'hello-ack', lag: ws._lag ?? null, started, config: engine?.cfg ?? new EcoLoco(manifest.config || {}).cfg });
         broadcast(lobbyMsg());
         // Sent ansluten mitt i slutdelen → skicka DET steg som visas nu, så skärmen hamnar rätt.
