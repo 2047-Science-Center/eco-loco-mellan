@@ -484,7 +484,7 @@ game.on('crisis', p => run(async () => {
 }));
 
 // Företagshändelse (companyEvent): miljökriser (warn) + prestationshändelser (belöning). Visas i
-// Händelse-popupen ligger kvar UPP TILL 15 s, men ett klick (efter 800 ms) stänger den — och via
+// Händelse-popupen ligger kvar UPP TILL 15 s, men ett klick (efter 3 s klicklås, längre om bilden inte laddats) stänger den — och via
 // eventDismiss→servern→eventClosed stängs ALLA skärmar samtidigt + spelet resumas. 15,5 s failsafe.
 let _evCloseResolve = null, _evFailsafe = null;
 game.on('eventClosed', () => { if (_evCloseResolve) _evCloseResolve(); });
@@ -494,7 +494,13 @@ function waitEventClose(el) {
   return new Promise(res => {
     let locked = true;
     el.classList.add('clicklock');
-    const lockT = setTimeout(() => { locked = false; el.classList.remove('clicklock'); }, 800);
+    // KLICKLÅS 3 s (Klara 2026-12-01): spelarna hann klicka bort händelsen innan bilden syntes (långsam wifi).
+    // Har bilden inte laddats efter 3 s förlängs låset tills den syns — dock högst 6 s, så rutan aldrig fastnar.
+    const img = el.querySelector('img');
+    const bildKlar = () => !img || !img.getAttribute('src') || (img.complete && img.naturalWidth > 0);
+    const t0 = Date.now();
+    const lasUpp = () => { locked = false; el.classList.remove('clicklock'); };
+    let lockT = setTimeout(function koll() { if (bildKlar() || Date.now() - t0 >= 6000) lasUpp(); else lockT = setTimeout(koll, 250); }, 3000);
     const finish = () => { clearTimeout(lockT); clearTimeout(_evFailsafe); el.removeEventListener('pointerdown', onDown); _evCloseResolve = null; res(); };
     const onDown = () => { if (!locked) { game.eventDismiss?.(); finish(); } };   // klick → be servern lösa + stäng
     el.addEventListener('pointerdown', onDown);
