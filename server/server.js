@@ -11,7 +11,7 @@
 // Offline/LAN-först: inga externa beroenden i drift utöver den vendrade ws-modulen.
 
 import http from 'node:http';
-import { readFileSync, existsSync, statSync, createReadStream, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, createReadStream, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { join, extname, normalize } from 'node:path';
@@ -186,7 +186,20 @@ let finaleSent = false;        // KRÖNING: final-cuen (win/lose) skickas EN gå
 // triggas via spelledarens ja/nej (GM PÅ) eller slumpas automatiskt med chansPerRunda (GM AV),
 // och om award-ceremonin stegas för hand eller av 10 s-klockan. Motorn får bara veta av/på via setGm().
 let gmMode = false;
-const claims = { aker: null, skog: null, tundra: null, stad: null };  // teamId → ws | 'bot' | null
+// SPELLEDARLÄGET ÖVERLEVER OMSTART (Klara 2026-12-01): förr nollades "med spelledare" när servern startades om
+// (uppdatering/krasch) medan panelen fortfarande visade PÅ → STARTA dök upp på bänkarna och riggen körde filmen.
+// Läget sparas i data/ (git-ignorerad, maskinspecifik) vid varje växling och läses in här vid start.
+const LAGE_FIL = join(fileURLToPath(import.meta.url), '..', '..', 'data', 'spelledare-lage.json');
+function sparaLage() {
+  try { mkdirSync(join(LAGE_FIL, '..'), { recursive: true }); writeFileSync(LAGE_FIL, JSON.stringify({ riggSilent, gmMode })); }
+  catch (e) { console.warn('[spel] kunde inte spara spelledarläget:', e.message); }
+}
+try {
+  const l = JSON.parse(readFileSync(LAGE_FIL, 'utf8'));
+  riggSilent = !!l.riggSilent; gmMode = !!l.gmMode;
+  console.log(`[spel] återställt läge från förra körningen: ${riggSilent ? 'MED' : 'UTAN'} spelledare (GM ${gmMode ? 'PÅ' : 'AV'})`);
+} catch { /* ingen sparad fil → standard: utan spelledare */ }
+const claims ={ aker: null, skog: null, tundra: null, stad: null };  // teamId → ws | 'bot' | null
 let klar = new Set();          // mänskliga lag som tryckt AVSLUTA
 let timerLeft = 0, timerInt = null;
 let paused = false;       // MANUELL paus (spelledare/knapp) → frys spelmotorn. Riggen/ambiencen rörs ej.
@@ -397,6 +410,7 @@ function maybeAutoTrailer() {
 // klienterna kör det BEFINTLIGA flödet (trailer → tutorial → runda 1). Avbryts vid omstart.
 function openStartWindow(byLag) {
   if (startWindowInt) return;                                   // redan öppet — ignorera dubbeltryck
+  if (riggSilent) { console.log(`[spel] STARTA från ${byLag || 'bänk utan lag'} ignorerad — MED spelledare (spelledaren startar)`); broadcast(lobbyMsg()); return; }
   if (started && engine && !engine.getState().over) return;     // pågår redan
   startWindowLeft = START_WINDOW_SEC;
   console.log(`[spel] 15 s start-fönster öppnat av ${byLag || 'bänk utan lag'}`);
@@ -1334,6 +1348,7 @@ function handleGmCmd(m) {
       engine?.setGm(gmMode);
       rigg?.setGm(gmMode);
       console.log(`[gm] GM-läge = ${gmMode}`);
+      sparaLage();
       broadcast(lobbyMsg());   // spegla läget till klienterna (STARTA-knappens synlighet)
       break;
     case 'variant': {    // {val:'flash'|'mellan'|'skola'|null} → välj version för NÄSTA parti.
@@ -1353,6 +1368,7 @@ function handleGmCmd(m) {
       engine?.setGm(gmMode);
       rigg?.setGm(gmMode);
       console.log(`[spel] läge: ${riggSilent ? 'MED' : 'UTAN'} spelledare (GM ${gmMode ? 'PÅ' : 'AV'}, rigg-cues ${riggSilent ? 'AV' : 'PÅ'})`);
+      sparaLage();
       broadcast(lobbyMsg());   // spegla läget till klienterna (STARTA-knappens synlighet)
       break;
     case 'trailer':      // KOPPLING 2 (huvudväg): spela intro-trailern (video på skärmar + ljussekvens från servern)

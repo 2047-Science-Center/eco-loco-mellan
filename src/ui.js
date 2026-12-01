@@ -1859,7 +1859,10 @@ function rebuildFromState(S) {
   initSector();
   renderMe(); renderHand();
   const me = S.teams.find(t => t.id === game.me);
-  if (me?.choice) {
+  // Lås handen efter återanslutning BARA i en-bygge-varianter (Flash). I Mellan/Skola (flera byggen/år) står
+  // me.choice kvar som "senaste val" hela året → låsningen gjorde korten döda tills nästa år efter varje
+  // wifi-avbrott (Räven 2026-12-01: klick gjorde inget, ingen KÖP-knapp, ingen "saknar"-text).
+  if (me?.choice && !flerByggen()) {
     picked = me.choice;
     $('cards').parentElement.classList.add('hand-locked');
     document.querySelector(`#cards .card[data-tier="${me.choice}"]`)?.classList.add('picked');

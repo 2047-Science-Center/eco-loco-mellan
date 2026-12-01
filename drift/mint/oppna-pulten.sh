@@ -18,8 +18,10 @@ if [ -d "$STRATEG" ] && ! (ss -ltn 2>/dev/null | grep -q ':8790 '); then
   (cd "$STRATEG" && setsid nohup node "$STRATEG/server/index.js" >>"$LOGG" 2>&1 </dev/null &)
 fi
 
-# Öppna pulten via maskinens .local-namn när det går → panelens COACH-iPad-ruta visar då en länk som
-# iPadsen kan skriva in (http://<namn>.local:8790) och som överlever IP-byte. Annars localhost.
-HOST="$(hostname).local"
-getent hosts "$HOST" >/dev/null 2>&1 || HOST="localhost"
+# Öppna pulten via en adress som iPadsen når → panelens COACH-iPad-ruta visar en länk som
+# iPadsen kan skriva in.
+# (2026-12-01) .local-namnet nås INTE från iPads/bänkar på 2047-wifin → använd maskinens LAN-IPv4 (den som
+# används ut mot routern), så COACH-iPad-rutan visar t.ex. http://192.168.0.72:8790. Annars localhost.
+HOST="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"
+[ -n "$HOST" ] || HOST="localhost"
 xdg-open "http://$HOST:8765/spelledare.html" >/dev/null 2>&1 &
