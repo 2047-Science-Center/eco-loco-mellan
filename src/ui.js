@@ -940,7 +940,14 @@ if (ONLINE) {
   game.on('tradeIncoming', m => openTradeIncoming(m));
   game.on('notis', m => { audio.play('ui_notis'); toast(m.text); });
   game.on('disconnected', () => setConn(false));
-  game.on('reconnected', r => { setConn(true); toast(`${ico('ja', 16)} Återansluten`); if (r.started && r.state) rebuildFromState(r.state); });
+  game.on('reconnected', r => {
+    setConn(true); toast(`${ico('ja', 16)} Återansluten`);
+    // FAST I PRISCEREMONIN (2026-12-01): var skärmen borta när ceremonin tog slut missade den 'awardDone' →
+    // prisfönstret låg kvar överst för alltid. Stäng ceremoni-/mellanfönster vid återanslutning; pågår
+    // ceremonin fortfarande skickar servern det aktuella priset igen direkt efter (resumeAwards) → öppnas på nytt.
+    if (r.started) ['ov-award', 'ov-power', 'ov-result', 'ov-year'].forEach(id => $(id)?.classList.remove('open'));
+    if (r.started && r.state) rebuildFromState(r.state);
+  });
 }
 
 // ═══════════════ Rendering ═══════════════
