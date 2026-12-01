@@ -1917,6 +1917,18 @@ if (ONLINE) {
 // Allt ska fungera UTAN videoklipp: saknas/felar filen visas placeholder-vyn i stället.
 const ONB = manifest.onboarding || {};
 const MODE = params.get('mode') || manifest.config?.mode || 'selfplay';   // 'tutorial' | 'selfplay' | 'gm'
+// FÖRLADDNING (2026-12-01): över wifin hann händelse-/dilemma-/maktbilderna inte laddas när de skulle visas.
+// 6 s efter start hämtas alla (servern listar dem i /forladda.json) EN I TAGET i bakgrunden; servern låter
+// webbläsaren spara bilder (ETag) → när händelsen kommer visas bilden direkt, och nästa parti/omladdning
+// behöver bara ett litet "oförändrad"-svar per bild. Fel/tidsgräns per bild hoppas över tyst.
+if (ONLINE) setTimeout(async () => {
+  try {
+    const lista = await (await fetch('forladda.json', { cache: 'no-store' })).json();
+    for (const url of lista) {
+      await new Promise(klar => { const im = new Image(); const t = setTimeout(klar, 30000); im.onload = im.onerror = () => { clearTimeout(t); klar(); }; im.src = url; });
+    }
+  } catch { /* ingen lista (äldre server) → ingen förladdning, allt fungerar som förut */ }
+}, 6000);
 // Tutorial lär genom att GÖRA → göm regel-boxen (Bygg/Byt/Rösta) i lobbyn i det läget.
 if (MODE === 'tutorial') { const ht = document.getElementById('howto'); if (ht) ht.style.display = 'none'; }
 

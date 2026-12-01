@@ -123,6 +123,14 @@ const httpServer = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ now_ms: Date.now() })); return;
   }
+  if (p === '/forladda.json') {   // FÖRLADDNING (2026-12-01): bilder skärmarna hämtar i bakgrunden (ui.js) → visas direkt sedan
+    const lista = [];
+    const ta = (dir, re) => { try { for (const n of readdirSync(join(ROOT, dir)).sort()) if (re.test(n)) lista.push(`${dir}/${n}`); } catch {} };
+    ta('assets', /^(event_.+\.png|kris\.png|kontrollrum_.+\.jpg|vagg_.+\.jpg)$/);
+    ta('assets/dilemma', /\.png$/); ta('assets/makt', /\.png$/); ta('assets/slut', /\.png$/); ta('assets/intro', /\.png$/);
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(lista)); return;
+  }
   if (p === '/version') {   // versionsdiagnostik (server + anslutna klienter) — GM-panel/diag.html pollar denna
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(versionInfo(), null, 1)); return;
@@ -163,7 +171,16 @@ const httpServer = http.createServer((req, res) => {
     createReadStream(file, { start, end }).pipe(res);
     return;
   }
-  // no-store på icke-video: webbläsaren (även kiosk/pekskärm) cachar ALDRIG html/js/css/bild → en vanlig
+  // BILDER (2026-12-01): sparas i bänkens webbläsare men kontrolleras vid varje användning (no-cache + ETag) →
+  // oförändrad bild = litet "304 oförändrad" i stället för hela filen över wifin; ändrad bild hämtas direkt.
+  // Tillsammans med förladdningen i ui.js visas händelsebilderna utan väntan.
+  if (!immutable && /\.(png|jpe?g|webp|svg|gif)$/i.test(file)) {
+    const etag = `"${size.toString(36)}-${Math.floor(statSync(file).mtimeMs).toString(36)}"`;
+    if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache', ETag: etag, 'Accept-Ranges': 'bytes', 'Content-Length': size });
+    createReadStream(file).pipe(res); return;
+  }
+  // no-store på kod/html/övrigt: webbläsaren (även kiosk/pekskärm) cachar ALDRIG html/js/css → en vanlig
   // reload hämtar alltid färsk kod. (Video går via 206-grenen ovan med no-cache så den får cachas.)
   res.writeHead(200, { 'Content-Type': type, 'Cache-Control': immutable ? IMM : 'no-store, no-cache, must-revalidate', 'Accept-Ranges': 'bytes', 'Content-Length': size });
   createReadStream(file).pipe(res);
@@ -1129,6 +1146,9 @@ wss.on('connection', ws => {
   ws.on('pong', () => { ws._alive = true; });
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch { return; }
+    // Skärmens "lever du?" (net.js, var 3:e s) → litet svar direkt. FÖRE touchLag: räknas INTE som spelaktivitet
+    // (annars tog idle-vakten aldrig över en övergiven skärm). Skickas utan state (send() bär hela spelläget).
+    if (m.type === 'ping') { ws._alive = true; try { ws.send('{"type":"pong"}'); } catch {} return; }
     const lag = ws._lag;
     if (lag && claims[lag] === ws) touchLag(lag);   // laget gjorde något → nollställ dess idle-klocka
     switch (m.type) {
