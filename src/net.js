@@ -25,14 +25,34 @@ export class ServerNet {
   connect(wishLag = null) {
     return new Promise(resolve => {
       const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
-      this.ws = new WebSocket(url);
-      this.ws.addEventListener('open', () => { this.connected = true;
+      const ws = this.ws = new WebSocket(url);
+      // SNABB UPPTÄCKT AV DÖD ANSLUTNING (2026-12-01): på wifin dör anslutningen ofta tyst (inget 'close' på
+      // 15–30 s). Skärmen skickar "ping" var 3:e s; har INGENTING kommit från servern på 8 s räknas anslutningen
+      // som död → återanslut direkt. tappad() är idempotent per socket (det riktiga 'close' kan komma långt senare).
+      let sist = Date.now();
+      const tappad = () => {
+        if (ws._tappad) return; ws._tappad = true; clearInterval(vakt);
+        if (this.ws !== ws) return;                       // en nyare anslutning har redan tagit över
+        this.connected = false;
+        this._emit('disconnected', {});
+        setTimeout(() => this.connect(this.me).then(r => this._emit('reconnected', r)), 1500);
+      };
+      const vakt = setInterval(() => {
+        if (this.ws !== ws || ws._tappad) { clearInterval(vakt); return; }
+        if (ws.readyState !== 1) return;
+        if (Date.now() - sist > 8000) { try { ws.close(); } catch {} tappad(); return; }
+        try { ws.send('{"type":"ping"}'); } catch {}
+      }, 3000);
+      ws.addEventListener('open', () => { this.connected = true; sist = Date.now();
         // versionsdiagnostik: stämpeln ur den FAKTISKT laddade JS-koden (window.__ECO_BUILD, serverinjicerad i ui.js) → fångar gammal cachad JS. Meta i spel.html är fallback.
         const build = (typeof window !== 'undefined' && window.__ECO_BUILD && window.__ECO_BUILD !== '__ECOBUILD__' && window.__ECO_BUILD)
           || (typeof document !== 'undefined' && document.querySelector('meta[name=eco-build]')?.content) || null;
         this._send({ type: 'hello', lag: wishLag, build }); });
-      this.ws.addEventListener('message', e => {
+      ws.addEventListener('message', e => {
+        if (this.ws !== ws) return;                       // gammal (övergiven) anslutning som vaknat → ignorera
+        sist = Date.now();
         const m = JSON.parse(e.data);
+        if (m.type === 'pong') return;
         if (typeof m.phase === 'string') this.phase = m.phase;   // RUMS-FLÖDE: fasen bärs i varje send()
         if (m.claims) this.claims = m.claims;                    // lag-status (human/bot/tom) bärs i varje send()
         if (m.variant) this.variant = m.variant;                 // spelversion (vald/pågående) bärs i varje send()
@@ -65,11 +85,7 @@ export class ServerNet {
           default: this._emit(m.type, m); // lobby, timer, resolveStart, voteUpdate, klarUpdate, tradeIncoming
         }
       });
-      this.ws.addEventListener('close', () => {
-        this.connected = false;
-        this._emit('disconnected', {});
-        setTimeout(() => this.connect(this.me).then(r => this._emit('reconnected', r)), 1500);
-      });
+      ws.addEventListener('close', tappad);
     });
   }
 
