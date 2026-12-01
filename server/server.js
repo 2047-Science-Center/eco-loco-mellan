@@ -145,6 +145,11 @@ const httpServer = http.createServer((req, res) => {
   }
   const type = MIME[extname(file)] || 'application/octet-stream';
   const size = statSync(file).size;
+  // Introfilmens klipp (44 MB) har innehållsavtryck i filnamnet (…-8c5d28ff1c.mp4) → ett nytt klipp får alltid
+  // nytt namn. De får därför sparas PERMANENT i bänkarnas webbläsare: annars laddas hela filmen ner på nytt
+  // vid varje visning, vilket över wifi inte hinner innan filmen ska spelas (filmen syntes inte på alla bänkar).
+  const immutable = /^\/assets\/trailer-film\/assets\/video\/.+-[0-9a-f]{10}\.(mp4|webm)$/.test(p);
+  const IMM = 'public, max-age=31536000, immutable';
   // Range-stöd (206 Partial Content) → introfilm/bakgrundsvideo spelar på Safari/iPad,
   // som skickar byte-range-förfrågningar och annars vägrar spela <video>.
   const range = req.headers.range;
@@ -153,14 +158,14 @@ const httpServer = http.createServer((req, res) => {
     let start = m && m[1] ? parseInt(m[1], 10) : 0;
     let end = m && m[2] ? parseInt(m[2], 10) : size - 1;
     if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || end >= size) { start = 0; end = size - 1; }
-    res.writeHead(206, { 'Content-Type': type, 'Cache-Control': 'no-cache', 'Accept-Ranges': 'bytes',
+    res.writeHead(206, { 'Content-Type': type, 'Cache-Control': immutable ? IMM : 'no-cache', 'Accept-Ranges': 'bytes',
       'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
     createReadStream(file, { start, end }).pipe(res);
     return;
   }
   // no-store på icke-video: webbläsaren (även kiosk/pekskärm) cachar ALDRIG html/js/css/bild → en vanlig
   // reload hämtar alltid färsk kod. (Video går via 206-grenen ovan med no-cache så den får cachas.)
-  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store, no-cache, must-revalidate', 'Accept-Ranges': 'bytes', 'Content-Length': size });
+  res.writeHead(200, { 'Content-Type': type, 'Cache-Control': immutable ? IMM : 'no-store, no-cache, must-revalidate', 'Accept-Ranges': 'bytes', 'Content-Length': size });
   createReadStream(file).pipe(res);
 });
 
