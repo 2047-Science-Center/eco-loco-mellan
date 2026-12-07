@@ -8,433 +8,367 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;700;800&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
 <style>
-  /* House-tokens ur spel.html — panelen hör till samma kontrollbord. LIGGANDE skärm. */
+  /* House-tokens ur spel.html — panelen hör till samma kontrollbord.
+     Layout (Klara 2026-12-07; förlaga design/spelledarpult-forslag-2.html): en scen på 1280×720 som skalas
+     till skärmen (×1,5 på 1920×1080) → allt syns utan att skrolla. Ordning: 1 Starta · 2 Under bygget
+     (paus + dina val) · 3 Prisutdelning · 4 Börja om. */
   :root{
-    --bg:#121009; --panel:#211E17; --panel2:#2A261D; --panel3:#0C0B07;
-    --edge:#4A443A; --edge2:#5C5547; --gold:#C9A94F; --text:#F2ECDD; --dim:#B8AF9A;
-    --led:#F0B33C; --led-red:#F0564B; --led-green:#3DD68C;
-    --oh-red:#F0564B; --oh-yellow:#F5C518; --oh-green:#3DD68C;
-    --aker:#D4A53C; --skog:#1F6E57; --tundra:#C96F2E; --stad:#7E8794;
+    --panel:#211E17; --panel2:#2A261D; --panel3:#0C0B07; --edge:#4A443A; --edge2:#5C5547;
+    --gold:#C9A94F; --text:#F2ECDD; --dim:#B8AF9A; --led:#F0B33C; --red:#F0564B; --green:#3DD68C; --yellow:#F5C518;
     --font-disp:"Oxanium","Avenir Next",system-ui,sans-serif;
     --font-num:"Chakra Petch",ui-monospace,Menlo,monospace;
-    --ease:cubic-bezier(.23,1,.32,1);
-    --tap:64px;
   }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;min-height:100%;background:#0E0D0A;color:var(--text);font-family:var(--font-disp)}
-  body{padding:0 0 84px;max-width:1360px;margin:0 auto}
-  .num{font-family:var(--font-num);font-variant-numeric:tabular-nums}
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;color:var(--text);font-family:var(--font-disp)}
+  #skarm{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;transform:translate(-50%,-50%);
+    background:#0E0D0A;display:flex;flex-direction:column;overflow:hidden;user-select:none}
 
-  .status{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:10px 26px;
-    padding:12px 22px;background:var(--panel3);border-bottom:3px solid var(--edge)}
-  .status .dot{width:12px;height:12px;border-radius:50%;background:var(--led-green);box-shadow:0 0 10px var(--led-green)}
-  .status .dot.off{background:var(--led-red);box-shadow:0 0 10px var(--led-red)}
-  .status .s{display:flex;flex-direction:column;line-height:1.05}
-  .status .s small{font-size:11px;letter-spacing:2px;color:var(--dim);font-weight:700}
-  .status .s b{font-size:22px;font-weight:800}
-  .status .s b.num{font-size:24px}
-  .status .s b.lowtime{color:var(--led-red)}
+  /* topprad */
+  .topp{display:flex;align-items:center;gap:18px;height:64px;padding:0 14px;background:var(--panel3);border-bottom:3px solid var(--edge);flex:0 0 auto}
+  .dot{width:12px;height:12px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);flex:0 0 auto}
+  .dot.off{background:var(--red);box-shadow:0 0 10px var(--red)}
+  .s{display:flex;flex-direction:column;line-height:1.05}
+  .s small{font-size:10px;letter-spacing:2px;color:var(--dim);font-weight:700}
+  .s b{font-size:20px;font-weight:800;white-space:nowrap;color:var(--gold)}
+  .s b.num{font-family:var(--font-num);font-size:23px;color:var(--text);font-variant-numeric:tabular-nums}
+  .s b.lowtime{color:var(--red)}
   .spacer{flex:1}
-  .mode-ind{display:flex;gap:8px}
-  .pill{font-size:13px;font-weight:800;letter-spacing:1px;padding:7px 14px;border-radius:999px;border:2px solid var(--edge2);color:var(--dim)}
-  .pill.on{background:var(--gold);border-color:var(--gold);color:#1a1710}
-  .paused-banner{display:none;background:#3d2320;color:var(--led-red);border-bottom:3px solid #5e332c;
-    text-align:center;font-weight:800;letter-spacing:3px;padding:8px}
-  body.paused .paused-banner{display:block}
+  .chip{font:800 12px var(--font-disp);letter-spacing:1px;color:var(--dim);background:transparent;border:2px solid var(--edge2);border-radius:999px;padding:9px 13px;cursor:pointer;white-space:nowrap}
+  .chip.ok{color:var(--green);border-color:#2c5e3d}
+  .chip.fel{color:var(--red);border-color:var(--red)}
+  .chip.hjalp{color:#1a1710;background:var(--text);border-color:var(--text)}
+  .flikar{display:flex;gap:4px;align-self:stretch;padding:7px 0}
+  .flikar button{font:800 13px var(--font-disp);letter-spacing:1.5px;color:var(--dim);background:var(--panel);border:2px solid var(--edge);border-radius:10px;padding:0 15px;cursor:pointer}
+  .flikar button.sel{background:var(--gold);border-color:var(--gold);color:#1a1710}
 
-  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:2px;max-width:1360px;margin:0 auto;
-    background:var(--panel3);border-top:3px solid var(--edge)}
-  .tabs button{flex:1;min-height:var(--tap);background:transparent;border:none;color:var(--dim);
-    font-family:var(--font-disp);font-size:16px;font-weight:800;letter-spacing:2px;cursor:pointer}
-  .tabs button.sel{background:var(--panel2);color:var(--gold);box-shadow:inset 0 3px 0 var(--gold)}
+  .view{flex:1;min-height:0;display:none;flex-direction:column;gap:10px;padding:10px 12px 12px}
+  .view.sel{display:flex}
 
-  main{padding:16px 22px 130px}   /* botten-marginal så sista knapparna inte göms bakom den fasta flik-raden (skrollbart) */
-  .view{display:none}
-  .view.sel{display:block}
-  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;align-items:start}
-  @media(max-width:860px){.grid3{grid-template-columns:1fr}}
-  .span{grid-column:1/-1}
+  /* "gör så här nu" */
+  .nu-rad{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-radius:11px;background:#2a2410;border:2px solid var(--gold);font-size:16px;font-weight:700;flex:0 0 auto;white-space:nowrap;overflow:hidden}
+  .nu-rad i{font-style:normal;font-size:11px;font-weight:800;letter-spacing:2px;background:var(--gold);color:#1a1710;border-radius:6px;padding:4px 8px}
+  .nu-rad.varning{background:#3d2320;border-color:var(--red)} .nu-rad.varning i{background:var(--red)}
 
-  .card{background:var(--panel);border:2px solid var(--edge);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
-  .card h2{margin:0;font-size:13px;letter-spacing:3px;color:var(--dim);font-weight:800}
-  .card h2 .hint{color:var(--edge2);letter-spacing:1px;font-weight:700}
+  /* de fyra lagen */
+  .lag{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:0 0 auto}
+  .st{display:flex;align-items:center;gap:10px;height:52px;padding:0 12px;background:var(--panel);border:2px solid var(--edge);border-left:8px solid var(--c);border-radius:11px;min-width:0}
+  .st b{font-size:17px;line-height:20px;height:20px;white-space:nowrap}
+  .st .vem{font-size:12px;font-weight:800;letter-spacing:1px;padding:4px 10px;border-radius:999px;border:2px solid var(--edge2);white-space:nowrap}
+  .st .vem.spelare{color:var(--gold);border-color:var(--gold)}
+  .st .vem.bot{color:var(--led);border-color:var(--led)}
+  .st .vem.tom{color:var(--red);border-color:#5e332c}
+  .st .redo{margin-left:auto;font-size:12px;font-weight:800;white-space:nowrap;color:var(--dim)}
+  .st .redo.ja{color:var(--green)}
 
-  .btn{min-height:var(--tap);width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-    background:var(--panel2);color:var(--text);border:2px solid var(--edge2);border-radius:12px;
-    font-family:var(--font-disp);font-size:18px;font-weight:800;letter-spacing:.5px;cursor:pointer;
-    transition:transform 140ms var(--ease),background 140ms var(--ease),border-color 140ms var(--ease);padding:12px 14px}
-  .btn:active{transform:scale(.97)}
-  .btn[disabled]{opacity:.38;cursor:not-allowed}
-  .btn.primary{background:var(--gold);border-color:var(--gold);color:#1a1710;font-size:22px;min-height:88px}
-  .btn.ja{background:#20372a;border-color:#2c5e3d;color:var(--led-green)}
-  .btn.nej{background:#3d2320;border-color:#5e332c;color:var(--led-red)}
-  .btn.danger{background:#3a1f1c;border-color:#6a2f28;color:var(--led-red)}
+  /* kolumner */
+  .kolumner{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1.05fr);gap:10px;flex:1;min-height:0}
+  .kort{background:var(--panel);border:2px solid var(--edge);border-radius:13px;padding:10px;display:flex;flex-direction:column;gap:7px;min-height:0}
+  .kort.nu{border-color:var(--gold)}
+  .rubrik{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+  .rubrik .nr{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--panel3);border:2px solid var(--edge2);font:800 15px var(--font-num);flex:0 0 auto}
+  .kort.nu .rubrik .nr{background:var(--gold);border-color:var(--gold);color:#1a1710}
+  .rubrik h2{font-size:17px;font-weight:800;line-height:1.1}
+  .rubrik p{font-size:12px;color:var(--dim);font-weight:700;line-height:1.25}
+  .lbl{font-size:12px;color:var(--text);font-weight:700;margin-top:2px}
+  .lbl span{color:var(--dim);font-weight:500}
+
+  .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:46px;padding:5px 8px;
+    background:var(--panel2);color:var(--text);border:2px solid var(--edge2);border-radius:11px;font:800 15px var(--font-disp);
+    cursor:pointer;text-align:center;line-height:1.15;text-decoration:none}
+  .btn:active:not(:disabled){transform:scale(.97)}
+  .btn small{font-size:12px;opacity:.8;font-weight:700}
+  .btn:disabled{opacity:.3;cursor:default}
+  .btn.guld{background:var(--gold);border-color:var(--gold);color:#1a1710}
   .btn.safe{border-style:dashed}
-  .btn small{font-size:12px;letter-spacing:1px;color:inherit;opacity:.72;font-weight:700}
-  .btn .prog{font-family:var(--font-num);font-size:16px;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.25)}
-  .row{display:grid;gap:12px}
-  .row.two{grid-template-columns:1fr 1fr}
-  .row.three{grid-template-columns:1fr 1fr 1fr}
-  .row.pick{grid-template-columns:1fr auto;align-items:stretch}
-  .eventpick{margin-top:4px;border-top:1px solid var(--edge);padding-top:12px}
-  .eventpick label{display:block;font-size:12px;color:var(--dim);letter-spacing:.5px;margin-bottom:8px}
-  .eventpick select{background:var(--panel2);color:var(--text);border:2px solid var(--edge);border-radius:10px;padding:0 12px;font:inherit;font-size:16px;min-height:var(--tap)}
-  .eventpick select:disabled{opacity:.5}
-  #gm-event-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .gm-ev{font-size:13px;letter-spacing:1px}
-  .row.auto{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-
-  .masterbar{display:flex;align-items:center;gap:16px;padding:16px 18px;border-radius:14px;
-    border:2px solid var(--edge2);background:var(--panel2);transition:all 160ms var(--ease);cursor:pointer}
-  .masterbar .label b{font-size:20px;font-weight:800;display:block}
-  .masterbar .label span{font-size:13px;color:var(--dim)}
-  .switch{margin-left:auto;width:112px;height:56px;border-radius:999px;border:2px solid var(--edge2);
-    background:var(--panel3);position:relative;flex:0 0 auto;transition:all 160ms var(--ease)}
-  .switch::after{content:"";position:absolute;top:4px;left:4px;width:44px;height:44px;border-radius:50%;
-    background:var(--dim);transition:transform 180ms var(--ease),background 180ms var(--ease)}
-  .switch .txt{position:absolute;top:50%;transform:translateY(-50%);font-size:12px;font-weight:800;letter-spacing:1px;color:var(--dim)}
-  .switch .txt.off{right:12px}.switch .txt.on{left:14px;display:none;color:#1a1710}
-  .masterbar.on-state{background:#2a2410;border-color:var(--gold)}
-  .masterbar.on-state .switch{background:var(--gold);border-color:var(--gold)}
-  .masterbar.on-state .switch::after{transform:translateX(56px);background:#1a1710}
-  .masterbar.on-state .switch .txt.off{display:none}.masterbar.on-state .switch .txt.on{display:block}
-  .masterbar.rig.on-state{background:#3a1f1c;border-color:var(--led-red)}
-  .masterbar.rig.on-state .switch{background:var(--led-red);border-color:var(--led-red)}
-
-  .eventbox{background:var(--panel3);border:2px solid var(--edge);border-radius:12px;padding:14px}
-  .eventbox h3{margin:0 0 6px;font-size:18px;color:var(--gold)}
-  .eventbox p{margin:0;color:var(--dim);font-size:14px;line-height:1.5}
-  .muted{color:var(--dim);font-size:14px;margin:0}
-
-  .cue{min-height:84px}
-  .cue .ic{font-size:22px}
-  .cue.kris{color:var(--led-red)}
-  .cue.fanfar{color:var(--led-green)}
-
-  .spot{min-height:92px}
-  .spot .chipdot{width:26px;height:26px;border-radius:7px;border:2px solid rgba(0,0,0,.35)}
-  .spot[data-team=aker] .chipdot{background:var(--aker)}
-  .spot[data-team=skog] .chipdot{background:var(--skog)}
-  .spot[data-team=tundra] .chipdot{background:var(--tundra)}
-  .spot[data-team=stad] .chipdot{background:var(--stad)}
+  .btn.danger{background:#3a1f1c;border-color:#6a2f28;color:var(--red)}
+  .btn.gron{color:var(--green)}
+  .btn.vaxa{flex:1}
+  .btn.xl{font-size:22px}
   .btn.active{border-color:var(--gold);background:#2a2410}
+  .btn.liten{min-height:40px;font-size:13px;flex-direction:row;gap:7px;padding:3px 6px}
+  .btn.rost{justify-content:flex-start}
+  .btn.rost.danger{justify-content:center}
+  .btn.rost em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.5px;color:var(--gold);border:1px solid #6b5f3c;border-radius:5px;padding:2px 5px;min-width:50px;white-space:nowrap}
+  .btn.klar{border-style:solid}
+  .btn.klar::after{content:"✓"}
+  .rad{display:grid;gap:8px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 
-  /* STATIONER — lag · spelare/bot · hänger de med i tempot */
-  .laglist{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  @media(max-width:860px){.laglist{grid-template-columns:1fr}}
-  .lagrow{display:flex;align-items:center;gap:12px;padding:11px 13px;background:var(--panel3);border:2px solid var(--edge);border-radius:11px}
-  .lagrow .ldot{width:13px;height:13px;border-radius:50%;flex:0 0 auto;background:var(--led-green);box-shadow:0 0 9px var(--led-green)}
-  .lagrow .ldot.bot{background:var(--led);box-shadow:0 0 9px var(--led)}
-  .lagrow .ldot.tom{background:var(--led-red);box-shadow:0 0 9px var(--led-red)}
-  .lagrow .lchip{width:24px;height:24px;border-radius:7px;border:2px solid rgba(0,0,0,.4);flex:0 0 auto}
-  .lagrow .lnamnbox{display:flex;flex-direction:column;line-height:1.12;min-width:0}
-  .lagrow .lnamnbox b{font-size:18px;font-weight:800}
-  .lagrow .lnamnbox small{font-size:11px;letter-spacing:1px;color:var(--dim);font-weight:700}
-  .lagrow .lroll{margin-left:auto;font-size:12px;font-weight:800;letter-spacing:1px;padding:4px 10px;border-radius:999px;border:2px solid var(--edge2);color:var(--dim);white-space:nowrap}
-  .lagrow .lroll.spelare{color:var(--gold);border-color:var(--gold)}
-  .lagrow .lroll.bot{color:var(--led);border-color:var(--led)}
-  .lagrow .lroll.tom{color:var(--led-red);border-color:#5e332c}
-  .lagrow .ltempo{font-size:12px;font-weight:800;letter-spacing:.5px;flex:0 0 auto;min-width:86px;text-align:right}
-  .lagrow .ltempo.klar{color:var(--led-green)}
-  .lagrow .ltempo.valt{color:var(--gold)}
-  .lagrow .ltempo.vanta{color:var(--dim)}
+  .vaxel{display:flex;align-items:center;gap:10px;min-height:54px;padding:7px 11px;border-radius:11px;border:2px solid var(--edge2);background:var(--panel2);cursor:pointer}
+  .vaxel b{font-size:16px;display:block} .vaxel span{font-size:12px;color:var(--dim)}
+  .knopp{margin-left:auto;width:76px;height:38px;border-radius:999px;border:2px solid var(--edge2);background:var(--panel3);position:relative;flex:0 0 auto}
+  .knopp::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:var(--dim);transition:transform .18s}
+  .vaxel.on-state{background:#2a2410;border-color:var(--gold)} .vaxel.on-state .knopp{background:var(--gold);border-color:var(--gold)}
+  .vaxel.on-state .knopp::after{transform:translateX(38px);background:#1a1710}
 
-  details.look summary{cursor:pointer;color:var(--dim);font-weight:800;letter-spacing:2px;font-size:13px;padding:8px 0}
-  .note{font-size:13px;color:var(--dim);line-height:1.5;margin:0}
-  .badge{display:inline-block;font-size:11px;letter-spacing:1px;font-weight:800;color:#1a1710;background:var(--gold);
-    padding:3px 8px;border-radius:6px;vertical-align:middle;margin-left:8px}
+  /* version: grön prick = körs nu, guldkant = vald för nästa parti */
+  .btn.var{flex-direction:row;gap:7px}
+  .btn.var.nasta{border-color:var(--gold);color:var(--gold);background:#2a2410}
+  .btn.var.kor::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--green)}
+  .varrad{display:flex;justify-content:center;gap:18px;font-size:12px;font-weight:700;color:var(--dim)}
+  .varrad b{color:var(--text)} .varrad .y b{color:var(--gold)}
+  .varrad .g::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px}
 
-  #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(16px);z-index:9;
+  /* dina val */
+  .val{flex:1;min-height:0;display:flex;flex-direction:column;gap:5px;background:#17150f;border:1px solid var(--edge);border-radius:11px;padding:8px}
+  .valrubrik{font-size:15px;font-weight:800}
+  .valrubrik span{font-size:11px;color:var(--dim);font-weight:700;margin-left:6px}
+  #gm-event-grid,#beslut-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px}
+  #pengbtn{margin-top:auto;min-height:50px}
+
+  /* prisutdelning + börja om */
+  .hoger{display:flex;flex-direction:column;gap:8px;min-height:0}
+  .priskort{flex:1 1 0}
+  /* Vinnarrutan: bara popupen från spelskärmarna — pristitel i prisets färg, emblem + namn, påverkan med ikon. */
+  .vinnare{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:12px;border:2px dashed var(--edge);padding:6px;color:var(--dim);font-weight:700;font-size:13px}
+  .vinnare.visa{border:0;padding:0;color:var(--text)}
+  .aw-ban{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 6px 10px;background:var(--panel3);border:3px solid var(--acc);border-radius:14px}
+  .aw-ban .bar{position:absolute;left:18px;right:18px;top:-3px;height:6px;border-radius:0 0 6px 6px;background:var(--acc)}
+  .aw-ban .tt{display:flex;align-items:center;gap:7px;color:var(--acc);font-size:14px;letter-spacing:1px;text-transform:uppercase;white-space:nowrap}
+  .aw-ban .tt svg{width:24px;height:24px}
+  .aw-ban .mitt{display:flex;align-items:center;justify-content:center;gap:10px}
+  .aw-ban .mitt svg{display:block}
+  .aw-ban .nm{font-size:28px;font-weight:800;line-height:1.05;white-space:nowrap}
+  .aw-ban .vl{display:flex;align-items:center;gap:6px;font-family:var(--font-num);font-weight:700;font-size:30px;line-height:1;color:var(--acc)}
+  .aw-ban .vl svg{width:30px;height:30px}
+  #award-btn{min-height:56px;font-size:19px}
+  /* Flash har inga spelledarval → hela rutan grå med en förklaring ovanpå */
+  .val{position:relative}
+  .val.ejflash>*{opacity:.25}
+  .val.ejflash>.ejtext{display:flex;opacity:1}
+  .ejtext{display:none;position:absolute;left:12px;right:12px;top:45%;justify-content:center;text-align:center;background:var(--panel3);border:2px solid var(--edge2);border-radius:12px;padding:14px;font-size:17px;font-weight:800;z-index:2}
+  .om{flex:0 0 218px;gap:8px}
+  .om .rubrik{margin-bottom:0}
+  .om > .btn, .om > .g2{flex:1}
+  .om .btn{font-size:16px}
+
+  /* rigg + skola */
+  .rigg .kort{flex:1} .rigg .kort .rad{flex:1}
+  .rigg h3,.skola h3{font-size:13px;color:var(--dim);letter-spacing:2px}
+  .rigg h3 span{color:var(--edge2);letter-spacing:1px}
+  .rigg .btn .ic{font-size:22px}
+  .rigg .btn.kris{color:var(--red)}
+  .prick{width:22px;height:22px;border-radius:6px}
+  .botten{display:grid;grid-template-columns:1fr 1fr;gap:10px;flex:0 0 auto}
+  .botten .vaxel,.botten .btn{min-height:74px}
+  .vaxel.rig.on-state{background:#3a1f1c;border-color:var(--red)} .vaxel.rig.on-state .knopp{background:var(--red);border-color:var(--red)}
+  .kol3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex:1}
+  .note{font-size:13px;color:var(--dim);line-height:1.5}
+
+  /* popupar */
+  .popup{display:none;position:absolute;right:290px;top:70px;z-index:6;width:440px;background:var(--panel2);border:2px solid var(--edge2);border-radius:12px;padding:13px;font-size:13px;line-height:1.6;color:var(--dim);box-shadow:0 14px 40px #000}
+  .popup.visa{display:block}
+  .popup b{color:var(--text)}
+  .popup code{font-family:var(--font-num)}
+  #coach-url{display:block;font-size:17px;font-weight:700;color:var(--gold);background:#000;border-radius:8px;padding:6px 10px;margin:4px 0 10px;user-select:all}
+
+  /* guiden */
+  .guide{display:none;position:absolute;inset:0;z-index:20}
+  .guide.visa{display:block}
+  .hal{position:absolute;border:3px solid var(--gold);border-radius:15px;box-shadow:0 0 0 2000px rgba(0,0,0,.78),0 0 24px rgba(201,169,79,.7);transition:all .25s}
+  .bubbla{position:absolute;width:380px;background:#2E2A1F;border:3px solid var(--gold);border-radius:15px;padding:16px 18px;transition:all .25s}
+  .bubbla h4{font-size:20px;margin-bottom:6px}
+  .bubbla p{font-size:15px;line-height:1.45;font-weight:500}
+  .bubbla .fot{display:flex;align-items:center;justify-content:space-between;margin-top:14px;gap:8px}
+  .bubbla .fot span{font:700 13px var(--font-num);color:var(--dim)}
+  .bubbla .fot .btn{min-height:40px;padding:4px 16px;font-size:14px}
+
+  #toast{position:absolute;left:50%;top:72px;transform:translateX(-50%) translateY(-10px);z-index:25;white-space:nowrap;
     background:var(--panel2);border:2px solid var(--gold);color:var(--gold);font-weight:800;padding:12px 20px;
-    border-radius:12px;opacity:0;pointer-events:none;transition:opacity 180ms var(--ease),transform 180ms var(--ease)}
+    border-radius:12px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-
-  /* ——— Operatörs-layout (omstrukturering 2026-11-30) ——— */
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  @media(max-width:860px){.grid2{grid-template-columns:1fr}}
-  .span2{grid-column:span 2}
-  .op-lbl{display:block;font-size:11px;letter-spacing:1.5px;color:var(--dim);font-weight:800;margin:0 0 7px}
-  .btn.big{font-size:18px;min-height:64px;font-weight:800}
-  .card.op-start{border-color:var(--gold)}                         /* primär startruta framhävd */
-  details.advanced{margin-top:16px;border:2px dashed var(--edge2);border-radius:14px;padding:4px 14px;background:#120f0a}
-  details.advanced>summary{cursor:pointer;color:var(--gold);font-weight:800;letter-spacing:2px;font-size:14px;padding:12px 2px;list-style:none}
-  details.advanced>summary::-webkit-details-marker{display:none}
-  details.advanced>summary::before{content:'▸ ';}
-  details.advanced[open]>summary::before{content:'▾ ';}
-  details.advanced .hint{font-weight:600}
-  .ctx-hint{font-size:13px;color:var(--dim);font-style:italic;margin:6px 0 0}
-  .st .mini{font-size:12px;font-weight:700;color:var(--gold)}     /* variant i statusfältet */
-  /* kompakt operatörs-vy: två kolumner sida vid sida, mindre scroll */
-  .opgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
-  @media(max-width:900px){.opgrid{grid-template-columns:1fr}}
-  @media(min-width:900px){.laglist{grid-template-columns:repeat(4,1fr)}}  /* 4 stationer på en rad */
-  .card.compact{padding:14px 16px}
-  .card.compact>h2{margin:0 0 10px}
-  .card.compact .btn{min-height:46px}
-  .op-divider{border:none;border-top:1px solid var(--edge);margin:12px 0}
-  .introrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-  #versioncard.compact{padding:10px 14px}
-  #versioncard.compact>h2{margin:0 0 4px;font-size:15px}
 </style>
 </head>
 <body>
 
-<div class="status">
-  <div class="dot off" id="st-dot" title="Anslutning"></div>
-  <div class="s"><small>SERVER</small><b id="st-conn">Ansluter…</b></div>
-  <div class="s"><small>VARIANT</small><b class="mini" id="st-variant">–</b></div>
-  <div class="s"><small>FAS</small><b class="mini" id="st-fas">–</b></div>
-  <div class="s"><small>ÅR</small><b class="num" id="st-round">–/–</b></div>
-  <div class="s"><small>ÖHÄLSA</small><b class="num" id="st-oh">–</b></div>
-  <div class="s"><small>TIMER</small><b class="num" id="st-timer">--:--</b></div>
-  <div class="spacer"></div>
-  <div class="mode-ind">
-    <span class="pill" id="pill-gm">GM AV</span>
-    <span class="pill" id="pill-sl">UTAN SPELLEDARE</span>
+<div id="skarm">
+  <div class="topp">
+    <div class="dot off" id="st-dot" title="Anslutning"></div>
+    <div class="s"><small>VARIANT</small><b id="st-variant">–</b></div>
+    <div class="s"><small>FAS</small><b id="st-fas">–</b></div>
+    <div class="s"><small>ÅR</small><b class="num" id="st-round">–/–</b></div>
+    <div class="s"><small>ÖHÄLSA</small><b class="num" id="st-oh">–</b></div>
+    <div class="s"><small>TIMER</small><b class="num" id="st-timer">--:--</b></div>
+    <div class="spacer"></div>
+    <button class="chip" id="ver-chip" data-pop="p-ver">VERSION</button>
+    <button class="chip" data-pop="p-mer">COACH &amp; SVAR</button>
+    <button class="chip hjalp" id="hjalp">? SÅ GÖR DU</button>
+    <div class="flikar">
+      <button class="sel" data-go="spelledare">SPELLEDARE</button>
+      <button data-go="skola">SKOLA</button>
+      <button data-go="rigg">RIGG</button>
+    </div>
   </div>
-</div>
-<div class="paused-banner">⏸ PAUSAD — spelmotorn fryst</div>
 
-<main>
-  <!-- ── VY: SPELLEDARE (sammanslagen SPEL + ADMIN) ── -->
+  <div class="popup" id="p-ver">
+    <div id="ver-banner">Hämtar…</div>
+    <div id="ver-body"></div>
+  </div>
+  <div class="popup" id="p-mer">
+    <b>Coach-iPaden</b> — skriv in i Chrome på iPaden (liggande):
+    <code id="coach-url">http://…:8790</code>
+    <b>Utvärderingar</b>
+    <div class="g2" style="margin-top:6px">
+      <a class="btn" id="dl-besokare" target="_blank" rel="noopener">⬇ Besökarsvar</a>
+      <a class="btn" id="dl-partier" target="_blank" rel="noopener">⬇ Partisvar</a>
+    </div>
+    <a class="btn" id="utv-admin" target="_blank" rel="noopener" style="margin-top:8px">Öppna full översikt →</a>
+  </div>
+
+  <!-- ── VY: SPELLEDARE ── -->
   <section class="view sel" data-view="spelledare">
+    <div class="nu-rad" id="nu-rad"><i>NU</i><span id="nu-txt">Ansluter…</span></div>
+    <div class="lag" id="lag-list"></div>
+    <div class="kolumner">
 
-    <!-- Kompakt referens: stationer + version sida vid sida -->
-    <div class="opgrid" style="margin-bottom:14px">
-      <div class="card compact">
-        <h2>STATIONER <span class="hint">— lag · spelare/bot · tempo</span></h2>
-        <div id="lag-list" class="laglist"></div>
-      </div>
-      <div class="card compact" id="versioncard">
-        <h2>VERSION</h2>
-        <div id="ver-banner" style="font-size:13px;margin-bottom:4px">Hämtar…</div>
-        <div id="ver-body" style="font-size:12px;color:var(--dim);line-height:1.45"></div>
-      </div>
-    </div>
-
-    <!-- Coach-iPad: AI-strategicoach för spelarna (vänster-station), egen server på 8790 -->
-    <div class="card compact" style="margin-bottom:14px">
-      <h2>COACH-iPad <span class="hint">— AI-strategicoach för spelarna (vänster-station)</span></h2>
-      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <code id="coach-url" style="font-size:18px;font-weight:800;color:var(--gold);background:#000;padding:6px 12px;border-radius:8px;user-select:all">http://…:8790</code>
-        <span class="note" style="margin:0">Skriv in i Chrome på coach-iPaden (liggande). Startas med pulten; dör vid omladdning/uppdatering.</span>
-      </div>
-    </div>
-    <script>
-      // Coachen kör på samma maskin som pulten, port 8790. Visa .local-namnet om pulten
-      // öppnats via det (fin länk), annars värdens IP — alltid rätt för iPaden på samma nät.
-      try { document.getElementById('coach-url').textContent = 'http://' + location.hostname + ':8790'; } catch (e) {}
-    </script>
-
-    <!-- Två tydliga grupper sida vid sida -->
-    <div class="opgrid">
-
-      <!-- 1 · SÄTT UPP & STARTA -->
-      <div class="card op-start compact">
-        <h2>1 · SÄTT UPP &amp; STARTA <span class="hint">— gäller nästa start</span></h2>
-        <label class="op-lbl">Spelvariant</label>
-        <div class="row three">
-          <button class="btn" id="variant-flash" data-variant="flash">FLASH</button>
-          <button class="btn primary" id="variant-mellan" data-variant="mellan">MELLAN</button>
-          <button class="btn" id="variant-skola" data-variant="skola">SKOLA</button>
+      <div class="kort" id="k-start">
+        <div class="rubrik"><div class="nr">1</div><div><h2>Starta</h2><p>Välj version och sätt igång</p></div></div>
+        <div class="rad">
+          <button class="btn var" data-variant="flash">FLASH</button>
+          <button class="btn var" data-variant="mellan">MELLAN</button>
+          <button class="btn var" data-variant="skola">SKOLA</button>
         </div>
-        <p class="note" style="margin:6px 0 0">Nästa: <b id="variant-selected" style="color:var(--gold)">Mellan</b> · Pågående: <b id="variant-running">–</b></p>
-
-        <div class="masterbar span" id="gm-switch" style="margin-top:12px">
-          <div class="label"><b>SPELLEDARLÄGE</b><span>du styr händelser + prisutdelning själv. AV = automatiskt.</span></div>
-          <div class="switch"><span class="txt off">AV</span><span class="txt on">PÅ</span></div>
-        </div>
-
-        <button class="btn primary big span" id="startspel-btn" style="margin-top:12px">▶ STARTA SPELET<small>intro → tutorial → nedräkning → runda 1</small></button>
-
-        <hr class="op-divider">
-        <label class="op-lbl">Starta om / intro</label>
-        <button class="btn" id="attract-btn">⏮ NY GRUPP → ATTRACT<small>börja om för nästa besöksgrupp (→ startskärm + film)</small></button>
-        <button class="btn" id="lobby-btn" style="margin-top:8px">↺ OMSTART → LOBBYN<small>avbryt och ta alla till lobbyn</small></button>
-        <div class="introrow">
-          <button class="btn" id="trailer-btn">🎬 TRAILER</button>
-          <button class="btn" id="skipintro-btn">⏭ SKIPPA</button>
+        <div class="varrad" id="varrad"></div>
+        <div class="vaxel" id="gm-switch"><div><b>Spelledarläge</b><span>På = du delar ut priser och gör val</span></div><div class="knopp"></div></div>
+        <button class="btn guld xl vaxa" id="startspel-btn">▶ STARTA SPELET<small id="start-flode">film → övning → år 1</small></button>
+        <div class="lbl">Genvägar <span>— behövs sällan</span></div>
+        <div class="g2">
+          <button class="btn" id="trailer-btn">🎬 Spela filmen</button>
+          <button class="btn" id="skipintro-btn">⏭ Hoppa över filmen</button>
+          <button class="btn" id="tillrunda1-btn">⏩ Direkt till år 1</button>
+          <button class="btn" id="forcestart-btn">⏱ Starta nedräkning</button>
         </div>
       </div>
 
-      <!-- 2 · UNDER SPELET -->
-      <div class="card compact">
-        <h2>2 · UNDER SPELET <span class="hint">— fas: <b id="partifas" style="color:var(--gold)">–</b></span></h2>
+      <div class="kort" id="k-spel">
+        <div class="rubrik"><div class="nr">2</div><div><h2>Under bygget</h2><p>Spelet går av sig självt</p></div></div>
         <button class="btn" id="pausbtn">⏸ PAUSA SPELET</button>
-
-        <div id="award-wrap" style="margin-top:12px">
-          <label class="op-lbl">Stega prisutdelning</label>
-          <button class="btn primary" id="award-btn" disabled>NÄSTA PRIS <span class="prog" id="award-prog">–</span></button>
-          <p class="note" id="award-info" style="margin-top:4px">Aktiv i spelledarläge under prisutdelningen.</p>
+        <div class="val" id="val">
+          <div class="ejtext">Spelledarval finns inte i Flash</div>
+          <div class="valrubrik">★ Dina val <span>frivilligt · tryck två gånger</span></div>
+          <div class="lbl">Händelser <span>— sker direkt, en gång per spel</span></div>
+          <div id="gm-event-grid"></div>
+          <div class="lbl">Dilemman &amp; omröstningar <span>— lagen röstar, en gång per spel</span></div>
+          <div id="beslut-grid"></div>
+          <button class="btn safe" id="pengbtn">💸 Pengasläpp<small>+10 pengar och +10 material till alla · flera gånger</small></button>
         </div>
-
-        <div id="gmev-wrap" style="margin-top:12px">
-          <label class="op-lbl">GM-händelser <span class="hint">— verkställs direkt, en gång/spel</span></label>
-          <div class="eventpick" id="gm-event-grid"></div>
-        </div>
-
-        <div id="peng-wrap" style="margin-top:12px">
-          <label class="op-lbl">Livlina</label>
-          <button class="btn safe" id="pengbtn">💸 PENGASLÄPP<small>+10 pengar &amp; +10 material till alla · bekräfta</small></button>
-        </div>
-
-        <p class="ctx-hint" id="ingame-hint">Spelet styr sig självt — kontrollerna tänds när de behövs.</p>
       </div>
-    </div>
 
-    <!-- Mer / Avancerat (stängt som standard) -->
-    <details class="advanced span">
-      <summary>MER / AVANCERAT <span class="hint">— tekniska ingrepp &amp; felsökning</span></summary>
-      <div class="grid3" style="margin-top:12px">
-        <div class="card">
-          <h2>START / HOPPA <span class="hint">— grå = går inte i denna fas</span></h2>
-          <button class="btn" id="tillrunda1-btn">⏩ HOPPA TILL RUNDA 1<small>skippar trailer + tutorial</small></button>
-          <button class="btn" id="forcestart-btn" style="margin-top:8px">⏱ TVINGA NEDRÄKNINGEN<small>om en bänk är seg/tom</small></button>
-          <button class="btn" id="reload-btn" style="margin-top:8px">⟳ LADDA OM ALLA SKÄRMAR<small>t.ex. efter variant-byte</small></button>
+      <div class="hoger">
+        <div class="kort priskort" id="k-pris">
+          <div class="rubrik"><div class="nr">3</div><div><h2>Prisutdelning</h2><p id="prissteg">Efter varje år</p></div></div>
+          <div class="vinnare" id="vinnare"></div>
+          <button class="btn" id="award-btn" disabled>NÄSTA PRIS ››</button>
         </div>
-
-        <div class="card">
-          <h2>MANUELLA BESLUT <span class="hint">— GM-läge, byggfasen</span></h2>
-          <label>Kollektivt dilemma (A/B)</label>
-          <div class="row pick">
-            <select id="dilemma-val" disabled></select>
-            <button class="btn safe" id="dilemma-aktivera" disabled>⚖️ AKTIVERA</button>
+        <div class="kort om" id="k-om">
+          <div class="rubrik"><div class="nr">4</div><div><h2>Börja om</h2><p>Tryck två gånger</p></div></div>
+          <button class="btn" id="attract-btn">⏮ Ny grupp<small>startskärm med film</small></button>
+          <div class="g2">
+            <button class="btn" id="lobby-btn">↺ Spela igen<small>samma grupp, till lobbyn</small></button>
+            <button class="btn" id="reload-btn">⟳ Ladda om<small>om en skärm hängt sig</small></button>
           </div>
-          <label style="margin-top:8px">Individuell omröstning (ja/nej)</label>
-          <div class="row pick">
-            <select id="rost-val" disabled></select>
-            <button class="btn safe" id="rost-aktivera" disabled>🗳 AKTIVERA</button>
-          </div>
-          <p class="note" id="dilemma-note">Spelet pausas, lagen röstar, sedan återupptas bygget. En gång per spel.</p>
         </div>
-
-        <div class="card">
-          <h2>SPELLEDARFLAGGAN <span class="hint">— manuell finkontroll</span></h2>
-          <div class="row two">
-            <button class="btn" id="sl-utan">UTAN</button>
-            <button class="btn primary" id="sl-med">MED</button>
-          </div>
-          <p class="note" id="sl-note">Läge: <b id="sl-val">MED</b> spelledare. Samma effekt som toggeln i grupp 1 — tystar även riggen.</p>
-          <h2 style="margin-top:14px">SKÄRMLÄGE (config.mode)</h2>
-          <p class="note">Sätts per skärm i <code>assets.json</code> / <code>?mode=</code> — går inte att fjärrväxla.</p>
-          <h2 style="margin-top:14px">UTVÄRDERINGAR (CSV)</h2>
-          <a class="btn" id="dl-besokare" target="_blank" rel="noopener">⬇ BESÖKAR-SVAR</a>
-          <a class="btn" id="dl-partier" target="_blank" rel="noopener" style="margin-top:8px">⬇ SLUTDEL / PARTI-SVAR</a>
-          <a class="note" id="utv-admin" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;color:var(--gold)">Full översikt →</a>
-        </div>
-      </div>
-    </details>
-  </section>
-
-  <!-- ── VY: RIGG (grupp B) ── -->
-  <section class="view" data-view="rigg">
-    <div class="grid3">
-      <div class="card span">
-        <h2>CUES <span class="hint">— ljud + ljus tillsammans</span></h2>
-        <div class="row auto">
-          <button class="btn cue" data-cue="happening"><span class="ic">🎉</span>HAPPENING</button>
-          <button class="btn cue kris" data-cue="kris"><span class="ic">🚨</span>KRIS / LARM</button>
-          <button class="btn cue" data-cue="nedrakning"><span class="ic">⏱</span>NEDRÄKNING</button>
-          <button class="btn cue" data-cue="startceremoni"><span class="ic">✨</span>STARTCEREMONI</button>
-          <button class="btn cue fanfar" data-cue="fanfar"><span class="ic">🏆</span>FANFAR</button>
-        </div>
-      </div>
-
-      <div class="card span">
-        <h2>STÄMNING <span class="hint">— atmosfärisk ambience i rummet · AUTO följer öns hälsa</span></h2>
-        <div class="row auto">
-          <button class="btn amb" data-amb="1">① KRIS<small>mörk/tung</small></button>
-          <button class="btn amb" data-amb="2">② ORO<small>går dåligt</small></button>
-          <button class="btn amb" data-amb="3">③ NEUTRAL<small>balanserad/start</small></button>
-          <button class="btn amb" data-amb="4">④ VARM<small>går bra</small></button>
-          <button class="btn amb" data-amb="5">⑤ LJUS<small>mycket bra</small></button>
-          <button class="btn amb" data-amb="daligt" style="border-color:var(--led-red)">🎵 DÅLIGT LÄGE<small>musik</small></button>
-          <button class="btn amb" data-amb="bra" style="border-color:var(--led-green)">🎵 BRA LÄGE<small>musik</small></button>
-        </div>
-      </div>
-
-      <div class="card span">
-        <h2>INDIVIDUELLT LJUS <span class="hint">— helt utan ljud · fungerar alltid</span></h2>
-        <div class="row auto">
-          <button class="btn spot" data-team="aker" data-n="1"><span class="chipdot"></span>SPOT 1<small>Åker</small></button>
-          <button class="btn spot" data-team="skog" data-n="2"><span class="chipdot"></span>SPOT 2<small>Skog</small></button>
-          <button class="btn spot" data-team="tundra" data-n="3"><span class="chipdot"></span>SPOT 3<small>Tundra</small></button>
-          <button class="btn spot" data-team="stad" data-n="4"><span class="chipdot"></span>SPOT 4<small>Stad</small></button>
-          <button class="btn" id="blandare-btn">🔌 BLANDARE</button>
-          <button class="btn" style="color:var(--led-green)" id="allagron-btn">ALLA GRÖNA</button>
-          <button class="btn" id="slack-btn">SLÄCK ALLT</button>
-        </div>
-      </div>
-
-      <button class="btn primary span" id="rig-auto" style="text-align:left;color:#1a1710">↩︎ ÅTERSTÄLL RIGGEN → AUTOMATIK<small style="display:block;font-weight:700;color:#2a2410;opacity:1;margin-top:4px">släpper master, kris, manuell ljus &amp; stämning — riggen lyssnar på spelets öhälsa igen</small></button>
-
-      <div class="masterbar rig span" id="rig-master" style="margin-top:12px">
-        <div class="label"><b>TA ÖVER RIGGEN (MASTER)</b><span>nödhandtag för "utan spelledare" — tystar spelets cues så du regisserar fritt</span></div>
-        <div class="switch"><span class="txt off">AV</span><span class="txt on">PÅ</span></div>
-      </div>
-
-      <div class="card span">
-        <details class="look">
-          <summary>REGISSERA LOOK (semantiska cues, utan ljud)</summary>
-          <div class="row auto" style="margin-top:10px">
-            <button class="btn" data-scen="attract">ATTRACT</button>
-            <button class="btn" data-scen="runda">RUNDA</button>
-            <button class="btn" data-scen="awards">AWARDS</button>
-            <button class="btn" id="wave-btn">WAVE</button>
-          </div>
-          <p class="note" style="margin-top:10px">Används t.ex. för att återställa looken efter en KRIS-cue. Rena ljus-cues — inget ljud.</p>
-        </details>
       </div>
     </div>
   </section>
 
-  <!-- ── VY: SKOLA (fd SLUTDEL) ── -->
-  <!-- Framtida syfte: samlar skolspecifika funktioner och pedagogiska moment för Skola-varianten.
-       Just nu = den befintliga SLUTDEL-funktionaliteten (oförändrad). Utökas när Skola-varianten färdigställs. -->
-  <section class="view" data-view="skola">
-    <div class="card span" style="margin-bottom:14px">
-      <h2>SKOLA <span class="hint">— skolspecifika funktioner &amp; pedagogiska moment (byggs ut)</span></h2>
-      <p class="note">Här samlas verktygen för skolvarianten. Tills vidare finns slutdelen (podie-frågor + avslöjande efter partislut). Fler pedagogiska moment tillkommer när Skola-varianten färdigställs.</p>
-    </div>
-    <div class="grid3">
-      <div class="card">
-        <h2>SLUTDEL <span class="badge">EFTER PARTISLUT</span></h2>
+  <!-- ── VY: SKOLA (slutdelen; fler skolmoment tillkommer när Skola-varianten färdigställs) ── -->
+  <section class="view skola" data-view="skola">
+    <div class="kol3">
+      <div class="kort">
+        <h3>SLUTDEL — efter partislut</h3>
         <button class="btn safe" id="slutdel-start" disabled>STARTA SLUTDEL</button>
         <p class="note" id="slutdel-note">Blir tillgänglig när partiet är slut.</p>
       </div>
-      <div class="card">
-        <h2>STEGA</h2>
-        <button class="btn primary" id="slutdel-next" disabled>NÄSTA STEG <span class="prog" id="slutdel-prog">–</span></button>
+      <div class="kort">
+        <h3>STEGA</h3>
+        <button class="btn guld" id="slutdel-next" disabled>NÄSTA STEG <small id="slutdel-prog">–</small></button>
         <p class="note" id="slutdel-info">Starta slutdelen först.</p>
       </div>
-      <div class="card">
-        <h2>LIVE-FÖRDELNING</h2>
-        <p class="muted" id="slutdel-dist">Markörer färgas per lagfärg, inga rätta svar.</p>
+      <div class="kort">
+        <h3>LIVE-FÖRDELNING</h3>
+        <p class="note" id="slutdel-dist">Markörer färgas per lagfärg, inga rätta svar.</p>
       </div>
     </div>
   </section>
 
-</main>
+  <!-- ── VY: RIGG ── -->
+  <section class="view rigg" data-view="rigg">
+    <div class="kort"><h3>CUES <span>— ljud + ljus tillsammans</span></h3><div class="rad">
+      <button class="btn cue" data-cue="happening"><span class="ic">🎉</span>HAPPENING</button>
+      <button class="btn cue kris" data-cue="kris"><span class="ic">🚨</span>KRIS / LARM</button>
+      <button class="btn cue" data-cue="nedrakning"><span class="ic">⏱</span>NEDRÄKNING</button>
+      <button class="btn cue" data-cue="startceremoni"><span class="ic">✨</span>STARTCEREMONI</button>
+      <button class="btn cue gron" data-cue="fanfar"><span class="ic">🏆</span>FANFAR</button>
+    </div></div>
+    <div class="kort"><h3>STÄMNING <span>— ambience i rummet · följer annars öns hälsa</span></h3><div class="rad">
+      <button class="btn amb" data-amb="1">① KRIS<small>mörk/tung</small></button>
+      <button class="btn amb" data-amb="2">② ORO<small>går dåligt</small></button>
+      <button class="btn amb" data-amb="3">③ NEUTRAL<small>start</small></button>
+      <button class="btn amb" data-amb="4">④ VARM<small>går bra</small></button>
+      <button class="btn amb" data-amb="5">⑤ LJUS<small>mycket bra</small></button>
+      <button class="btn amb" data-amb="daligt" style="border-color:var(--red)">🎵 DÅLIGT<small>musik</small></button>
+      <button class="btn amb" data-amb="bra" style="border-color:var(--green)">🎵 BRA<small>musik</small></button>
+    </div></div>
+    <div class="kort"><h3>LJUS <span>— helt utan ljud · fungerar alltid</span></h3><div class="rad">
+      <button class="btn spot" data-n="1"><span class="prick" style="background:#E7C24C"></span>SPOT 1<small>Åker</small></button>
+      <button class="btn spot" data-n="2"><span class="prick" style="background:#3F8F4A"></span>SPOT 2<small>Skog</small></button>
+      <button class="btn spot" data-n="3"><span class="prick" style="background:#D98A3C"></span>SPOT 3<small>Tundra</small></button>
+      <button class="btn spot" data-n="4"><span class="prick" style="background:#8A8F96"></span>SPOT 4<small>Stad</small></button>
+      <button class="btn" id="blandare-btn"><span class="ic">🔌</span>BLANDARE</button>
+      <button class="btn gron" id="allagron-btn">ALLA GRÖNA</button>
+      <button class="btn" id="slack-btn">SLÄCK ALLT</button>
+    </div></div>
+    <div class="kort"><h3>REGISSERA LOOK <span>— utan ljud, t.ex. efter en KRIS-cue</span></h3><div class="rad">
+      <button class="btn" data-scen="attract">ATTRACT</button>
+      <button class="btn" data-scen="runda">RUNDA</button>
+      <button class="btn" data-scen="awards">AWARDS</button>
+      <button class="btn" id="wave-btn">WAVE</button>
+    </div></div>
+    <div class="botten">
+      <div class="vaxel rig" id="rig-master"><div><b>Ta över riggen (master)</b><span>tystar spelets cues så du regisserar fritt</span></div><div class="knopp"></div></div>
+      <button class="btn guld" id="rig-auto">↩︎ ÅTERSTÄLL RIGGEN → AUTOMATIK<small>släpper master, kris, ljus och stämning</small></button>
+    </div>
+  </section>
 
-<nav class="tabs">
-  <button class="sel" data-go="spelledare">SPELLEDARE</button>
-  <button data-go="skola">SKOLA</button>
-  <button data-go="rigg">RIGG</button>
-</nav>
+  <div class="guide" id="guide">
+    <div class="hal" id="hal"></div>
+    <div class="bubbla" id="bubbla">
+      <h4 id="g-t"></h4><p id="g-p"></p>
+      <div class="fot"><span id="g-n"></span><div style="display:flex;gap:8px"><button class="btn" id="g-stang">Stäng</button><button class="btn guld" id="g-nasta">Nästa ››</button></div></div>
+    </div>
+  </div>
 
-<div id="toast"></div>
+  <div id="toast"></div>
+</div>
 
 <script type="module">
 import { ServerNet } from './src/net.js';
+import { logoSVG } from './src/logos.js';
+import { ico } from './src/icons.js';
+import { EVENTS } from './spec/engine.js';
+import { DILEMMAS } from './spec/content/dilemmas.js';
+import { GM_EVENTS } from './spec/content/gm-events.js';
+import { proposalEligible } from './spec/systems/proposal-selector.js';
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const R = 'ecoloco/rigg/';
 
-// ——— flikar ———
-$$('.tabs button').forEach(b => b.onclick = () => {
-  $$('.tabs button').forEach(x => x.classList.toggle('sel', x === b));
+// ——— skala scenen till skärmen ———
+const skalan = () => Math.min(innerWidth / 1280, innerHeight / 720);
+function skala() { $('#skarm').style.transform = `translate(-50%,-50%) scale(${skalan()})`; if ($('#guide').classList.contains('visa')) visaSteg(); }
+addEventListener('resize', skala);
+
+// ——— flikar + popupar ———
+$$('.flikar button').forEach(b => b.onclick = () => {
+  $$('.flikar button').forEach(x => x.classList.toggle('sel', x === b));
   $$('.view').forEach(v => v.classList.toggle('sel', v.dataset.view === b.dataset.go));
+  $$('.popup').forEach(p => p.classList.remove('visa'));
+});
+$$('[data-pop]').forEach(b => b.onclick = () => {
+  const p = $('#' + b.dataset.pop), visa = !p.classList.contains('visa');
+  $$('.popup').forEach(x => x.classList.remove('visa')); p.classList.toggle('visa', visa);
 });
 
 // ——— toast + bekräfta-knapp ———
@@ -442,61 +376,88 @@ let tTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = '✓ ' + msg; t.classList.add('show');
   clearTimeout(tTimer); tTimer = setTimeout(() => t.classList.remove('show'), 1700); }
 let armed;
+function avarma() { if (!armed) return; clearTimeout(armed._t); armed.classList.remove('danger'); armed.innerHTML = armed._orig; armed = null; }
 function confirmAct(b, fn) {
-  if (armed === b) { clearTimeout(b._t); b.classList.remove('danger'); b.innerHTML = b._orig; armed = null; fn(); return; }
-  if (armed) { clearTimeout(armed._t); armed.classList.remove('danger'); armed.innerHTML = armed._orig; }
-  b._orig = b.innerHTML; b.classList.add('danger'); b.textContent = 'TRYCK IGEN FÖR ATT BEKRÄFTA'; armed = b;
-  b._t = setTimeout(() => { b.classList.remove('danger'); b.innerHTML = b._orig; armed = null; }, 2500);
+  if (armed === b) { avarma(); fn(); return; }
+  avarma();
+  b._orig = b.innerHTML; b.classList.add('danger'); b.textContent = 'TRYCK IGEN'; armed = b;
+  b._t = setTimeout(avarma, 2500);
 }
 
-// ——— lokal paneltillstånd (speglar det panelen skickat) ———
-let gmOn = false, slOn = false, paused = false, withSpelledare = true;
-let timerLeft = null, timerFull = null;
+// ——— lokal paneltillstånd ———
+let gmOn = false, paused = false, ansluten = false;
+let timerLeft = null;
 let award = null;           // {typ,w,i,total} under ceremoni
 let slutdelState = null;    // {i,total,label}
-let roundKlar = new Set();  // lag som tryckt AVSLUTA denna runda (hänger med i tempot)
+let roundKlar = new Set();  // lag som tryckt AVSLUTA denna runda
 let tutKlara = new Set();   // lag som rapporterat tutorial klar (förspelet)
 
-// Lagens identitet (statisk — samma som motorns AREAS/logos). Används för stations-listan
-// även i lobbyn innan motorn finns; live-status (valt/klar) hämtas ur state när partiet rullar.
+// Lagens identitet (statisk — samma som motorns AREAS/logos), så raden finns även i lobbyn.
 const LAG = [
-  { id: 'aker',   namn: 'Oxen',    mark: 'Åker',   farg: '#E7C24C' },
-  { id: 'skog',   namn: 'Björnen', mark: 'Skog',   farg: '#3F8F4A' },
-  { id: 'tundra', namn: 'Räven',   mark: 'Tundra', farg: '#D98A3C' },
-  { id: 'stad',   namn: 'Örnen',   mark: 'Stad',   farg: '#8A8F96' },
+  { id: 'aker',   namn: 'Oxen',    farg: '#E7C24C' },
+  { id: 'skog',   namn: 'Björnen', farg: '#3F8F4A' },
+  { id: 'tundra', namn: 'Räven',   farg: '#D98A3C' },
+  { id: 'stad',   namn: 'Örnen',   farg: '#8A8F96' },
 ];
 
+// ——— "Dina val": en knapp per val, ur samma innehållsfiler som servern bygger sina kataloger av ———
+const KORT_NAMN = {
+  gm_marknadskrasch: '📉 Marknadskrasch', gm_leveransstopp: '🚚 Leveransstopp', gm_braskord: '🌾 Bra skörd', gm_ekonomisktstod: '💰 Ekonomiskt stöd',
+  koncernerbjudande: 'Koncern&shy;erbjudandet', algblomning: 'Algblomningen', oljefynd: 'Olja under tundran', markkonflikt: 'Sista marken',
+  sponsrat: 'Sponsrat erbjudande',
+  turistboom: 'Turistboomen', stormflod: 'Stormfloden', fororenaren_betalar: 'Förorenaren betalar', jarnvag: 'Nya järnvägen',
+  vattenbrist: 'Vattenbristen', overgiven_industri: 'Övergivna industrin', miljofond: 'Miljöfonden', klimatavtal: 'Klimatavtalet',
+};
+const BESLUT = [
+  ...DILEMMAS.filter(d => !d.flashOnly).map(d => ({ id: d.id, namn: d.namn, kind: 'dilemma', tagg: 'A / B', eligibility: d.eligibility })),
+  ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, namn: e.rubrik, kind: 'event', tagg: 'JA / NEJ' })),
+];
+$('#gm-event-grid').innerHTML = GM_EVENTS.map(e => `<button class="btn safe liten" data-gmev="${e.id}">${KORT_NAMN[e.id] || e.namn}</button>`).join('');
+$('#beslut-grid').innerHTML = BESLUT.map(b => `<button class="btn safe liten rost" data-beslut="${b.id}" data-kind="${b.kind}" title="${b.namn}"><em>${b.tagg}</em>${KORT_NAMN[b.id] || b.namn}</button>`).join('');
+$$('[data-gmev]').forEach(b => b.onclick = () => confirmAct(b, () => {
+  net.gmcmd({ cmd: 'gmEvent', id: b.dataset.gmev }); toast('Händelse: ' + b.textContent.trim());
+}));
+$$('[data-beslut]').forEach(b => b.onclick = () => confirmAct(b, () => {
+  net.gmcmd({ cmd: 'gmDecision', id: b.dataset.beslut, kind: b.dataset.kind }); toast('Lagen röstar (bygget pausas)');
+}));
+
+// ——— prisutdelningens rubriker (samma som på spelskärmarna) ———
+const PRISER = {
+  led: { titel: 'Årets ledande företag', acc: 'var(--gold)',  ikon: 'trofe',    sym: null,       tecken: '+' },
+  eld: { titel: 'Årets eldsjäl',         acc: 'var(--green)', ikon: 'tillvaxt', sym: 'tillvaxt', tecken: '+' },
+  sab: { titel: 'Årets sabotör',         acc: 'var(--red)',   ikon: 'sabotor',  sym: 'industri', tecken: '−' },
+};
+
 // ——— nät ———
+// OBS: allt som render() använder måste vara deklarerat FÖRE uppkopplingen (händelser kan komma redan under await).
+const vNamn = id => id ? id.charAt(0).toUpperCase() + id.slice(1) : 'Standard';
 const net = new ServerNet();
-net.on('disconnected', () => { setConn(false); });
-net.on('reconnected', () => { setConn(true); render(); });
+net.on('disconnected', () => { ansluten = false; award = null; render(); });
+net.on('reconnected', () => { ansluten = true; render(); });
 ['timer','roundStart','ohalsa','roundEnd','gameEnd','lobby','notis','voteUpdate','paused',
  'event','award','awardCeremony','awardStep','awardDone','tilllobby','tillattract','trailer','trailerDone','start','startGo','startWindow',
- 'klarUpdate','tutReadyUpdate',
+ 'klarUpdate','tutReadyUpdate','politicsStart','politicsTimer','politicsDone','finalOrad','dilemmaOpened','proposalOpened',
  'slutdelStart','slutdelQuestion','slutdelReveal','slutdelDist','slutdelDone'].forEach(ev => net.on(ev, p => onEvent(ev, p)));
 
 const first = await net.connect(null);   // åskådare (inget lag)
-setConn(true);
+ansluten = true;
 if (first?.state) net.reader.S = first.state;
+skala();
 render();
 
-function setConn(ok) {
-  $('#st-dot').classList.toggle('off', !ok);
-  $('#st-conn').textContent = ok ? 'Ansluten' : 'Ingen kontakt';
-}
-
 function onEvent(ev, p) {
+  if (ev === 'lobby') { const g = p.gm ?? p.spelledare; if (typeof g === 'boolean') gmOn = g; }   // i lobbyn finns ingen motor-state än
   if (ev === 'klarUpdate') { roundKlar = new Set(p.klar || []); }
   else if (ev === 'tutReadyUpdate') { tutKlara = new Set(p.klara || []); }
   else if (ev === 'roundStart') { roundKlar = new Set(); }
   else if (ev === 'tilllobby' || ev === 'tillattract' || ev === 'startGo') { roundKlar = new Set(); tutKlara = new Set(); }
-  if (ev === 'timer') { timerLeft = p.left; timerFull = p.full; }   // OBS: timer.paused=true kommer även under prisutdelningen (award-håll) → driv INTE "fryst"-bannern härifrån, bara från äkta paused-eventet
-  else if (ev === 'paused') { setPaused(p.paused); if (p.left !== undefined) timerLeft = p.left; }
+  if (ev === 'timer') { timerLeft = p.left; }   // OBS: timer.paused=true kommer även under prisutdelningen → driv INTE paus härifrån, bara från äkta paused-eventet
+  else if (ev === 'paused') { paused = !!p.paused; if (p.left !== undefined) timerLeft = p.left; }
   else if (ev === 'awardCeremony') { award = { i: -1, total: p.total }; toast('Prisutdelning startad'); }
   else if (ev === 'awardStep') { award = p; }
   else if (ev === 'awardDone') { award = null; }
-  else if (ev === 'gameEnd') { toast('Partiet slut — slutdel kan startas'); }
-  else if (ev === 'tilllobby') { timerLeft = null; timerFull = null; setPaused(false); award = null; slutdelState = null; toast('Tillbaka i lobbyn (omstart)'); }
+  else if (ev === 'gameEnd') { toast('Partiet är slut'); }
+  else if (ev === 'tilllobby') { timerLeft = null; paused = false; award = null; slutdelState = null; toast('Tillbaka i lobbyn'); }
   else if (ev === 'slutdelStart') { slutdelState = { i: 0, total: p.total, label: 'steg 1' }; }
   else if (ev === 'slutdelQuestion') { slutdelState = { i: (slutdelState?.i ?? 0), total: slutdelState?.total, label: 'fråga: ' + (p.text || '') }; }
   else if (ev === 'slutdelReveal') { slutdelState = { i: (slutdelState?.i ?? 0), total: slutdelState?.total, label: 'kort' }; }
@@ -505,268 +466,275 @@ function onEvent(ev, p) {
   render();
 }
 
-function setPaused(on) { paused = !!on; document.body.classList.toggle('paused', paused);
-  $('#pausbtn').textContent = paused ? '▶ FORTSÄTT' : '⏸ PAUSA SPELET'; }
-
 // ——— render ur state ———
-function S() { return net.reader?.S || {}; }
 function render() {
-  const s = S();
-  // status
-  const totY = net.reader?.cfg?.rounds || '–';          // rätt årtotal per variant (Flash 4 / Mellan 8 / Skola 10)
-  $('#st-round').textContent = (s.round ? s.round : '–') + '/' + totY;
-  if (typeof s.oh === 'number') { const z = s.oh < 30 ? 'var(--oh-red)' : s.oh < 60 ? 'var(--oh-yellow)' : 'var(--oh-green)';
-    $('#st-oh').style.color = z; $('#st-oh').textContent = s.oh; } else { $('#st-oh').textContent = '–'; }
-  const tEl = $('#st-timer');
-  if (timerLeft == null) { tEl.textContent = '--:--'; tEl.classList.remove('lowtime'); }
-  else { const mm = String(Math.floor(timerLeft / 60)).padStart(2, '0'), ss = String(timerLeft % 60).padStart(2, '0');
-    tEl.textContent = `${mm}:${ss}`; tEl.classList.toggle('lowtime', timerLeft <= 10 && timerLeft > 0); }
+  const s = net.reader?.S || {};
+  // net.phase bärs i varje servermeddelande: 'lobby' | 'intro' | 'tutorial' | 'spel' | 'slutdel'.
+  const ph = net.phase || 'lobby';
+  if (ph === 'lobby') { award = null; slutdelState = null; paused = false; timerLeft = null; }
+  const over = !!s.over;
+  const inSpel = !!s.started && !over;
+  const foreSpel = ph === 'lobby' || ph === 'intro' || ph === 'tutorial';
   if (typeof s.gmMode === 'boolean') gmOn = s.gmMode;          // servern är auktoritativ när state finns
-  if (typeof s.riggSilent === 'boolean') slOn = s.riggSilent;
-  $('#pill-gm').classList.toggle('on', gmOn); $('#pill-gm').textContent = gmOn ? 'GM PÅ' : 'GM AV';
-  $('#pill-sl').classList.toggle('on', slOn); $('#pill-sl').textContent = slOn ? 'MED SPELLEDARE' : 'UTAN SPELLEDARE';
-  $('#gm-switch').classList.toggle('on-state', gmOn);
 
-  // prisutdelning
+  // topprad
+  $('#st-dot').classList.toggle('off', !ansluten);
+  const vi = net.variant || {};
+  const kor = ph === 'lobby' ? null : vi.running;
+  $('#st-variant').textContent = vNamn(kor || vi.selected);
+  const FAS = { lobby: 'LOBBY', intro: 'FILM', tutorial: 'ÖVNING', spel: 'SPEL', slutdel: 'SLUTDEL' };
+  // ÖRÅD = prisutdelningen + det politiska beslutet efter varje år. Motorn har då redan räknat upp året →
+  // visa det avslutade året tills örådet är klart (som spelskärmarna). Sista årets öråd räknar inte upp.
+  const orad = ph === 'spel' && !over && !!(award || s.orad || s.finalOrad);
+  $('#st-fas').textContent = paused ? 'PAUSAD' : orad ? 'ÖRÅD' : (FAS[ph] || ph.toUpperCase());
+  $('#st-fas').style.color = paused ? 'var(--red)' : '';
+  const ar = orad && !s.finalOrad && s.round > 1 ? s.round - 1 : s.round;
+  $('#st-round').textContent = (!foreSpel && ar ? ar : '–') + '/' + (net.reader?.cfg?.rounds || '–');
+  const oh = !foreSpel && typeof s.oh === 'number' ? s.oh : null;
+  $('#st-oh').textContent = oh ?? '–';
+  $('#st-oh').style.color = oh == null ? '' : oh < 30 ? 'var(--red)' : oh < 60 ? 'var(--yellow)' : 'var(--green)';
+  const tEl = $('#st-timer');
+  tEl.textContent = timerLeft == null ? '--:--' : `${String(Math.floor(timerLeft / 60)).padStart(2, '0')}:${String(timerLeft % 60).padStart(2, '0')}`;
+  tEl.classList.toggle('lowtime', timerLeft != null && timerLeft <= 10 && timerLeft > 0);
+
+  // 1 · starta
+  $$('[data-variant]').forEach(b => { b.classList.toggle('kor', b.dataset.variant === kor); b.classList.toggle('nasta', b.dataset.variant === vi.selected); });
+  $('#varrad').innerHTML = (kor ? `<span class="g">Körs nu: <b>${vNamn(kor)}</b></span>` : '')
+    + `<span class="y">${kor ? 'Nästa parti' : 'Startar'}: <b>${vNamn(vi.selected)}</b></span>`;
+  $('#gm-switch').classList.toggle('on-state', gmOn);
+  // Servern skickar bara startsignalen vidare till spelskärmarna. Med övning (Mellan) startar bara skärmar som
+  // valt lag → utan någon sådan händer ingenting, så säg det i stället för att ha en knapp utan verkan.
+  const ingaLag = !Object.values(net.claims || {}).includes('human');
+  const saknasLag = ph === 'lobby' && vi.mode === 'tutorial' && ingaLag;
+  $('#start-flode').textContent = saknasLag ? 'inget lag anslutet än' : vi.mode === 'tutorial' ? 'film → övning → år 1' : 'film → år 1';
+  $('#startspel-btn').disabled  = ph !== 'lobby' || saknasLag;          // hela flödet startas bara från lobbyn
+  $('#trailer-btn').disabled    = !(ph === 'lobby' || ph === 'intro');  // filmen hör till förspelet
+  $('#skipintro-btn').disabled  = ph !== 'intro';
+  $('#tillrunda1-btn').disabled = !foreSpel;
+  $('#forcestart-btn').disabled = ph !== 'tutorial';
+
+  // 2 · under bygget + dina val (aktiva bara i spelledarläge, under byggfasen, utanför prisutdelningen)
+  $('#pausbtn').disabled = !(inSpel || paused);
+  $('#pausbtn').textContent = paused ? '▶ FORTSÄTT' : '⏸ PAUSA SPELET';
+  $('#pausbtn').classList.toggle('guld', paused);
+  const kanGm = gmOn && inSpel && ph === 'spel' && !orad;
+  const anvanda = s.firedCompanyEvents || [], beslutAnvanda = s.gmDecisionsUsed || [];
+  const markera = (b, klar) => { b.classList.toggle('klar', klar); b.disabled = !kanGm || klar; };
+  $$('[data-gmev]').forEach(b => markera(b, !foreSpel && anvanda.includes(b.dataset.gmev)));
+  $$('[data-beslut]').forEach(b => {
+    markera(b, !foreSpel && beslutAnvanda.includes(b.dataset.beslut));
+    // Vissa dilemman går bara vid låg öhälsa (motorn nekar annars) → grå + villkoret i etiketten.
+    const d = BESLUT.find(x => x.id === b.dataset.beslut), grans = d.eligibility?.ohBelow;
+    const lim = grans && typeof grans === 'object' ? net.reader?.cfg?.[grans.cfgKey] : grans;
+    const tagg = b.querySelector('em');
+    if (tagg) tagg.textContent = lim != null && !(inSpel && s.oh < lim) ? `ÖN < ${lim}` : d.tagg;
+    if (inSpel && !proposalEligible(d, { oh: s.oh, cfg: net.reader.cfg, teams: s.teams })) b.disabled = true;
+  });
+  const flash = (kor || vi.selected) === 'flash';       // Flash körs helt utan spelledarval
+  $('#val').classList.toggle('ejflash', flash);
+  if (flash) $$('#val button').forEach(b => b.disabled = true);
+  else $('#pengbtn').disabled = !inSpel;
+
+  // 3 · prisutdelning
+  const visat = award && award.i >= 0 ? award : null;
+  const pris = visat ? PRISER[visat.typ] : null;
+  const vinnare = visat?.w;
+  const ruta = $('#vinnare');
+  // rita bara om när priset byts (render körs varje sekund)
+  const nyckel = pris ? `${visat.typ}|${vinnare?.teamId}|${vinnare?.varde}` : award ? 'orad' : '';
+  if (ruta._nyckel !== nyckel) {
+    ruta._nyckel = nyckel;
+    ruta.classList.toggle('visa', !!pris);
+    if (!pris) ruta.textContent = award ? 'Skärmarna visar ÖRÅD. Dags för första priset.' : 'Här står vem som vunnit när priserna delas ut.';
+    else ruta.innerHTML = `<div class="aw-ban" style="--acc:${vinnare ? pris.acc : 'var(--green)'}"><div class="bar"></div>`
+      + `<div class="tt">${ico(pris.ikon, 24)}${pris.titel}</div>`
+      + (vinnare
+        ? `<div class="mitt">${logoSVG(vinnare.teamId, 56)}<div class="nm">${vinnare.namn}</div></div>`
+          + `<div class="vl">${pris.tecken}${Math.abs(vinnare.varde)}${pris.sym ? ico(pris.sym, 30) : ''}</div>`
+        : `<div class="mitt"><div class="nm">INGEN BOV</div></div><div class="vl">${ico('ja', 30)}</div>`)
+      + `</div>`;
+  }
+  $('#prissteg').textContent = visat ? `Pris ${visat.i + 1} av ${visat.total} · syns nu på skärmarna` : 'Efter varje år';
   const aBtn = $('#award-btn');
   aBtn.disabled = !(gmOn && award);
-  $('#award-prog').textContent = award ? `${Math.max(0, (award.i ?? -1) + 1)} / ${award.total ?? '?'}` : '–';
-  $('#award-info').textContent = award
-    ? (award.w ? `Visar: ${PRIS[award.typ] || award.typ} — ${award.w.namn}`
-               : award.typ === 'sab' ? `Visar: ${PRIS.sab} — Ingen bov (alla skötte klimatet)`
-               : 'Prisutdelning pågår')
-    : (gmOn ? 'Väntar på prisutdelning (vid rundslut).' : 'Aktiv i spelledarläge under prisutdelningen.');
+  aBtn.classList.toggle('guld', gmOn && !!award);
+  aBtn.textContent = award && !gmOn ? 'Går av sig själv' : !award || (visat && visat.i < visat.total - 1) ? 'NÄSTA PRIS ››' : visat ? 'KLAR ››' : 'VISA FÖRSTA PRISET ››';
 
-  // Beslut/händelser aktiverbara bara i GM-läge, under byggfasen (phase='spel'), pågående parti, ej slut.
-  const kanGm = gmOn && s.started && !s.over && (net.phase === 'spel');
-  const anvanda = s.firedCompanyEvents || [];          // GM-direkthändelser som redan körts (en gång/spel)
-  const beslutAnvanda = s.gmDecisionsUsed || [];       // GM-aktiverade dilemman/omröstningar
+  // markera var man är
+  $('#k-start').classList.toggle('nu', foreSpel);
+  $('#k-spel').classList.toggle('nu', ph === 'spel' && inSpel && !orad);
+  $('#k-pris').classList.toggle('nu', !!award);
+  $('#k-om').classList.toggle('nu', ph !== 'lobby' && over && !award);
 
-  // DIREKTA GM-HÄNDELSER: en knapp per händelse, markerad "ANVÄND" när den körts.
-  const grid = $('#gm-event-grid'), gkat = s.gmKatalog || [];
-  if (grid._n !== gkat.length) {
-    grid.innerHTML = gkat.map(e => `<button class="btn safe gm-ev" data-gmev="${e.id}">${e.namn}</button>`).join('');
-    grid._n = gkat.length;
-    grid.querySelectorAll('[data-gmev]').forEach(b => b.onclick = () => {
-      net.gmcmd({ cmd: 'gmEvent', id: b.dataset.gmev }); toast('GM-händelse: ' + b.textContent.trim());
-    });
-  }
-  grid.querySelectorAll('[data-gmev]').forEach(b => {
-    const used = anvanda.includes(b.dataset.gmev);
-    b.disabled = !kanGm || used;
-    b.textContent = (gkat.find(e => e.id === b.dataset.gmev)?.namn || '') + (used ? ' ✓' : '');
-  });
-
-  // DILEMMAN (A/B): markera använda i listan.
-  const dsel = $('#dilemma-val'), dkat = s.dilemmaKatalog || [];
-  if (dsel._n !== dkat.length) { dsel.innerHTML = dkat.map(d => `<option value="${d.id}">${d.namn}</option>`).join(''); dsel._n = dkat.length; }
-  [...dsel.options].forEach(o => o.textContent = (dkat.find(d => d.id === o.value)?.namn || o.value) + (beslutAnvanda.includes(o.value) ? ' ✓' : ''));
-  dsel.disabled = !kanGm; $('#dilemma-aktivera').disabled = !kanGm;
-
-  // OMRÖSTNINGAR (rost, ja/nej): sponsrat m.fl.
-  const rsel = $('#rost-val'), rkat = s.rostKatalog || [];
-  if (rsel._n !== rkat.length) { rsel.innerHTML = rkat.map(r => `<option value="${r.id}">${r.namn}</option>`).join(''); rsel._n = rkat.length; }
-  [...rsel.options].forEach(o => o.textContent = (rkat.find(r => r.id === o.value)?.namn || o.value) + (beslutAnvanda.includes(o.value) ? ' ✓' : ''));
-  rsel.disabled = !kanGm; $('#rost-aktivera').disabled = !kanGm;
+  // "gör så här nu"
+  const sag = pris ? (vinnare ? `Säg: ”${pris.titel} är ${vinnare.namn}!”` : 'Säg: ”Ingen sabotör i år, ön andas ut!”') : null;
+  $('#nu-txt').textContent = !ansluten ? 'Ingen kontakt med servern. Vänta, panelen försöker igen.'
+    : paused ? 'Spelet är pausat. Tryck FORTSÄTT när ni är redo.'
+    : award ? (sag ? sag + (gmOn ? ' Tryck sedan nästa.' : '') : gmOn ? 'Prisutdelning: tryck VISA FÖRSTA PRISET.' : 'Prisutdelningen går av sig själv.')
+    : ph === 'lobby' ? (ingaLag ? 'Väntar på lag: välj lag på minst en spelskärm.' : 'Kolla att lagen är anslutna och tryck sedan STARTA SPELET.')
+    : ph === 'intro' ? 'Filmen spelas på skärmarna.'
+    : ph === 'tutorial' ? 'Lagen övar. Spelet börjar när alla är redo.'
+    : ph === 'slutdel' ? 'Slutdelen pågår. Stega den under fliken SKOLA.'
+    : orad ? 'Öråd: lagen beslutar på sina skärmar.'
+    : over ? 'Spelet är slut. Tryck Ny grupp eller Spela igen när ni är klara.'
+    : gmOn ? 'Spelet rullar av sig självt. Vill du påverka finns dina val i ruta 2.'
+    : 'Spelet går helt av sig självt.';
+  $('#nu-rad').classList.toggle('varning', !ansluten || paused);
 
   // slutdel
-  const over = !!s.over;
   $('#slutdel-start').disabled = !(over && !slutdelState);
   $('#slutdel-note').textContent = over ? (slutdelState ? 'Slutdel pågår.' : 'Partiet är slut — starta slutdelen.') : 'Blir tillgänglig när partiet är slut.';
   $('#slutdel-next').disabled = !slutdelState;
   $('#slutdel-prog').textContent = slutdelState ? `${(slutdelState.i ?? 0) + 1} / ${slutdelState.total ?? '?'}` : '–';
   $('#slutdel-info').textContent = slutdelState ? ('Nästa: ' + (slutdelState.label || '')) : 'Starta slutdelen först.';
 
-  // admin
-  $('#sl-val').textContent = withSpelledare ? 'MED' : 'UTAN';
-
-  // Spelversion (Slice 1): visa valet för nästa parti + vad pågående parti kör, markera valt.
-  const vi = net.variant || {};
-  const vNamn = id => id ? id.charAt(0).toUpperCase() + id.slice(1) : 'Standard';
-  const partiPagar = (net.phase || 'lobby') !== 'lobby';
-  $('#variant-selected').textContent = vNamn(vi.selected ?? null);
-  $('#variant-running').textContent = partiPagar ? vNamn(vi.running ?? null) : '–';
-  document.querySelectorAll('[data-variant]').forEach(b => b.classList.toggle('primary', (b.dataset.variant || '') === (vi.selected || '')));
-
-  // Start-/hopp-knappar: fas-medvetna så man ser VAD som går just nu (grå = går inte).
-  // net.phase bärs i varje servermeddelande: 'lobby' | 'intro' | 'tutorial' | 'spel' | 'slutdel'.
-  const ph = net.phase || (over ? 'spel' : 'lobby');
-  const FASNAMN = { lobby: 'LOBBY (väntar på spelare)', intro: 'INTRO-TRAILER', tutorial: 'TUTORIAL', spel: 'SPEL PÅGÅR', slutdel: 'SLUTDEL' };
-  const FAS_KORT = { lobby: 'LOBBY', intro: 'INTRO', tutorial: 'TUTORIAL', spel: 'SPEL', slutdel: 'SLUTDEL' };
-  $('#partifas').textContent = FASNAMN[ph] || ph.toUpperCase();
-  // kompakt statusfält: variant + fas (+ PAUSAD om fryst)
-  $('#st-variant').textContent = vNamn((partiPagar ? vi.running : vi.selected) ?? null);
-  $('#st-fas').textContent = paused ? 'PAUSAD' : (FAS_KORT[ph] || ph.toUpperCase());
-  $('#st-fas').style.color = paused ? 'var(--oh-red)' : 'var(--gold)';
-  // kontextuell synlighet i "UNDER SPELET": visa bara det som är aktivt i aktuell fas
-  const inSpel = s.started && !s.over;
-  $('#award-wrap').style.display = award ? '' : 'none';
-  $('#gmev-wrap').style.display = (gmOn && inSpel) ? '' : 'none';
-  $('#peng-wrap').style.display = inSpel ? '' : 'none';                      // livlina: under pågående parti
-  $('#ingame-hint').style.display = (award || inSpel) ? 'none' : '';
-  $('#ingame-hint').textContent = (ph === 'intro' || ph === 'tutorial') ? 'Partiet startar (intro/tutorial)…' : 'Inget parti pågår just nu.';
-  const foreSpel = ph === 'lobby' || ph === 'intro' || ph === 'tutorial';   // partiet har inte börjat än
-  $('#startspel-btn').disabled  = ph !== 'lobby';         // hela flödet startas bara från lobbyn
-  $('#tillrunda1-btn').disabled = !foreSpel;              // hoppa in när som helst innan spelet börjat
-  $('#trailer-btn').disabled    = !(ph === 'lobby' || ph === 'intro');  // trailern hör till förspelet
-  $('#skipintro-btn').disabled  = ph !== 'intro';         // bara under trailern
-  $('#forcestart-btn').disabled = ph !== 'tutorial';      // nedräkningen gäller när tutorialen körs
-
   renderLag(ph, s);
 }
 
-// STATIONER: visar de fyra lagen, om de körs av spelare eller bot (= station igång/ansluten),
-// och om de hänger med i tempot (valt/klar denna runda, redo i tutorialen).
+// De fyra lagen: spelare, bot eller tom — och om de är redo för nästa steg (när det finns något att vänta på).
 function renderLag(ph, s) {
-  const box = $('#lag-list'); if (!box) return;
   const claims = net.claims || {};
-  box.innerHTML = LAG.map(l => {
+  $('#lag-list').innerHTML = LAG.map(l => {
     const kind = claims[l.id];                               // 'human' | 'bot' | null
     const role = kind === 'human' ? 'spelare' : kind === 'bot' ? 'bot' : 'tom';
-    const rollTxt = role === 'spelare' ? 'SPELARE' : role === 'bot' ? 'BOT' : 'TOM';
-    const te = tempoFor(l.id, role, ph, s);
-    const makt = s.powerTeam === l.id ? ' 🏛️' : '';          // MAKT-ROTATION: markera vilket lag som styr politiken denna runda
-    return `<div class="lagrow">
-      <span class="ldot ${role === 'spelare' ? '' : role}"></span>
-      <span class="lchip" style="background:${l.farg}"></span>
-      <span class="lnamnbox"><b>${l.namn}${makt}</b><small>${l.mark.toUpperCase()}</small></span>
-      <span class="lroll ${role}">${rollTxt}</span>
-      <span class="ltempo ${te.c}">${te.t}</span>
-    </div>`;
+    const redo = redoFor(l.id, role, ph, s);
+    const makt = ph === 'spel' && s.powerTeam === l.id ? ' 🏛️' : '';   // vilket lag som styr politiken detta år
+    return `<div class="st" style="--c:${l.farg}"><b>${l.namn}${makt}</b><span class="vem ${role}">${role.toUpperCase()}</span>`
+      + (redo === null ? '' : `<span class="redo ${redo ? 'ja' : ''}">${redo ? '✓ REDO' : '⏳ EJ REDO'}</span>`) + '</div>';
   }).join('');
 }
-// Tempo-etikett per fas: förspel = anslutning/redo, spel = valt/klar denna runda.
-function tempoFor(id, role, ph, s) {
-  if (role === 'tom') return { t: '○ TOM', c: 'vanta' };
-  if (ph === 'lobby' || ph === 'intro') return { t: 'ANSLUTEN', c: 'valt' };
-  if (ph === 'tutorial') {
-    if (role === 'bot') return { t: 'AUTO', c: 'valt' };
-    return tutKlara.has(id) ? { t: '✓ REDO', c: 'klar' } : { t: 'I TUTORIAL', c: 'vanta' };
-  }
-  // spel / slutdel
-  if (s && s.over) return { t: '— SLUT', c: 'vanta' };
-  const team = (s?.teams || []).find(t => t.id === id);
-  const valt = !!(team && team.choice != null);
-  if (role === 'bot') return valt ? { t: '✓ KLAR', c: 'klar' } : { t: 'SPELAR…', c: 'vanta' };
-  if (roundKlar.has(id)) return { t: '✓ KLAR', c: 'klar' };
-  return valt ? { t: 'VALT', c: 'valt' } : { t: 'VÄNTAR…', c: 'vanta' };
+function redoFor(id, role, ph, s) {
+  if (role === 'tom' || award) return null;
+  if (ph === 'tutorial') return role === 'bot' || tutKlara.has(id);
+  if (ph !== 'spel' || s.over) return null;
+  const valt = (s.teams || []).find(t => t.id === id)?.choice != null;
+  return role === 'bot' ? valt : roundKlar.has(id);
 }
 function renderDist(p) {
   if (!p || !p.counts) return;
   $('#slutdel-dist').textContent = Object.entries(p.counts).map(([opt, n]) => `${opt}: ${n}`).join(' · ') || 'Inga svar än.';
 }
-const PRIS = { led: '🏆 Ledande', foretagare: '🏆 Ledande', eld: '🌱 Eldsjäl', eldsjal: '🌱 Eldsjäl', sab: '💀 Sabotör', sabotor: '💀 Sabotör' };
 
-// ——— GRUPP A: spel-kommandon ———
-$('#award-btn').onclick = () => { net.gmcmd({ cmd: 'award_next' }); toast('Nästa pris'); };
-$('#dilemma-aktivera').onclick = () => { net.gmcmd({ cmd: 'gmDecision', id: $('#dilemma-val').value, kind: 'dilemma' }); toast('Aktiverar dilemma (byggfasen pausas)'); };
-$('#rost-aktivera').onclick    = () => { net.gmcmd({ cmd: 'gmDecision', id: $('#rost-val').value, kind: 'event' }); toast('Aktiverar omröstning (byggfasen pausas)'); };
+// ——— spel-kommandon ———
+$('#award-btn').onclick = () => { net.gmcmd({ cmd: 'award_next' }); };
 $('#pausbtn').onclick   = () => { net.gmcmd({ cmd: 'pause', on: !paused }); };
-$('#pengbtn').onclick   = (e) => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'pengaslapp' }); toast('Pengasläpp (+10/+10 till alla)'); });
+$('#pengbtn').onclick   = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'pengaslapp' }); toast('Pengasläpp (+10/+10 till alla)'); });
 $('#gm-switch').onclick = () => {
-  gmOn = !gmOn; slOn = gmOn;                         // spelledarläge = gm + spelledare ihop
+  gmOn = !gmOn;                                        // spelledarläge = gm + spelledare ihop (riggen styrs manuellt)
   net.gmcmd({ cmd: 'gm', on: gmOn });
   net.gmcmd({ cmd: 'spelledare', on: gmOn });
   toast('Spelledarläge ' + (gmOn ? 'PÅ' : 'AV')); render();
 };
+$$('[data-variant]').forEach(b => b.onclick = () => {
+  const v = b.dataset.variant;
+  net.gmcmd({ cmd: 'variant', val: v });
+  if (net.variant) net.variant.selected = v;           // markeringen följer klicket direkt (serverns svar bekräftar sen)
+  toast('Nästa parti: ' + vNamn(v)); render();
+});
+$('#startspel-btn').onclick  = () => { net.gmcmd({ cmd: 'startspel' }); toast('Startar spelet'); };
+$('#trailer-btn').onclick    = () => { net.gmcmd({ cmd: 'trailer' }); toast('Spelar filmen'); };
+$('#skipintro-btn').onclick  = () => { net.skipIntro(); toast('Hoppar över filmen'); };
+$('#tillrunda1-btn').onclick = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'tillrunda1' }); toast('Direkt till år 1'); });
+$('#forcestart-btn').onclick = () => { net.gmcmd({ cmd: 'forcestart' }); toast('Startar nedräkningen'); };
+$('#attract-btn').onclick    = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'tillattract' }); toast('Ny grupp: startskärmen visas'); });
+$('#lobby-btn').onclick      = e => confirmAct(e.currentTarget, () => { net.tillLobby(); toast('Alla till lobbyn'); });
+$('#reload-btn').onclick     = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'reloadScreens' }); toast('Laddar om spelskärmarna'); });
 
-// ——— GRUPP B: rigg-cues (ljud+ljus) ———
+// ——— slutdel ———
+$('#slutdel-start').onclick = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'slutdel_start' }); toast('Slutdel startad'); });
+$('#slutdel-next').onclick  = () => { net.gmcmd({ cmd: 'slutdel_next' }); if (slutdelState) slutdelState.i = (slutdelState.i ?? 0) + 1; toast('Nästa steg'); render(); };
+
+// ——— rigg-cues (ljud+ljus) ———
 const CUES = {
   happening:     () => { net.rigcmd(R + 'ljud', 'happening'); net.rigcmd(R + 'wave', '1'); setTimeout(() => net.rigcmd(R + 'wave', '0'), 3000); },
-  kris:          () => { net.rigcmd(R + 'gm/ljud', 'larm'); net.rigcmd(R + 'kris', '1'); },   // semantisk kris-kanal: röd puls + blandare (15 s auto-av), släcks rent av SLÄCK ALLT (kris 0) och ÅTERSTÄLL. Förgiftar INTE öhälsan.
+  kris:          () => { net.rigcmd(R + 'gm/ljud', 'larm'); net.rigcmd(R + 'kris', '1'); },   // semantisk kris-kanal: röd puls + blandare (15 s auto-av), släcks av SLÄCK ALLT och ÅTERSTÄLL. Förgiftar INTE öhälsan.
   nedrakning:    () => { net.rigcmd(R + 'countdown', '1'); setTimeout(() => net.rigcmd(R + 'countdown', '0'), 10000); },
   startceremoni: () => { net.rigcmd(R + 'ceremoni', 'countdown'); setTimeout(() => net.rigcmd(R + 'ceremoni', 'climax'), 3000); },
   fanfar:        () => { net.rigcmd(R + 'gm/ljud', 'win'); net.rigcmd(R + 'gm/alla_grona', '1'); },
 };
 $$('.cue').forEach(b => b.onclick = () => { CUES[b.dataset.cue]?.(); toast('CUE: ' + b.textContent.trim()); });
-
-// ——— GRUPP B: individuellt ljus (utan ljud) ———
 $$('.spot').forEach(b => b.onclick = () => { const on = b.classList.toggle('active');
   net.rigcmd(R + 'gm/spot/' + b.dataset.n, on ? '1' : '0'); toast('Spot ' + b.dataset.n + ' ' + (on ? 'PÅ' : 'AV')); });
-$('#blandare-btn').onclick = (e) => { const on = e.currentTarget.classList.toggle('active');
+$('#blandare-btn').onclick = e => { const on = e.currentTarget.classList.toggle('active');
   net.rigcmd(R + 'gm/blandare', on ? '1' : '0'); toast('Saftblandaren ' + (on ? 'PÅ' : 'AV')); };
 $('#allagron-btn').onclick = () => { net.rigcmd(R + 'gm/alla_grona', '1'); toast('Alla gröna'); };
-// ——— STÄMNING: manuell ambience-preset (1..5) eller AUTO (dirigenten byter ambience-loop) ———
 const AMB_NAMN = { '1': 'Kris', '2': 'Oro', '3': 'Neutral', '4': 'Varm', '5': 'Ljus', 'bra': 'Bra läge (musik)', 'daligt': 'Dåligt läge (musik)' };
 $$('.amb').forEach(b => b.onclick = () => {
   $$('.amb').forEach(x => x.classList.remove('active')); b.classList.add('active');
   net.rigcmd(R + 'ambience', b.dataset.amb); toast('Stämning: ' + AMB_NAMN[b.dataset.amb]);
 });
-// AUTO-knappen borttagen (Klara 2026-11-30): "ÅTERSTÄLL RIGGEN → AUTOMATIK" nedan återför stämningen till auto.
 $('#slack-btn').onclick = () => {
-  // SLÄCK ALLT = allt av: släpp ev. kris (annars äger krisen looken), blandare av, wave av,
-  // scen slut (LED + ambience av), alla spots av.
+  // SLÄCK ALLT = släpp ev. kris (annars äger krisen looken), blandare av, wave av, scen slut, alla spots av.
   net.rigcmd(R + 'kris', '0'); net.rigcmd(R + 'gm/blandare', '0'); net.rigcmd(R + 'wave', '0');
   net.rigcmd(R + 'scen', 'slut'); [1,2,3,4].forEach(n => net.rigcmd(R + 'gm/spot/' + n, '0'));
-  $$('.spot,.btn.active').forEach(x => x.classList.remove('active')); toast('Släckt allt'); };
-
-// ——— GRUPP B: master + regissera look ———
-$('#rig-master').onclick = (e) => { const on = e.currentTarget.classList.toggle('on-state');
+  $$('.rigg .btn.active').forEach(x => x.classList.remove('active')); toast('Släckt allt'); };
+$('#rig-master').onclick = e => { const on = e.currentTarget.classList.toggle('on-state');
   net.rigcmd(R + 'gm/master', on ? '1' : '0'); toast(on ? 'Riggen övertagen (master)' : 'Riggen släppt'); };
 // ÅTERSTÄLL → AUTOMATIK: dirigenten släpper master/kris/manuellt och lyssnar på öhälsan igen.
 $('#rig-auto').onclick = () => {
   net.rigcmd(R + 'gm/auto', '1');
-  $('#rig-master').classList.remove('on-state');                       // spegla: master av
-  $$('.spot, .amb, #wave-btn, #blandare-btn').forEach(x => x.classList.remove('active'));
-  toast('Riggen återställd → automatik (följer öns hälsa)');
+  $('#rig-master').classList.remove('on-state');
+  $$('.rigg .btn.active').forEach(x => x.classList.remove('active'));
+  toast('Riggen återställd → automatik');
 };
 $$('[data-scen]').forEach(b => b.onclick = () => { net.rigcmd(R + 'scen', b.dataset.scen); toast('Scen: ' + b.dataset.scen); });
-$('#wave-btn').onclick = (e) => { const on = e.currentTarget.classList.toggle('active');
+$('#wave-btn').onclick = e => { const on = e.currentTarget.classList.toggle('active');
   net.rigcmd(R + 'wave', on ? '1' : '0'); toast('Wave ' + (on ? 'PÅ' : 'AV')); };
 
-// ——— SLUTDEL ———
-$('#slutdel-start').onclick = (e) => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'slutdel_start' }); toast('Slutdel startad'); });
-$('#slutdel-next').onclick  = () => { net.gmcmd({ cmd: 'slutdel_next' }); if (slutdelState) slutdelState.i = (slutdelState.i ?? 0) + 1; toast('Nästa steg'); render(); };
+// ——— guiden "Så gör du" ———
+const GUIDE = [
+  ['#nu-rad', 'Börja här', 'Den gula raden säger alltid vad du ska göra just nu. Är du osäker, titta här.'],
+  ['#lag-list', 'De fyra lagen', 'SPELARE betyder att någon sitter vid skärmen. BOT spelar datorn. TOM är ingen ansluten. Under spelet ser du vem som är redo.'],
+  ['#k-start', '1 · Starta', 'Välj version, bestäm om du vill ha spelledarläge och tryck STARTA SPELET.'],
+  ['#k-spel', '2 · Under bygget', 'Pausa när du vill prata med gruppen. Dina val är helt frivilliga: skapa en händelse, låt lagen rösta eller ge alla mer pengar och material.'],
+  ['#k-pris', '3 · Prisutdelning', 'Här ser du vem som vann, så att du kan säga det högt. Tryck vidare när du är klar.'],
+  ['#k-om', '4 · Börja om', 'Kommer ett nytt gäng: tryck Ny grupp. Vill samma grupp spela en gång till: tryck Spela igen.'],
+];
+let gi = 0;
+function visaSteg() {
+  const [sel, t, p] = GUIDE[gi], k = skalan();
+  const Rs = $('#skarm').getBoundingClientRect(), r = $(sel).getBoundingClientRect();
+  const x = (r.left - Rs.left) / k, y = (r.top - Rs.top) / k, w = r.width / k, h = r.height / k;
+  Object.assign($('#hal').style, { left: x - 4 + 'px', top: y - 4 + 'px', width: w + 8 + 'px', height: h + 8 + 'px' });
+  $('#g-t').textContent = t; $('#g-p').textContent = p;
+  $('#g-n').textContent = `${gi + 1} / ${GUIDE.length}`;
+  $('#g-nasta').textContent = gi === GUIDE.length - 1 ? 'Klar' : 'Nästa ››';
+  const b = $('#bubbla'), bw = 380, bh = b.offsetHeight;
+  let bx, by;
+  if (h < 200) { bx = Math.min(1280 - bw - 16, Math.max(16, x + w / 2 - bw / 2)); by = y + h + 18 + bh < 720 ? y + h + 18 : y - bh - 18; }
+  else { bx = x + w + 18 + bw < 1280 ? x + w + 18 : x - bw - 18; by = Math.min(720 - bh - 16, y + 60); }
+  b.style.left = bx + 'px'; b.style.top = by + 'px';
+}
+$('#hjalp').onclick = () => { $('[data-go="spelledare"]').click(); gi = 0; $('#guide').classList.add('visa'); visaSteg(); };
+$('#g-nasta').onclick = () => { if (++gi >= GUIDE.length) $('#guide').classList.remove('visa'); else visaSteg(); };
+$('#g-stang').onclick = () => $('#guide').classList.remove('visa');
 
-// ——— ADMIN ———
-$('#lobby-btn').onclick = (e) => confirmAct(e.currentTarget, () => { net.tillLobby(); toast('Alla till lobbyn (omstart)'); });
-$('#attract-btn').onclick = (e) => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'tillattract' }); toast('Alla till attract-skärmen (ny grupp)'); });
-$('#reload-btn').onclick = (e) => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'reloadScreens' }); toast('Laddar om alla spelskärmar'); });
-$('#forcestart-btn').onclick = () => { net.gmcmd({ cmd: 'forcestart' }); toast('Tvingar gemensam nedräkning → runda 1'); };
-document.querySelectorAll('[data-variant]').forEach(b => {
-  b.onclick = () => {
-    const v = b.dataset.variant || null;
-    net.gmcmd({ cmd: 'variant', val: v });
-    // optimistisk uppdatering så etikett + markering följer klicket direkt (serverns svar bekräftar sen)
-    if (net.variant) net.variant.selected = v;
-    $('#variant-selected').textContent = v ? v.charAt(0).toUpperCase() + v.slice(1) : 'Standard';
-    document.querySelectorAll('[data-variant]').forEach(x => x.classList.toggle('primary', (x.dataset.variant || '') === (v || '')));
-    toast('Nästa parti: ' + (v ? v : 'standard'));
-  };
-});
-$('#startspel-btn').onclick = () => { net.gmcmd({ cmd: 'startspel' }); toast('Startar spelet (intro → tutorial → nedräkning)'); };
-$('#tillrunda1-btn').onclick = (e) => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'tillrunda1' }); toast('Hoppar direkt till runda 1 (skippar intro + tutorial)'); });
-$('#trailer-btn').onclick = () => { net.gmcmd({ cmd: 'trailer' }); toast('Spelar intro-trailer'); };
-$('#skipintro-btn').onclick = () => { net.skipIntro(); toast('Skippar introt'); };
-$('#sl-utan').onclick = () => { withSpelledare = false; net.gmcmd({ cmd: 'spelledare', on: false }); render(); toast('Läge: UTAN spelledare (riggen automatisk)'); };
-$('#sl-med').onclick  = () => { withSpelledare = true;  net.gmcmd({ cmd: 'spelledare', on: true  }); render(); toast('Läge: MED spelledare (du styr riggen)'); };
-// Utvärderingar: länka till strateg-serverns CSV-export (samma NUC, port 8790).
-(() => { const base = `//${location.hostname}:8790`;
-  const set = (id, p) => { const a = $('#' + id); if (a) a.href = base + p; };
-  set('dl-besokare', '/utvardering/export.csv');
-  set('dl-partier', '/sessioner/export.csv');
-  set('utv-admin', '/utvardering/admin'); })();
+// Coach-iPad + utvärderingar: strateg-servern på samma maskin, port 8790.
+$('#coach-url').textContent = 'http://' + location.hostname + ':8790';
+const base = `//${location.hostname}:8790`;
+$('#dl-besokare').href = base + '/utvardering/export.csv';
+$('#dl-partier').href  = base + '/sessioner/export.csv';
+$('#utv-admin').href   = base + '/utvardering/admin';
 </script>
 <script>
 /* Versionsdiagnostik (2026-11-27): pollar /version och visar om server + anslutna bänkar kör rätt kod. */
 (function(){
-  const banner=document.getElementById('ver-banner'), body=document.getElementById('ver-body');
-  if(!banner) return;
+  const chip=document.getElementById('ver-chip'), banner=document.getElementById('ver-banner'), body=document.getElementById('ver-body');
   const esc=s=>String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+  function status(ok, text){ chip.className='chip '+(ok?'ok':'fel'); chip.textContent=(ok?'✓':'⚠')+' VERSION';
+    banner.innerHTML='<b style="color:var('+(ok?'--green':'--red')+')">'+text+'</b>'; }
   async function tick(){
     let d; try{ d=await (await fetch('/version',{cache:'no-store'})).json(); }
-    catch(e){ banner.innerHTML='<b style="color:var(--led-red)">✖ Når inte /version</b>'; body.textContent=''; return; }
+    catch(e){ status(false,'✖ Når inte /version'); body.textContent=''; return; }
     const stale=(d.clients||[]).filter(c=>c.build&&!c.match);
     const warns=[];
     if(d.codeChanged) warns.push('servern kör GAMMAL kod — starta om den');
     if(stale.length) warns.push(stale.length+' bänk(ar) kör gammal kod — ladda om');
-    banner.innerHTML = warns.length
-      ? '<b style="color:var(--led-red)">⚠ '+warns.join(' · ')+'</b>'
-      : '<b style="color:var(--led-green)">✓ Server + anslutna bänkar kör rätt version</b>';
-    const row=c=>{const s=c.build==null?'—':c.match?'<span style="color:var(--led-green)">✓</span>':'<b style="color:var(--led-red)">GAMMAL</b>'; return esc(c.lag||'åskådare')+': '+s;};
+    status(!warns.length, warns.length ? '⚠ '+warns.join(' · ') : '✓ Server + anslutna bänkar kör rätt version');
+    const row=c=>{const s=c.build==null?'—':c.match?'<span style="color:var(--green)">✓</span>':'<b style="color:var(--red)">GAMMAL</b>'; return esc(c.lag||'åskådare')+': '+s;};
     const cs=d.clients||[];
     body.innerHTML =
-      'Server <code>'+esc(d.bootCommit)+'</code>'+(d.codeChanged?' <span style="color:var(--led-red)">(installerad '+esc(d.diskCommit)+')</span>':'')
+      'Server <code>'+esc(d.bootCommit)+'</code>'+(d.codeChanged?' <span style="color:var(--red)">(installerad '+esc(d.diskCommit)+')</span>':'')
       +' · variant <b>'+esc(d.selectedVariant)+'</b> · mode <b>'+esc(d.variantMode)+'</b>'
       +' · start '+new Date(d.serverStarted).toLocaleTimeString('sv-SE')
       +'<br>Bänkar ('+cs.length+'): '+(cs.length? cs.map(row).join(' &nbsp;·&nbsp; ') : 'inga anslutna');

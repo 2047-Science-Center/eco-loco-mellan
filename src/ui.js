@@ -17,7 +17,7 @@ import { mockOpponentsAct, mockOpponentsVote } from '../spec/mock-opponents.js';
 import { botPickProposal } from '../spec/bot-policy.js';
 import { dilemmaById } from '../spec/content/dilemmas.js';
 import { VARIANTS } from '../spec/config/variants/index.js';
-import { TUTORIALS, ANCHORS, tutorialFor, helpById } from '../spec/content/tutorial.js';
+import { TUTORIALS, ANCHORS, tutorialFor, helpById, HJALPGUIDE } from '../spec/content/tutorial.js';
 import { renderMap } from './map.js';
 import { compositeHTML } from './bygg.js';   // byggnadsväljarens komposition (byggnad + markunderlag)
 import { logoSVG } from './logos.js';
@@ -584,13 +584,13 @@ function rivRummet(mjukt = false) {
 if (typeof MutationObserver !== 'undefined' && $('room-bg')) {
   const ids = ['ov-award', 'ov-power', 'ov-choose', 'ov-vote', 'ov-dilemma', 'ov-result', 'ov-year'];
   const syncRum = () => {
-    if (ids.some(i => $(i)?.classList.contains('open'))) { clearTimeout(rumT); rumT = null; $('room-bg').classList.add('on'); }
+    // spelledarens dilemma mitt i bygget (.gm) ligger ovanpå ön → det tänder INTE kontrollrummet
+    if (ids.some(i => $(i)?.classList.contains('open') && !(i === 'ov-dilemma' && $(i).classList.contains('gm')))) { clearTimeout(rumT); rumT = null; $('room-bg').classList.add('on'); }
     else if (!rumT) rumT = setTimeout(() => { rumT = null; if (!oradAktivt && !ids.some(i => $(i)?.classList.contains('open'))) $('room-bg').classList.remove('on'); }, RUM_HALL);   // under pågående öråd ligger rummet KVAR tills politicsDone (så ÅR-banderollen visas där, i Mellan som i Flash)
   };
   const mo = new MutationObserver(syncRum);
   ids.forEach(i => $(i) && mo.observe($(i), { attributes: true, attributeFilter: ['class'] }));
 }
-let sistaPrisBild = '';   // sista prisbilden när ceremonin stängdes (startbild för "X har ordet")
 let prevAwardBild = '';   // senast visade prisbild under pågående ceremoni (nollas när prisutdelningen stängs)
 // Förladda + DEKODA alla stora rumsbilder vid start och håll referenserna (annars kan första bilden dekodas under tonade övergången → ingen synlig tonad inkomst).
 const _rumsBilder = [];
@@ -731,7 +731,6 @@ game.on('awardStep', p => run(async () => {
 }));
 game.on('awardDone', p => run(async () => {
   $('ov-award').classList.remove('open');
-  sistaPrisBild = prevAwardBild;   // "har ordet" börjar på samma rum som sista priset visade (sömlös övergång)
   prevAwardBild = '';
   renderRegs();
   if (p?.over) { showPendingSlut(); return; }   // sista rundans ceremoni klar → nu visas slutskärmen
@@ -749,6 +748,8 @@ game.on('start', () => run(async () => {
   $('roundmax').textContent = E().cfg.rounds;
   $('ohgoal').style.left = `${E().cfg.threshold}%`;
   $('ohgoal-lbl').textContent = `MÅL ${E().cfg.threshold}`;
+  // Spelledarens "Direkt till år 1" kan komma medan skärmen står på startskärmen → ta bort den, annars ligger den kvar över spelet.
+  ['ov-attract', 'ov-narrativ'].forEach(id => $(id)?.classList.remove('open'));
   if (game.me) initSector();
   // Bänk utan lag (åskådare): behåll lobbyn öppen så man kan ta över en dator när som helst.
   if (!(ONLINE && !game.me)) $('ov-start').classList.remove('open');
@@ -1404,11 +1405,11 @@ function showOrdforande(power) {
   return new Promise(res => {
     const namn = teamName(power), farg = AREAS.find(a => a.id === power)?.farg || 'var(--gold)';
     const ov = $('ov-power');
-    // Start: sista prisrummet (samma bild som nyss visades → sömlöst) → skärmarna släcks (mjukt dopp) → kort svart →
+    // Start: det SLÄCKTA kontrollrummet (samma som ligger bakom efter prisutdelningen; INTE sista prisbilden —
+    // den gav ett rött blink av sabotörrummet efter att priset redan stängts) → mjukt dopp → kort svart →
     // mörka emblemväggen tonas upp (rummet tänds) → kort paus → lagets emblem tonas upp → banderoll glider in.
-    const startBild = sistaPrisBild || 'assets/kontrollrum_neutral.jpg'; sistaPrisBild = '';
     ov.innerHTML =
-      `<div class="pw-wall pw-room" style="background-image:url(${startBild})"></div>`
+      `<div class="pw-wall pw-room" style="background-image:url(assets/kontrollrum_neutral.jpg)"></div>`
       + `<div class="pw-wall pw-mork" style="background-image:url(assets/vagg_mork.jpg)"></div>`
       + `<div class="pw-wall pw-lit" style="background-image:url(assets/vagg_${power}.jpg)"></div><div class="pw-dim"></div>`
       + `<div class="pw-ban" style="--acc:${farg}"><div class="bar"></div>`
@@ -1598,7 +1599,15 @@ function dilemmaVoteClick(choice) {
   dilemmaPicked = choice;
   renderDilemmaChoices(); renderDilemmaVotes();
 }
+// Spelledarens beslut under bygget = "händelse på ön": en ruta ovanpå kartan. Örådets egna dilemman (Flash)
+// ligger kvar i kontrollrummet. Servern säger state.orad=false bara när det inte är öråd (lokalt läge: undefined).
+function markeraGmDilemma() {
+  const gm = E()?.getState()?.orad === false;
+  $('ov-dilemma').classList.toggle('gm', gm);
+  document.querySelector('#ov-dilemma .dz-lbl').innerHTML = `<span class="dz-dot"></span> ${gm ? 'HÄNDELSE PÅ ÖN' : 'Ö-RÅDET BESLUTAR'}`;
+}
 function openDilemmaModal(p) {
+  markeraGmDilemma();
   dilemmaVote = p; dilemmaPicked = null; dzResolved = false;
   dilemmaOppnad = Date.now();
   dzVotedSet.clear();
@@ -1648,6 +1657,7 @@ function sponsratVoteClick(yes) {
   renderSponsratChoices(); renderSponsratVotes();
 }
 function openSponsratModal(p) {
+  markeraGmDilemma();
   sponsratVote = p; sponsratPicked = null; dilemmaVote = null; dzResolved = false;
   erbjudandeLastTill = Date.now() + 3000;
   voteOpenFor = p;
@@ -2123,6 +2133,7 @@ function renderWaitDots(m) {
 }
 
 function resetToLobbyUI() {
+  coachClear(); flashCoach.phase = null; hjalpStang();
   stangKroning();
   fireTutAbort();                               // avbryt ev. pågående solo-tutorial rent
   tutRunning = false; tutInCeremony = false;
@@ -2292,6 +2303,24 @@ const TUT_TIP = { x: 41, y: 8 };                 // fingertoppens läge i hand-S
 function _tutHand() { return $('tut-hand'); }
 function _tutStage() { const s = document.getElementById('stage'); const r = s.getBoundingClientRect(); return { r, scale: r.width / 1920 || 1 }; }
 function _tutHandFill() { const h = _tutHand(); const inner = h?.querySelector('.inner'); if (inner && !inner.dataset.filled) { inner.innerHTML = ico('hand', 92); inner.dataset.filled = '1'; } }
+// Övningens byte (tyst grind): när bytesrutan stått öppen en stund pekar handen på FÖRESLÅ BYTET.
+// Stänger man rutan utan att byta pekar den (efter 10 s) på BYT VALUTOR igen. Returnerar en stopp-funktion.
+function tutPekaByte() {
+  let sedan = Date.now(), varOppen = null, pekar = null;
+  const t = setInterval(() => {
+    const oppen = $('ov-trade').classList.contains('open');
+    if (oppen !== varOppen) { varOppen = oppen; sedan = Date.now(); }
+    const knapp = $('btn-trade-go');
+    const mal = oppen ? (knapp.offsetParent && Date.now() - sedan > 2500 ? '#btn-trade-go' : null)
+      : (!$('ov-traderes').classList.contains('open') && Date.now() - sedan > 10000 ? '#btn-trade' : null);
+    if (mal === pekar) return;
+    pekar = mal;
+    if (!mal) { tutHandHide(); return; }
+    const s = _tutScene(document.querySelector(mal));
+    tutHandTip(s.cx, s.bottom - 8, 'up', true); tutHandBob(true);
+  }, 300);
+  return () => { clearInterval(t); tutHandHide(); };
+}
 // Elementets rektangel i scen-koordinater.
 function _tutScene(el) {
   const { r, scale } = _tutStage(), e = el.getBoundingClientRect();
@@ -2365,26 +2394,27 @@ async function tutBuildingDemo() {
 }
 
 // ── FLASH-COACH ────────────────────────────────────────────────────────────────
-// Lätt coachning OVANPÅ det riktiga år 1 (inget övningsår): SAMMA rutor som Mellan-tutorialen.
-// Sekvens: "Bygg en byggnad" + hand på korten → (eget bygge) skärmen LÅSES, popup inkomst↑ sedan öhälsa↓
-//   → efter ~10 s: hand på BYT VALUTOR-knappen + "Byt", försvinner när knappen klickas. Resten körs fritt.
-// Gatas på att aktiva varianten har coach-tutorial (Flash). Rör inte Mellans runTutorial.
-const flashCoach = { phase: null };   // null | 'bygg' | 'konsekvens' | 'byt-vant' | 'byt' | 'done'
+// Lätt coachning OVANPÅ det riktiga spelet (inget övningsår). Förlaga: design/flash-tutorial-forslag.html.
+// År 1: Bygg → Du tjänar → Men öns hälsa (tryck för att gå vidare) → byt → FÖRESLÅ BYTET → coachen →
+// "Oklart? Klicka här!" → (30 s kvar) Avsluta år → första örådet: rösta. År 2: tryck på en byggnad.
+// Sista året: ön måste nå målet. Gatas på att aktiva varianten har coach-tutorial (Flash).
+const flashCoach = { phase: null, gjort: new Set() };   // phase: null | 'bygg' | 'ar1' | 'done'
 function activeVariantId() { return (ONLINE ? realGame?.net?.variant?.selected : null) || E()?.cfg?.id || null; }
 function flashCoachOn() { const f = tutorialFor(activeVariantId()); return !!(f && f.mode === 'coach'); }
-let _coachTimer = null, _coachBytClick = null;
-// En coach-ruta vid ett ankare. Handen hanteras separat av anroparen (bredvid rutan, ej under).
-function coachBox(txt, anchorName, { ic = null } = {}) {
-  const b = $('tutbox'), anc = tutAnchor(anchorName);
+let _coachGen = 0, _coachSlapp = null;
+const _coachStad = [];                                  // lyssnare/timers som ska bort när rutan försvinner
+// En coach-ruta vid ett ankare. Handen hanteras separat av anroparen.
+function coachBox(txt, anchorName, { ic = null, pos = null } = {}) {
+  const b = $('tutbox'), anc = anchorName ? tutAnchor(anchorName) : {};
   $('tut-txt').innerHTML = txt;
   setTutIc(ic);
   $('tut-dots').style.display = 'none';                                // coach-rutor har inga beat-prickar
   $('tut-next').style.display = 'none';
   tutHandHide();                                                       // ev. tidigare hand bort; sätts om nedan
   b.style.display = 'block';                                           // visa först så besidePos kan mäta
-  const pos = (anc.side && besidePos(anc.sel, anc.side)) || { x: anc.x ?? 960, y: anc.y ?? 540 };
-  b.style.left = pos.x + 'px'; b.style.top = pos.y + 'px';
-  audio.play('ui_tap');
+  const p = pos || (anc.side && besidePos(anc.sel, anc.side)) || { x: anc.x ?? 960, y: anc.y ?? 540 };
+  b.style.left = p.x + 'px'; b.style.top = p.y + 'px';
+  audio.play('ui_hjalp');   // eget ljud: nu kommer en hjälpruta
 }
 function _coachHl(sel, on) { document.querySelectorAll(sel).forEach(el => el.classList.toggle('coach-hl', on)); }
 // Placera handen BREDVID tutrutan, pekande rakt ner (mot korten) — inte på ett enskilt kort.
@@ -2394,50 +2424,169 @@ function tutHandByBox(side = 'right', gap = 20) {
   const br = b.getBoundingClientRect();
   const bx = (br.left - sr.left) / scale, by = (br.top - sr.top) / scale, bw = br.width / scale, bh = br.height / scale;
   const tipX = side === 'right' ? bx + bw + gap : bx - gap;
-  tutHandTip(tipX, by + bh + 8, 'down', true);   // fingertopp strax under rutan, bredvid den → pekar rakt ner
+  tutHandTip(tipX, by + bh + 8, 'down', true);
 }
 function coachClear() {
-  clearTimeout(_coachTimer);
-  if (_coachBytClick) { $('btn-trade')?.removeEventListener('click', _coachBytClick); _coachBytClick = null; }
+  _coachGen++;
+  _coachStad.splice(0).forEach(f => f());
   _coachHl('#cards .card', false); _coachHl('#btn-trade', false);
+  $('btn-hjalp').classList.remove('lys');
   const blk = $('tut-block'); blk.style.display = 'none'; blk.className = '';
-  $('tutbox').style.display = 'none'; tutHandHide();
+  const b = $('tutbox'); b.style.display = 'none'; b.classList.remove('klick'); b.onclick = null;
+  $('tut-next').style.display = 'none'; $('tut-dots').style.display = '';
+  tutHandHide();
+  const slapp = _coachSlapp; _coachSlapp = null; slapp?.(false);
+}
+// Visa en ruta tills man trycker på den (klick), tiden går (ms) eller `klar()` blir sant.
+// Löfte: true = gå vidare till nästa ruta, false = avbruten (något annat tog över).
+function coachVisa(txt, anchorName, { ic = null, pos = null, klick = false, ms = 10000, klar = null, hand = null } = {}) {
+  coachBox(txt, anchorName, { ic, pos });
+  if (hand) { hand(); tutHandBob(true); }
+  const b = $('tutbox');
+  return new Promise(res => {
+    let t = null, p = null;
+    const slut = ok => { if (_coachSlapp !== slut) return res(ok); _coachSlapp = null; clearTimeout(t); clearInterval(p);
+      b.style.display = 'none'; b.classList.remove('klick'); b.onclick = null; $('tut-next').style.display = 'none'; tutHandHide(); res(ok); };
+    _coachSlapp = slut;
+    _coachStad.push(() => { clearTimeout(t); clearInterval(p); });
+    if (klick) { $('tut-next').style.display = 'inline-block'; b.classList.add('klick'); b.onclick = () => slut(true); }
+    t = setTimeout(() => slut(true), ms);
+    if (klar) p = setInterval(() => { if (klar()) slut(true); }, 250);
+  });
+}
+const coachPaus = (ms, g) => new Promise(res => setTimeout(() => res(g === _coachGen), ms));
+// Vänta tills spelskärmen är fri (inga popuper) — årets första ruta får inte hamna under en ceremoni.
+async function coachFriSkarm(g) {
+  for (let i = 0, fri = 0; i < 240 && g === _coachGen; i++) {
+    fri = document.querySelector('.overlay.open') || oradAktivt ? 0 : fri + 1;
+    if (fri >= 3) return true;
+    await delay(500);
+  }
+  return false;
 }
 // 1) Byggfas år 1 → "Bygg en byggnad". Korten lyser + pulserar; handen pekar uppifrån ner, BREDVID rutan.
 function flashCoachStart(round) {
-  if (!flashCoachOn() || round !== 1 || flashCoach.phase) return;       // bara Flash, bara år 1, en gång
+  if (!flashCoachOn() || round !== 1 || flashCoach.phase === 'bygg') return;
+  coachClear(); flashCoach.gjort.clear();                              // nytt parti → alla rutor får visas igen
   flashCoach.phase = 'bygg';
   coachBox('Bygg en byggnad', 'byggkort', { ic: 'bygge' });
-  _coachHl('#cards .card', true);                                       // de tre korten lyser i kanten + pulserar
-  tutHandByBox('right'); tutHandBob(true);                             // hand BREDVID rutan, pekar rakt ner (inte på ett enskilt kort)
+  _coachHl('#cards .card', true);
+  tutHandByBox('right'); tutHandBob(true);
 }
-// 2) Eget bygge → nedsläckt + oklickbar skärm, popup inkomst↑ sedan öns hälsa↓ (samma rutor som tutorialen).
+// 2) Eget bygge → resten av år 1:s rutor i tur och ordning.
 async function flashCoachOnBuild(p) {
   if (flashCoach.phase !== 'bygg' || p.teamId !== game.me) return;
-  flashCoach.phase = 'konsekvens';
-  _coachHl('#cards .card', false);
+  coachClear();
+  flashCoach.phase = 'ar1';
+  const g = _coachGen;
   const blk = $('tut-block'); blk.className = 'dim'; blk.style.display = 'block';   // nedsläckt + oklickbar under konsekvensen
-  const inc = mySector === 'pengar' ? p.card.gp : p.card.gm;            // inkomst i lagets egen valuta
-  coachBox(`<span class="lbl">Du tjänar</span> +${inc} ${curIco(mySector, 26)} <span class="per">/ år</span>`, 'prodBox');
-  await delay(3200); if (flashCoach.phase !== 'konsekvens') return;
+  const inc = mySector === 'pengar' ? p.card.gp : p.card.gm;
+  if (!await coachVisa(`<span class="lbl">Du tjänar</span> +${inc} ${curIco(mySector, 26)} <span class="per">/ år</span>`, 'prodBox', { klick: true, ms: 12000 })) return;
   const oh = p.card.oh, sign = oh > 0 ? '+' : '';
-  coachBox(`Men öns hälsa <b class="${oh < 0 ? 'neg' : 'pos'}">${sign}${oh}</b>`, 'topbar');
-  await delay(3600); if (flashCoach.phase !== 'konsekvens') return;
-  blk.style.display = 'none'; blk.className = ''; $('tutbox').style.display = 'none';   // lås upp, vila
-  flashCoach.phase = 'byt-vant';
-  _coachTimer = setTimeout(flashCoachShowByt, 10000);                   // ~10 s senare: BYT-prompten
-}
-// 3) "Byt" + BYT VALUTOR-knappen lyser/pulserar + handen pekar på den. Försvinner när knappen klickas.
-function flashCoachShowByt() {
-  if (flashCoach.phase !== 'byt-vant') return;
-  flashCoach.phase = 'byt';
-  coachBox('Byt', 'byt1', { ic: 'byt' });
+  if (!await coachVisa(`Men öns hälsa <b class="${oh < 0 ? 'neg' : 'pos'}">${sign}${oh}</b>`, 'topbar', { klick: true, ms: 12000 })) return;
+  blk.style.display = 'none'; blk.className = '';
+  if (!await coachPaus(5000, g)) return;
+  // byt: försvinner när bytesrutan öppnas; där pekar handen på FÖRESLÅ BYTET
+  const saknar = mySector === 'pengar' ? 'material' : 'pengar';
+  const bytOppen = () => $('ov-trade').classList.contains('open');
   _coachHl('#btn-trade', true);
-  tutHandRightOfEl('#btn-trade', 10, true); tutHandBob(true);           // hand på HÖGER sida om knappen, pekar vänster in på den
-  _coachBytClick = () => { flashCoach.phase = 'done'; coachClear(); };
-  $('btn-trade')?.addEventListener('click', _coachBytClick, { once: true });
+  if (!await coachVisa(`Du saknar ${curIco(saknar, 44)} <span class="arr">→</span> byt<div class="sub">Byt med de andra lagen</div>`, 'byt1',
+    { ic: 'byt', ms: 15000, klar: bytOppen, hand: () => tutHandRightOfEl('#btn-trade', 10, true) })) return;
+  _coachHl('#btn-trade', false);
+  if (bytOppen()) {
+    _coachStad.push(tutPekaByte());
+    while (g === _coachGen && (bytOppen() || $('ov-traderes').classList.contains('open'))) await delay(300);
+    if (g !== _coachGen) return;
+    _coachStad.splice(0).forEach(f => f());
+  }
+  if (!await coachPaus(1200, g)) return;
+  const coachY = () => ANCHORS.coach.y + $('tutbox').offsetHeight / 2;
+  if (!await coachVisa('Fråga coachen<div class="sub">På iPaden här bredvid finns<br>en tränad coach som hjälper er</div>', 'coach',
+    { ic: 'coach', klick: true, ms: 10000, hand: () => tutHandTip(24, coachY(), 'left', true) })) return;
+  if (!await coachPaus(800, g)) return;
+  $('btn-hjalp').classList.add('lys');
+  await coachVisa('Oklart?<br>Klicka här!', null, { pos: { x: 490, y: 690 }, klick: true, ms: 10000, klar: () => $('hjalpguide').classList.contains('visa'),
+    hand: () => { const k = _tutScene($('btn-hjalp')); tutHandTip(k.right + 12, k.cy, 'left', true); } });
+  $('btn-hjalp').classList.remove('lys');
+}
+// 30 s kvar av år 1 → visa vägen ut ur året (tar över ev. pågående ruta).
+function flashCoachTid(left) {
+  if (!flashCoachOn() || left > 30 || left <= 0 || E()?.getState()?.round !== 1) return;
+  if (!flashCoach.phase || flashCoach.phase === 'done' || flashCoach.gjort.has('avsluta') || $('btn-end').disabled || document.querySelector('.overlay.open')) return;
+  flashCoach.gjort.add('avsluta');
+  coachClear();
+  coachVisa('Klar? Tryck<br>AVSLUTA ÅR', null, { pos: { x: 1560, y: 630 }, klick: true, ms: 30000, klar: () => $('btn-end').disabled,
+    hand: () => tutHandAtEl('#endwrap', true) });
+}
+// Första örådet: hur man röstar.
+async function flashCoachRost(sponsrat) {
+  if (!flashCoachOn() || flashCoach.gjort.has('rost')) return;
+  flashCoach.gjort.add('rost');
+  coachClear();
+  const g = _coachGen, ov = $('ov-dilemma');
+  for (let i = 0; i < 40 && g === _coachGen && !ov.classList.contains('open'); i++) await delay(250);
+  if (g !== _coachGen || !ov.classList.contains('open')) return;
+  const valt = () => !ov.classList.contains('open') || !!ov.querySelector('.dchoice.picked');
+  await coachVisa(sponsrat ? 'Rösta JA eller NEJ<div class="sub">Varje lag väljer själv</div>' : 'Rösta A eller B<div class="sub">Flest röster vinner</div>',
+    null, { ic: 'orad', pos: { x: 1330, y: 890 }, ms: 25000, klar: valt });
+}
+// Nytt år (efter örådet): år 2 = byggnaderna på kartan, sista året = målet.
+async function flashCoachNyttAr() {
+  if (!flashCoachOn()) return;
+  coachClear(); flashCoach.phase = 'nyttar';                           // 'nyttar' → roundEnd stänger rutan
+  const g = _coachGen, r = E()?.getState()?.round, sista = E()?.cfg?.rounds;
+  if (!await coachFriSkarm(g) || E()?.getState()?.round !== r) return;  // året hann ta slut → visa inte i efterhand
+  if (r === 2 && !flashCoach.gjort.has('byggnad')) {
+    flashCoach.gjort.add('byggnad');
+    let tryckt = false;
+    const f = e => { if (e.target.closest?.('g[data-building]')) tryckt = true; };
+    map.svg.addEventListener('click', f); _coachStad.push(() => map.svg.removeEventListener('click', f));
+    await coachVisa('Tryck på en byggnad<br>och se vad andra byggt', 'karta', { ic: 'hand', ms: 10000, klar: () => tryckt });
+  } else if (r === sista && !flashCoach.gjort.has('sista')) {
+    flashCoach.gjort.add('sista');
+    await coachVisa(`Sista året!<div class="sub">Ön måste nå <b style="color:var(--gold)">${E().cfg.threshold}</b> för att klara sig</div>`, null,
+      { pos: { x: 560, y: 150 }, klick: true, ms: 9000, hand: () => { const m = _tutScene($('ohgoal')); tutHandTip(m.cx, m.bottom + 6, 'up', true); } });
+  }
 }
 function flashCoachStop() { if (flashCoach.phase && flashCoach.phase !== 'done') { flashCoach.phase = 'done'; coachClear(); } }
+game.on('dilemmaOpened', () => flashCoachRost(false));
+game.on('proposalOpened', p => { if (p?.type === 'event') flashCoachRost(true); });
+game.on('politicsDone', p => { if (!p?.slut) run(async () => { flashCoachNyttAr(); }); });
+game.on('timer', ({ left }) => flashCoachTid(left));
+
+// ── ? HJÄLP — knappen under vänsterpanelen, i ALLA versioner. Spelet pausas inte; guiden stängs själv
+// så fort en popup (öråd, byte, händelse) öppnas. Texterna ligger i spec/content/tutorial.js.
+let _hjI = 0, _hjVakt = null;
+function hjalpStang() { $('hjalpguide').classList.remove('visa'); clearInterval(_hjVakt); }
+function hjalpSteg() {
+  const st = HJALPGUIDE[_hjI], k = _tutStage();
+  let r = st.rect ? { x: st.rect[0], y: st.rect[1], w: st.rect[2], h: st.rect[3] } : null;
+  if (!r) {
+    const el = st.sel.map(x => document.querySelector(x)).filter(Boolean).map(e => _tutScene(e));
+    const x = Math.min(...el.map(e => e.x)), y = Math.min(...el.map(e => e.y));
+    r = { x, y, w: Math.max(...el.map(e => e.right)) - x, h: Math.max(...el.map(e => e.bottom)) - y };
+  }
+  Object.assign($('hj-hal').style, { left: r.x - 6 + 'px', top: r.y - 6 + 'px', width: r.w + 12 + 'px', height: r.h + 12 + 'px' });
+  const cfg = E()?.cfg || {};
+  $('hj-t').textContent = st.titel;
+  $('hj-p').textContent = st.txt.replace('{mal}', cfg.threshold ?? 60).replace('{byggen}', cfg.maxBuildsPerYear === 1 ? 'Ett bygge per år.' : 'Bygg så mycket ni har råd med.');
+  $('hj-n').textContent = `${_hjI + 1} / ${HJALPGUIDE.length}`;
+  $('hj-nasta').textContent = _hjI === HJALPGUIDE.length - 1 ? 'Klar' : 'Nästa ››';
+  const b = $('hj-bubbla'), bw = 560, bh = b.offsetHeight;
+  let x, y;
+  if (r.h < 200 && r.w > 200) { x = Math.max(30, Math.min(1920 - bw - 30, r.x + r.w / 2 - bw / 2)); y = r.y + r.h + 30 + bh < 1080 ? r.y + r.h + 30 : r.y - bh - 30; }
+  else if (r.w >= 1000) { x = r.x + 200; y = r.y - bh - 30; }
+  else { x = r.x + r.w + 40 + bw < 1920 ? r.x + r.w + 40 : r.x - bw - 40; y = Math.max(30, Math.min(1080 - bh - 30, r.y)); }
+  b.style.left = x + 'px'; b.style.top = y + 'px';
+}
+$('btn-hjalp').addEventListener('click', () => {
+  audio.play('ui_tap');
+  if (document.querySelector('.overlay.open')) return;
+  _hjI = 0; $('hjalpguide').classList.add('visa'); hjalpSteg();
+  clearInterval(_hjVakt); _hjVakt = setInterval(() => { if (document.querySelector('.overlay.open')) hjalpStang(); }, 300);
+});
+$('hj-nasta').addEventListener('click', () => { audio.play('ui_tap'); if (++_hjI >= HJALPGUIDE.length) hjalpStang(); else hjalpSteg(); });
+$('hj-stang').addEventListener('click', () => { audio.play('ui_close'); hjalpStang(); });
 
 // RUMS-FLÖDE: ett löfte som resolvar till 'abort' när spelledaren tar alla till lobbyn mitt i tutorialen.
 // Varje väntepunkt i tutorialen racear mot detta → tutorialen släpper direkt och runTutorial returnerar.
@@ -2469,7 +2618,7 @@ async function tutBeat({ ix, txt, ic, x, y, focus, until, autoDo, autoMs = 12000
   b.style.display = 'block';                   // visa först så vi kan mäta rutan innan vi placerar den
   const pos = (beside && besidePos(beside, side)) || { x, y };   // intill knappen om 'beside' anges, annars fasta x/y
   b.style.left = pos.x + 'px'; b.style.top = pos.y + 'px';
-  audio.play('ui_tap');
+  audio.play('ui_hjalp');
   // HAND-NUDGE: handen pekar på knappen först efter 10 s utan tryck (hjälp, inte direkt).
   const nudgeSel = nudgeTo || beside || focus;
   let nudge = nudgeSel ? setTimeout(() => { tutHandAtEl(nudgeSel, true); tutHandBob(true); }, 10000) : null;
@@ -2518,7 +2667,7 @@ function tutSay({ ix, txt, ic, x, y, focus, hold }) {   // hold = ingen auto-tim
     $('tut-txt').innerHTML = txt; setTutIc(ic);
     [...$('tut-dots').children].forEach((d, i) => d.classList.toggle('on', i <= ix));
     const next = $('tut-next'); next.style.display = 'inline-block';
-    audio.play('ui_tap');
+    audio.play('ui_hjalp');
     let done = false;
     const finish = () => {
       if (done) return; done = true;
@@ -2813,7 +2962,9 @@ async function runTutStep(step, myLag) {
     case 'gate': {                                           // TYST grind: vänta in handlingen — ingen ruta. Ankare valfritt (lyser i så fall upp det)
       tutFocus(step.ankare ? tutAnchor(step.ankare).sel : null);
       const timeP = new Promise(res => setTimeout(() => res('timeout'), 120000));
+      const slutaPeka = step.until === 'tradeDone' ? tutPekaByte() : null;   // handen visar FÖRESLÅ BYTET medan man står i bytesrutan
       const r = await Promise.race([tutUntil(step.until, myLag), timeP, tutAbortP()]);
+      slutaPeka?.();
       if (r === 'timeout') { await tutAutoDo(step.autoDo, myLag)?.(); await Promise.race([tutUntil(step.until, myLag), delay(4000), tutAbortP()]); }
       if (step.until === 'tradeDone') { await Promise.race([delay(500), tutAbortP()]); await Promise.race([tutWaitP(() => !$('ov-traderes').classList.contains('open')), tutAbortP()]); }   // vänta ut den stora BYTT!-rutan
       tutFocus(null);

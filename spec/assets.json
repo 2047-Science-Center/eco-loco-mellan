@@ -375,6 +375,7 @@
     "ui_open": "assets/audio/ui_open.mp3",
     "ui_close": "assets/audio/ui_close.mp3",
     "ui_notis": "assets/audio/ui_notis.mp3",
+    "ui_hjalp": "assets/audio/ui_hjalp.mp3",
     "ui_back": "assets/audio/ui_back.mp3",
     "ui_tick": "assets/audio/ui_tick.mp3",
     "trade": "assets/audio/trade.mp3",

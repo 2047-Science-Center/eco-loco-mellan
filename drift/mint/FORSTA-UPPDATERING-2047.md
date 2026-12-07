@@ -77,7 +77,7 @@ knappen fungerar rätt framåt. **Gör detta en gång per bänk:**
 
 ## Verifiera att ALLT kör rätt version
 
-Öppna i en webbläsare: **`http://<server-ip>:8765/diag.html`** (eller VERSION-kortet i spelledar-panelen).
+Öppna i en webbläsare: **`http://<server-ip>:8765/diag.html`** (eller VERSION-knappen i spelledar-panelen).
 
 - **Server**: `codeChanged` ska vara nej (grön). Repo-raden ska visa **2047-Science-Center**.
 - **Bänkar**: varje ansluten bänk ska stå som **✓ matchar**. Står någon som **GAMMAL** → ladda om den (B1–B2).

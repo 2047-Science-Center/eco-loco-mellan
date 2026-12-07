@@ -180,6 +180,18 @@ export const TUTORIALS = {
   // ── SKOLA: lämnas tills vidare (ärver tills dess Mellan-flödet via mode: 'tutorial'). ──
 };
 
+// ? HJÄLP-knappens guide (alla versioner). sel = element som lyses upp (flera → gemensam ram),
+// rect = fast ruta [x,y,b,h] i scen-koordinater. {mal} och {byggen} fylls ur aktiv config.
+export const HJALPGUIDE = [
+  { titel: 'Öns hälsa', sel: ['.topbar'], txt: 'Alla delar på den. Når den inte {mal} när spelet är slut förlorar alla.' },
+  { titel: 'Ditt lag', sel: ['.col-me .panel'], txt: 'Så mycket pengar och material du har, vad du tjänar och vad du saknar.' },
+  { titel: 'Byt valutor', sel: ['#btn-trade'], txt: 'Du tjänar bara en sort. Byt till dig den andra av ett annat lag.' },
+  { titel: 'Bygg', sel: ['#cards'], txt: '{byggen} Smutsigt ger mest men skadar ön. Grönt kostar mer och hjälper ön.' },
+  { titel: 'Topplistan', sel: ['.toplist', '.toplist + .panel'], txt: 'Vem har mest, och vem skadar ön mest just nu?' },
+  { titel: 'Avsluta år', sel: ['#endwrap'], txt: 'Tryck när ni är klara. Sedan delas priser ut och örådet beslutar.' },
+  { titel: 'Fråga coachen', rect: [2, 440, 20, 260], txt: 'På iPaden bredvid skärmen kan ni fråga om vad ni ska göra.' },
+];
+
 // Hämta en variants tutorial-flöde (eller null om varianten inte har någon).
 export function tutorialFor(variantId) {
   return TUTORIALS[variantId] || null;

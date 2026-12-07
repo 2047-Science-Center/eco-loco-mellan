@@ -72,4 +72,4 @@ Står `codeChanged: true` i `/version` → servern kör gammal kod → **starta 
 ---
 
 *Teknisk bakgrund + alla verifierade fynd: `design/PRODUKTIONS-INTEGRATION-AUDIT.md`.*
-*`/version` + `/diag.html` + VERSION-kortet ingår i driftreleasen (2026-11-30). Före den releasen finns de inte på servern.*
+*`/version` + `/diag.html` + VERSION-knappen ingår i driftreleasen (2026-11-30). Före den releasen finns de inte på servern.*

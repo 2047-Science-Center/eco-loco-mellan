@@ -1,6 +1,6 @@
 // kroning.js — KRÖNINGSCEREMONIN på skärmen (#ov-kroning). Ren vy: all data kommer in, tidslinjen
 // ligger i spec/kroning.js (delad med riggen). Ljudet spelas centralt (hjärnan) — skärmen är tyst.
-import { kroningSteg, duellHopp } from '../spec/kroning.js';
+import { kroningSteg, duellHopp, LAG_ORDNING } from '../spec/kroning.js';
 import { logoSVG } from './logos.js';
 import { ico } from './icons.js';
 
@@ -43,6 +43,7 @@ export function visaKroning(d, opts = {}) {
         `<div class="prio"><i></i>PRIORITET: HÖG</div></div><div class="rh">${AR_ORD[d.ar] || d.ar} år har gått</div><div class="rs">Nu avgörs öns framtid.</div></div>` +
       `<div id="kr-oh"><div id="kr-ohq">KLARADE SIG ÖN?</div><div class="h"><span>ÖNS HÄLSA</span><span id="kr-ohn">0</span></div><div class="bar"><div id="kr-ohf"></div><div class="mal" style="left:${d.mal}%"><span>MÅL ${d.mal}</span></div></div></div>` +
       `<div id="kr-ingen"><span class="cbar"></span><span class="ik">${ico('sabotor', 180)}</span><span class="tx">INGEN BLIR<br>BORGMÄSTARE</span></div>` +
+      `<div id="kr-fraga"><span class="cbar"></span>${ico('krona', 92, { badge: false })}<span class="tx">Vem blir borgmästare?</span></div>` +
       `<div id="kr-namn"></div><div id="kr-kort"></div>` +
     `</div><div id="kr-flash"></div>`;
   // Väggen fyller hela skärmen även utanför 16:9 → skala hela vägg-gruppen (emblem + siffror följer med).
@@ -89,8 +90,9 @@ export function visaKroning(d, opts = {}) {
     foll: () => dom(false),
     slack: () => { on('kr-oh', false); $('kr-rum').classList.add('dip'); $('kr-mood').classList.add('dip'); },
     vagg: () => on('kr-mork'),
-    tand: x => on(`kr-l-${x.lag}`),
-    ut: x => { const l = $(`kr-l-${x.lag}`); l.style.opacity = ''; l.classList.remove('on', 'lead'); visaSiffra(x.lag, x.plats); },
+    // när alla fyra emblem lyser ställs frågan (bara vid vinst — vid förlust tänds inga emblem)
+    tand: x => { on(`kr-l-${x.lag}`); if (x.lag === LAG_ORDNING.at(-1)) timers.push(setTimeout(() => on('kr-fraga'), 700)); },
+    ut: x => { on('kr-fraga', false); const l = $(`kr-l-${x.lag}`); l.style.opacity = ''; l.classList.remove('on', 'lead'); visaSiffra(x.lag, x.plats); },
     duell: x => duellHopp().forEach((t, n) => timers.push(setTimeout(() => {
       x.lag.forEach((id, i) => { const l = $(`kr-l-${id}`); if (!l) return; const hit = i === n % 2; l.classList.toggle('lead', hit); l.style.opacity = hit ? 1 : .25; });
     }, t * 1000))),
@@ -114,7 +116,7 @@ export function visaKroning(d, opts = {}) {
   };
 
   function visaKort() {
-    on('kr-namn', false); on('kr-ingen', false); on('kr-oh', false); on('kr-cm', false);
+    on('kr-namn', false); on('kr-ingen', false); on('kr-oh', false); on('kr-cm', false); on('kr-fraga', false);
     ov.querySelectorAll('.gnist').forEach(g => g.remove());
     if (!$('kr-win').style.backgroundImage) { vaggBort(); bild('kr-win', d.vunnet ? `assets/slut/arets-foretag-${d.vinnare}.png` : 'assets/slut/on-dog.png'); on('kr-win'); }
     $('kr-win').classList.add('dov');
