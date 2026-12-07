@@ -16,9 +16,9 @@ if systemctl --user list-unit-files 2>/dev/null | grep -q eco-loco-hjarna; then
   systemctl --user restart eco-loco-hjarna && echo "  ✓ eco-loco-hjarna omstartad"
 fi
 
-echo "== Laddar om kiosk-skärmen =="
-pkill -f chromium 2>/dev/null || pkill -f chrome 2>/dev/null || true
-# watchdogen i eco-loco-kiosk.sh startar om webbläsaren automatiskt inom ~2 s.
+# Spelskärmen: stäng OCH starta igen (kiosk-skriptet har ingen watchdog — förr försvann fönstret bara).
+# Rör inte spelledarpulten eller andra webbläsarfönster.
+bash "$(dirname "$0")/ladda-om-skarm.sh"
 
 echo; echo "✔ Klart — rent bord. Skärmarna återansluter själva och hamnar i lobbyn."
 pause

@@ -9,6 +9,6 @@ for U in eco-loco-server eco-loco-hjarna; do
     systemctl --user restart "$U" && echo "  ✓ $U omstartad" || echo "  ! $U kunde inte startas om"
   fi
 done
-pkill -f chromium 2>/dev/null || pkill -f chrome 2>/dev/null || true   # ladda om ev. kiosk/skärm
+bash "$(dirname "$0")/ladda-om-skarm.sh"   # stäng OCH starta spelskärmen igen (rör inte pulten/andra fönster)
 echo; echo "✔ Klart — rent bord. Skärmar återansluter själva och hamnar i lobbyn."
 pause
