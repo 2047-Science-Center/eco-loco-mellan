@@ -128,6 +128,10 @@ const httpServer = http.createServer((req, res) => {
     const ta = (dir, re) => { try { for (const n of readdirSync(join(ROOT, dir)).sort()) if (re.test(n)) lista.push(`${dir}/${n}`); } catch {} };
     ta('assets', /^(event_.+\.png|kris\.png|kontrollrum_.+\.jpg|vagg_.+\.jpg)$/);
     ta('assets/dilemma', /\.png$/); ta('assets/makt', /\.png$/); ta('assets/slut', /\.png$/); ta('assets/intro', /\.png$/);
+    // INTROFILMENS KLIPP (2026-12-09, Klara): sist i listan (bilderna först). Har innehållsavtryck i namnet →
+    // serveras 'immutable' och sparas permanent i bänkens webbläsare → filmen spelas sedan utan nedladdning.
+    // Tills filmen spelas från bänkens egen disk (T3).
+    ta('assets/trailer-film/assets/video/skott', /-[0-9a-f]{10}\.(mp4|webm)$/);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(lista)); return;
   }
