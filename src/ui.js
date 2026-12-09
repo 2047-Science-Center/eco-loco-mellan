@@ -592,7 +592,8 @@ if (typeof MutationObserver !== 'undefined' && $('room-bg')) {
   const ids = ['ov-award', 'ov-power', 'ov-choose', 'ov-vote', 'ov-dilemma', 'ov-result', 'ov-year'];
   const syncRum = () => {
     // spelledarens dilemma mitt i bygget (.gm) ligger ovanpå ön → det tänder INTE kontrollrummet
-    if (ids.some(i => $(i)?.classList.contains('open') && !(i === 'ov-dilemma' && $(i).classList.contains('gm')))) { clearTimeout(rumT); rumT = null; $('room-bg').classList.add('on'); }
+    // ov-result.gm = resultatet av samma dilemma (Klara 2026-12-09: förr tändes det mörka rummet när resultatet visades)
+    if (ids.some(i => $(i)?.classList.contains('open') && !((i === 'ov-dilemma' || i === 'ov-result') && $(i).classList.contains('gm')))) { clearTimeout(rumT); rumT = null; $('room-bg').classList.add('on'); }
     else if (!rumT) rumT = setTimeout(() => { rumT = null; if (!oradAktivt && !ids.some(i => $(i)?.classList.contains('open'))) $('room-bg').classList.remove('on'); }, RUM_HALL);   // under pågående öråd ligger rummet KVAR tills politicsDone (så ÅR-banderollen visas där, i Mellan som i Flash)
   };
   const mo = new MutationObserver(syncRum);
@@ -872,7 +873,7 @@ game.on('proposalResolved', p => run(async () => {
     + `<div class="rm"><div class="rl">${def?.rubrik || p.event?.rubrik || 'Förslag'}</div><div class="rs">${ico(p.passed ? 'ja' : 'nej', 64)} ${p.passed ? 'GICK IGENOM' : 'FÖLL'}</div></div>`
     + `<div class="rn">${p.yesCount}<span>/ ${teams.length}</span></div></div>`
     + `<div class="rv">${teams.map((t, i) => { const ja = p.votes?.[t.id] === true; return `<span class="vtm" style="animation-delay:${(1 + i * .18).toFixed(2)}s"><i class="c ${ja ? 'ja' : 'nej'}">${ico(ja ? 'ja' : 'nej', 52)}</i><em>${t.namn}${t.id === game.me ? ' (du)' : ''}</em></span>`; }).join('')}</div></div>`;
-  $('ov-result').classList.add('open');
+  $('ov-result').classList.remove('gm'); $('ov-result').classList.add('open');   // politik = alltid i kontrollrummet
   $('ov-vote').classList.remove('open'); voteOpenFor = null; renderMe(); renderTeams(); renderRegs();
   await delay(4200);
   $('ov-result').classList.remove('open'); $('ov-result').innerHTML = '';
@@ -907,13 +908,14 @@ game.on('dilemmaResolved', p => run(async () => {
     + `<div class="rv">${teams.map((t, i) => { const v = p.votes?.[t.id]; const c = v === 'A' ? 'a' : v === 'B' ? 'b' : 'x';
         return `<span class="vtm" style="animation-delay:${(0.9 + i * .55).toFixed(2)}s"><i class="c ${c}">${v === 'A' || v === 'B' ? v : '–'}</i><em>${t.namn}${t.id === game.me ? ' (du)' : ''}</em></span>`; }).join('')}</div></div>`
     + `<div class="rtally${win ? '' : ' none'}"><span class="av">${p.aCount} A</span><span class="sep"> – </span><span class="bv">${p.bCount} B</span></div></div>`;   // tallyn UNDER rutan
+  $('ov-result').classList.toggle('gm', $('ov-dilemma').classList.contains('gm'));   // spelledarens dilemma → resultatet ovanpå ön, inte i kontrollrummet
   $('ov-result').classList.add('open');
   $('ov-dilemma').querySelector('.dz')?.classList.add('out');
   await delay(400);
   $('ov-dilemma').classList.remove('open'); $('ov-dilemma').querySelector('.dz')?.classList.remove('out');
   voteOpenFor = null; renderMe(); renderTeams(); renderRegs();
   await delay(win ? 5200 : 2700);   // totalt ≈ serverns hållning (7 s / 4,5 s) → politicsDone (ÅR-banderoll i kontrollrummet) köas efteråt
-  $('ov-result').classList.remove('open'); $('ov-result').innerHTML = '';
+  $('ov-result').classList.remove('open', 'gm'); $('ov-result').innerHTML = '';
 }));
 
 game.on('voteUpdate', () => { renderVoteState(); if ($('ov-dilemma')?.classList.contains('open') && !dzResolved) (sponsratVote ? renderSponsratVotes() : renderDilemmaVotes()); });   // röst-tally live (ej efter avgörandet)

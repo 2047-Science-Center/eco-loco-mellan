@@ -591,7 +591,7 @@ function newEngine() {
   engine.on('proposalOpened', () => politicsToVote());
   engine.on('proposalResolved', () => {
     if (politics) { politics.stage = 'done'; clearTimeout(politicsTimer); setTimeout(endPolitics, POLITICS_OUTRO_MS); }   // resultat-popup (~4 s) + ÅR-banderoll (~5 s) hinner spelas innan byggtimern startar
-    else if (dilemma) { dilemma.stage = 'done'; clearTimeout(dilemmaTimer); setTimeout(dilemma.buildPhase ? endBuildDilemma : endDilemma, 2500); }   // rost avgjord: GM byggfas → återuppta · Flash Ö-råd → året
+    else if (dilemma) { dilemma.stage = 'done'; clearTimeout(dilemmaTimer); setTimeout(dilemma.buildPhase ? endBuildDilemma : endDilemma, dilemma.buildPhase ? 5000 : 2500); }   // rost avgjord: GM byggfas → återuppta EFTER skärmens resultat (5 s, Klara 2026-12-09) · Flash Ö-råd → året
   });
   // Dilemma avgjort → visa resultatet, sedan: Ö-råd (Flash) → året · byggfas (GM) → återuppta.
   // Flash Ö-råd: håll resultatet längre så barn hinner läsa VILKET alternativ som genomfördes
@@ -599,7 +599,9 @@ function newEngine() {
   engine.on('dilemmaResolved', p => {
     if (!dilemma) return;
     dilemma.stage = 'done'; clearTimeout(dilemmaTimer);
-    const hold = dilemma.buildPhase ? 2500 : (p && p.outcome ? 7000 : 4500);
+    // Byggfasen (spelledarens dilemma) håller lika länge som skärmens resultat-popup → byggtiden står still
+    // tills resultatet visats klart (Klara 2026-12-09: förr 2,5 s → klockan gick ~4,5 s under resultatet).
+    const hold = p && p.outcome ? 7000 : 4500;
     setTimeout(dilemma.buildPhase ? endBuildDilemma : endDilemma, hold);
   });
   engine.on('roundEnd', () => {
@@ -1007,6 +1009,7 @@ function startGmDecision(choice) {
   dilemma = { stage: 'vote', left: voteSec(), kind: res.kind || choice.kind || 'dilemma', buildPhase: true };
   autoPaused = true;                                 // frys byggtimern + blockera bygge/handel
   broadcastPause();                                  // auto=true → dilemmarutan syns, ingen paus-overlay
+  riggPublish(R_ + 'ljud', 'happening.mp3');         // samma händelseljud som företags-/öhälsohändelser (Klara 2026-12-09); ljuset = rigg.js 'val'-puls
   clearTimeout(botDilemmaTimer);
   botDilemmaTimer = setTimeout(() => { if (dilemma) { checkBotVotes(); broadcast({ type: 'voteUpdate' }); } }, 8000);
   tickDilemma();                                     // röst-nedräkning (VOTE_SECS) → forceDilemmaVotes vid 0
