@@ -65,8 +65,9 @@ GRUNDREGLER
   • Antal rundor: ${c.rounds} (ca ${c.timerSec} sek/runda; de första ${c.earlyRounds} rundorna ${c.timerSecEarly} sek för inlärning).
   • Start per lag: ${c.startPengar} pengar, ${c.startMaterial} material.
   • Öns hälsa: ${c.ohStart} vid start, skala 0–${c.ohMax}. Röd zon under ${c.redZone} (kris), grön zon över ${c.greenZone}.
-  • Vid kris (röd zon) kan katastrof slå varje runda: alla förlorar ${c.eventLoss} pengar + ${c.eventLoss} material.
-  • VINNA: efter runda ${c.rounds} måste öns hälsa vara MINST ${c.threshold} → då vinner RIKASTE laget (pengar + material). Under ${c.threshold} → ALLA förlorar. Når hälsan 0 → direkt kollaps, alla förlorar.
+  • KRIS: är öns hälsa ${c.krisZon} eller lägre vid ett bokslut utlyses kris (röd varning). Krisen är löst när hälsan är ${c.krisReset} eller mer vid ett bokslut.${c.krisGameOver ? ' En olöst kris efter ett år = alla förlorar.' : ' En olöst kris dödar inte ön — den är en varning.'} Låg hälsa ger också öhälsohändelser (värmebölja, storm) som kostar resurser.
+  • KOLLAPS: är öns hälsa 0 vid ett bokslut (årets slut) kollapsar ön och alla förlorar. Mitt i året stannar mätaren på 0 och ön kan fortfarande räddas innan bokslutet.
+  • VINNA: efter runda ${c.rounds} måste öns hälsa vara MINST ${c.threshold} → då vinner RIKASTE laget (pengar + material). Under ${c.threshold} → ALLA förlorar.
 
 LAGEN (tjänar bara en valuta, behöver båda → måste byta)
 ${sektorRader}

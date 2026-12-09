@@ -466,10 +466,17 @@ game.on('crisis', p => run(async () => {
     const reset = E().cfg.krisReset ?? 35;
     $('event-img').src = 'assets/kris.png';
     $('event-rubrik').textContent = 'Ön står inför kollaps';
-    $('event-text').textContent = 'Centralmakten meddelar kyligt: öns hälsa är kritisk. Rädda den innan året är slut — annars faller allt, och ni får börja om. Lösningen är er.';
+    // Texten följer regeln (Klara 2026-12-09): med krisGameOver AV dödar en olöst kris inte ön — ön dör bara om
+    // hälsan är 0 vid ett bokslut. Den gamla "1 år på er"-texten visas bara om auto-döden slås på igen.
+    const autoDod = !!E().cfg.krisGameOver;
+    $('event-text').textContent = autoDod
+      ? 'Centralmakten meddelar kyligt: öns hälsa är kritisk. Rädda den innan året är slut — annars faller allt, och ni får börja om. Lösningen är er.'
+      : 'Centralmakten meddelar kyligt: öns hälsa är kritisk. Sjunker den till noll när året tar slut kollapsar ön — och alla förlorar. Lösningen är er.';
     $('event-kons').innerHTML =
       `<div class="kons oh">${ico('mal', 16)} Få öns hälsa <b>över ${reset}</b></div>` +
-      `<div class="kons"><span class="minus">⏳ 1 år — annars förlorar <b>alla</b></span></div>`;
+      (autoDod
+        ? `<div class="kons"><span class="minus">⏳ 1 år — annars förlorar <b>alla</b></span></div>`
+        : `<div class="kons"><span class="minus">Noll vid årets slut — ön kollapsar för <b>alla</b></span></div>`);
     $('ov-event').classList.add('warn');
     $('ov-event').classList.add('open');
     await delay(500);                               // hinner läsas innan tryck registreras
