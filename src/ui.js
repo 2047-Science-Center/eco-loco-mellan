@@ -836,7 +836,7 @@ game.on('proposalOpened', p => run(async () => {
     await delay(1000);
   }
   $('ov-choose').classList.remove('open');   // ÖRÅD: stäng förslagsväljaren → röstningen öppnas
-  if (p.type === 'event') openSponsratModal(p);   // sponsrat (rost) → v3-vyn (JA/NEJ, grön/röd)
+  if (p.type === 'event') { await vantaPaRiggCue(); openSponsratModal(p); }   // sponsrat (rost) → v3-vyn (JA/NEJ, grön/röd)
   else openVoteModal(p);                           // politik-förslag → #ov-vote
 }));
 
@@ -882,6 +882,7 @@ game.on('proposalResolved', p => run(async () => {
 // DILEMMA (Flash Ö-råd): auto-presenterat → A/B-röstning → resultat. politicsDone stänger + stegar året.
 game.on('dilemmaOpened', p => run(async () => {
   $('ov-choose').classList.remove('open');
+  await vantaPaRiggCue();
   openDilemmaModal(p);
 }));
 game.on('dilemmaResolved', p => run(async () => {
@@ -1610,6 +1611,10 @@ function dilemmaVoteClick(choice) {
 }
 // Spelledarens beslut under bygget = "händelse på ön": en ruta ovanpå kartan. Örådets egna dilemman (Flash)
 // ligger kvar i kontrollrummet. Servern säger state.orad=false bara när det inte är öråd (lokalt läge: undefined).
+// Spelledarens beslut under bygget (state.orad === false): riggen spelar händelseljudet först (servern, 3 s),
+// rutan poppar upp när det är klart (Klara 2026-12-09). Örådets beslut (Flash/politik) visas direkt.
+const RIGG_CUE_MS = 3000;
+async function vantaPaRiggCue() { if (E()?.getState()?.orad === false) await delay(RIGG_CUE_MS); }
 function markeraGmDilemma() {
   const gm = E()?.getState()?.orad === false;
   $('ov-dilemma').classList.toggle('gm', gm);

@@ -258,6 +258,7 @@ const PROPOSE_SECS = 30, VOTE_SECS = 30;
 const POLITICS_OUTRO_MS = 5400;   // tills resultat-popupen (src/ui.js: 0,9 s + 4,2 s) har spelats; politicsDone → ÅR-banderoll (DILEMMA_YEAR_MS)
 const POLITICS_INTRO_MS = 7600;   // längd på klientens 'X HAR ORDET'-intro (src/ui.js showOrdforande ≈ 7,6 s: släckning, tändning, emblem, banderoll)
 const BOT_POWER_WAIT_S = 60;         // en bot med makten väntar så här många sek IN I rundan innan den lägger sitt förslag (människor hinner ringa & påverka)
+const RIGG_CUE_S = 3;               // spelledarens beslut under bygget: riggens händelseljud (happening.mp3, 3,0 s) spelas FÖRST, sedan rutan (Klara 2026-12-09)
 const EVENT_DELAY_S = 30;            // årets slumphändelse dyker upp så här många sek IN I året (inte i örådet)
 let proposalCooldownUntil = 0;
 // Inaktiva skärmar → bot: idleMs räknar AKTIV speltid (medan rundtimern tickar) sedan laget senast
@@ -1006,7 +1007,8 @@ function startGmDecision(choice) {
   if (cur && !cur.resolved) return false;            // ett beslut i taget
   const res = engine.gmOpenDecision(choice);         // dilemma → 'dilemmaOpened' (A/B) · event → 'proposalOpened' (ja/nej)
   if (!res || !res.ok) return false;
-  dilemma = { stage: 'vote', left: voteSec(), kind: res.kind || choice.kind || 'dilemma', buildPhase: true };
+  // +RIGG_CUE_S: skärmarna visar beslutet först när riggens händelseljud spelat klart (ui.js) → röst-tiden förlängs lika mycket.
+  dilemma = { stage: 'vote', left: voteSec() + RIGG_CUE_S, kind: res.kind || choice.kind || 'dilemma', buildPhase: true };
   autoPaused = true;                                 // frys byggtimern + blockera bygge/handel
   broadcastPause();                                  // auto=true → dilemmarutan syns, ingen paus-overlay
   riggPublish(R_ + 'ljud', 'happening.mp3');         // samma händelseljud som företags-/öhälsohändelser (Klara 2026-12-09); ljuset = rigg.js 'val'-puls
