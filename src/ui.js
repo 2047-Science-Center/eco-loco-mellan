@@ -2011,6 +2011,29 @@ function oppnaNarrativ() {
 // 'trailerDone' — och senast efter dur (failsafe) så flödet (tutorial/spel) ALDRIG fastnar.
 // En äldre .mp4-src spelas fortfarande i <video> (bakåtkompatibelt).
 let trailerFailsafe = null, trailerRiv = null;
+// T3 (Klara 2026-12-14): introfilmen från bänkens EGEN disk. Bänken kör drift/mint/film-lokalt.py på 127.0.0.1:8767
+// (serverar repots assets/trailer-film/). Vid sidladdning jämförs bänkens spel-sv.html (pekar ut klippen via
+// innehållsavtryck) med serverns: identiska → filmen spelas lokalt, men klockan hämtas fortfarande från servern
+// (?tid=) så alla skärmar är i synk. Allt annat (ingen lokal server, annan version, fel) → serverns kopia som förut.
+const FILM_LOKAL = 'http://127.0.0.1:8767';
+let filmLokalOk = false;
+(async () => {
+  if (!ONLINE || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return;   // spelar redan lokalt
+  const hamta = async (url) => {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 3000);
+    try { const r = await fetch(url, { cache: 'no-store', signal: ctl.signal }); return r.ok ? await r.text() : null; }
+    catch { return null; } finally { clearTimeout(t); }
+  };
+  const lokal = await hamta(`${FILM_LOKAL}/assets/trailer-film/spel-sv.html`);
+  if (!lokal) return;
+  const server = await hamta('assets/trailer-film/spel-sv.html');
+  filmLokalOk = !!server && server === lokal;
+  console.info(`[trailer] filmen spelas ${filmLokalOk ? 'från bänkens disk' : 'från servern (lokal kopia har annan version)'}`);
+})();
+function trailerKalla(src) {
+  if (!filmLokalOk || !/^assets\/trailer-film\//.test(src)) return src;
+  return `${FILM_LOKAL}/${src}${src.includes('?') ? '&' : '?'}tid=${encodeURIComponent(location.origin + '/time')}`;
+}
 // Mjuk övergång efter filmen (Klara 2026-11-27): filmens sista bild ligger KVAR medan introt tonar in svart ovanpå
 // (runIntro), sedan tonar det tomma kontrollrummet fram. Utan intro (t.ex. Flash) tonar filmen i stället ut.
 const TRAILER_UTTONING_MS = 1700;
@@ -2050,7 +2073,8 @@ game.on('trailer', p => {
     $('trailer-video').style.display = 'none'; $('trailer-fallback').style.display = 'none';
     const startAt = Number(p?.start_at) || (Date.now() + 1500);
     ram.style.display = '';
-    ramNavigera(ram, `${src}${src.includes('?') ? '&' : '?'}start_at=${startAt}`);
+    const kalla = trailerKalla(src);
+    ramNavigera(ram, `${kalla}${kalla.includes('?') ? '&' : '?'}start_at=${startAt}`);
   } else {
     const v = videoEllerFallback('trailer-video', 'trailer-fallback', src);   // saknas klippet → placeholder
     if (v) {

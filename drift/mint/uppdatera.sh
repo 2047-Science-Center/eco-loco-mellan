@@ -110,6 +110,9 @@ else
     echo "== Hämtar lokala skript =="
     if git_ff "$REPO"; then repoint_button "$REPO"
     else echo "  ! skripten kunde inte uppdateras: $GIT_ERR (spelet påverkas inte)"; fi
+    # T3: introfilmen från bänkens egen disk (repots assets/trailer-film/, samma commit som servern)
+    echo "== Introfilmen på bänkens disk =="
+    [ -f "$REPO/drift/mint/installera-film-lokalt.sh" ] && bash "$REPO/drift/mint/installera-film-lokalt.sh"
   fi
   reload_browser
 fi

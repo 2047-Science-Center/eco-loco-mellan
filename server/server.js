@@ -120,7 +120,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const httpServer = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/time') {   // serverklockan: trailer-skärmarna (assets/trailer-film/skarm.html) synkar mot den
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    // CORS (T3, 2026-12-14): filmen kan spelas från bänkens egen disk (http://127.0.0.1:8767) och frågar ändå efter klockan här
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
     res.end(JSON.stringify({ now_ms: Date.now() })); return;
   }
   if (p === '/forladda.json') {   // FÖRLADDNING (2026-12-01): bilder skärmarna hämtar i bakgrunden (ui.js) → visas direkt sedan
