@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# installera-knappar.sh — lägger skrivbordsknappar så stationen sköts UTAN terminal:
-#   • "Starta om spelet"  -> starta-om.sh   (nollställer, inget lösenord)
-#   • "Uppdatera spelet"  -> uppdatera.sh   (git pull + omstart, körs i terminal)
+# installera-knappar.sh — lägger skrivbordsknappar så stationen sköts UTAN terminal. Väljer efter roll:
+#   SPELLEDAR-NUC (har eco-loco-server): Starta om spelet, Uppdatera, Starta om ALLT, Starta om/Testa
+#     riggen, Hälsokoll, Öppna spelledar-pulten.
+#   BÄNK: Ladda om skärmen, Uppdatera, Hälsokoll (+ "Starta <lag>" från installera-mint.sh kiosk).
+#     Knappar som bara hör till spelledar-NUC:en tas bort från bänken.
 # "Reset touch"-knappen kommer från mint-touchstation-bas (install-base.sh), om touch används.
 #
 #   bash drift/mint/installera-knappar.sh
@@ -31,19 +33,35 @@ lagg_knapp() {  # <desktop-mall> <målskript>
   echo "  ✓ $namn"
 }
 
-echo "== Lägger skrivbordsknappar =="
-lagg_knapp "eco-loco-starta-om.desktop"   "starta-om.sh"
-lagg_knapp "eco-loco-uppdatera.desktop"   "uppdatera.sh"
-# Felsöknings-knappar (robusta — säger "ej här" där en tjänst inte finns, så de kan ligga på alla NUC:ar):
-lagg_knapp "eco-loco-riggomstart.desktop" "starta-om-riggen.sh"
-lagg_knapp "eco-loco-allt.desktop"        "starta-om-allt.sh"
-lagg_knapp "eco-loco-testarig.desktop"    "testa-riggen.sh"
-lagg_knapp "eco-loco-halsokoll.desktop"   "halsokoll.sh"
-lagg_knapp "eco-loco-pult.desktop"        "oppna-pulten.sh"
+ta_bort_knapp() {  # <desktop-filnamn> — knapp som inte hör hemma på denna roll
+  local f
+  for f in "$apps/$1" "$desktop_dir/$1"; do [ -f "$f" ] && rm -f "$f" && echo "  − $1 (hör inte hemma här)"; done
+  return 0
+}
+
+if systemctl --user list-unit-files 2>/dev/null | grep -q '^eco-loco-server'; then
+  echo "== Lägger skrivbordsknappar (SPELLEDAR-NUC) =="
+  lagg_knapp "eco-loco-starta-om.desktop"   "starta-om.sh"
+  lagg_knapp "eco-loco-uppdatera.desktop"   "uppdatera.sh"
+  lagg_knapp "eco-loco-riggomstart.desktop" "starta-om-riggen.sh"
+  lagg_knapp "eco-loco-allt.desktop"        "starta-om-allt.sh"
+  lagg_knapp "eco-loco-testarig.desktop"    "testa-riggen.sh"
+  lagg_knapp "eco-loco-halsokoll.desktop"   "halsokoll.sh"
+  lagg_knapp "eco-loco-pult.desktop"        "oppna-pulten.sh"
+else
+  # BÄNK (Klara 2026-12-14): bara knappar som gör något här. Spelet, riggen och pulten bor på
+  # spelledar-NUC:en. "Starta <lag>" (eco-loco-starta.desktop) läggs av installera-mint.sh kiosk.
+  echo "== Lägger skrivbordsknappar (BÄNK) =="
+  lagg_knapp "eco-loco-ladda-om.desktop"    "ladda-om-skarm.sh"
+  lagg_knapp "eco-loco-uppdatera.desktop"   "uppdatera.sh"
+  lagg_knapp "eco-loco-halsokoll.desktop"   "halsokoll.sh"
+  for k in eco-loco-starta-om.desktop eco-loco-allt.desktop eco-loco-riggomstart.desktop \
+           eco-loco-testarig.desktop eco-loco-pult.desktop; do ta_bort_knapp "$k"; done
+fi
 update-desktop-database "$apps" 2>/dev/null || true
 
 echo
-echo "✔ Klart. Knapparna 'Starta om spelet' och 'Uppdatera spelet' finns på skrivbordet + i appmenyn."
+echo "✔ Klart. Knapparna finns på skrivbordet + i appmenyn."
 echo "  Grå/inaktiv ikon på skrivbordet? → HÖGERKLICKA den → 'Tillåt start' (Allow Launching),"
 echo "  ELLER starta från MENYN (sök namnet) — menyposten är alltid betrodd."
 echo "  Touch-station? Kör även mint-touchstation-bas/install-base.sh för 'Reset touch'-knappen."

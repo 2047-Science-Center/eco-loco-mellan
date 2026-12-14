@@ -83,25 +83,11 @@ elif [ "$ROLL" = "kiosk" ]; then
   sudo apt-get install -y chromium 2>/dev/null || sudo apt-get install -y chromium-browser
   CHROMIUM="$(command -v chromium || command -v chromium-browser)"
 
-  echo "▸ Skriver kiosk-skript (startas MANUELLT från skrivbordsikon — INGEN autostart)…"
+  echo "▸ Kioskskript, inget skärmlås, autostart och bänkens knappar (bank-kiosk.sh)…"
   mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
-  cat > "$HOME/.local/bin/eco-loco-kiosk.sh" <<EOF
-#!/usr/bin/env bash
-# Eco Loco kiosk — genererad av installera-mint.sh. Startas från skrivbordsikonen.
-# Skärmsläckare/strömsparläge av (X11, robust på Mint/Cinnamon):
-xset s off     2>/dev/null || true
-xset -dpms     2>/dev/null || true
-xset s noblank 2>/dev/null || true
-unclutter -idle 1 & UNC=\$!
-${CHROMIUM} --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble \\
-  --autoplay-policy=no-user-gesture-required --check-for-update-interval=31536000 \\
-  --app="${SPEL_URL}"
-kill \$UNC 2>/dev/null || true
-# Körs EN gång. Stänger du fönstret (Alt+F4) är du tillbaka på skrivbordet. Ingen watchdog-loop.
-EOF
-  chmod +x "$HOME/.local/bin/eco-loco-kiosk.sh"
+  bash "$REPO_DIR/drift/mint/bank-kiosk.sh" "${SPEL_URL}"
 
-  # Skrivbordsikon "Starta Eco Loco" (ingen autostart — du öppnar själv från skrivbordet).
+  # Skrivbordsikon "Starta <lag>" (spelskärmen startar även automatiskt vid inloggning).
   apps="$HOME/.local/share/applications"
   desktop_dir="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
   tmp="$(mktemp)"
@@ -130,10 +116,10 @@ EOF
 
   echo
   echo "✔ Kiosk mot: ${SPEL_URL}"
-  echo "  INGEN autostart. Du bootar till skrivbordet och öppnar via ikonen 'Starta Eco Loco'."
+  echo "  Spelskärmen startar AUTOMATISKT vid inloggning. Reserv: ikonen '${KNAPP_NAMN}' på skrivbordet."
   echo "  Grå/inaktiv ikon? → HÖGERKLICKA → 'Tillåt start' (Allow Launching), eller starta från MENYN."
   echo "  Stänger du fönstret (Alt+F4) → tillbaka på skrivbordet."
-  echo "  (Valfritt) autologin TILL SKRIVBORDET för obevakad boot:"
+  echo "  Slå på autologin så startar bänken rakt in i spelet efter ström-/omstart:"
   echo "  Meny → Inloggningsfönster → fliken Användare → Automatisk inloggning PÅ."
 
 elif [ "$ROLL" = "klient" ]; then

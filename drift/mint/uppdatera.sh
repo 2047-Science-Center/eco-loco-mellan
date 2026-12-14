@@ -113,6 +113,9 @@ else
     # T3: introfilmen från bänkens egen disk (repots assets/trailer-film/, samma commit som servern)
     echo "== Introfilmen på bänkens disk =="
     [ -f "$REPO/drift/mint/installera-film-lokalt.sh" ] && bash "$REPO/drift/mint/installera-film-lokalt.sh"
+    # Kioskstation: inget skärmlås, autostart, kioskskript, bänkens knappar (Klara 2026-12-14)
+    echo "== Kioskinställningar =="
+    [ -f "$REPO/drift/mint/bank-kiosk.sh" ] && bash "$REPO/drift/mint/bank-kiosk.sh"
   fi
   reload_browser
 fi

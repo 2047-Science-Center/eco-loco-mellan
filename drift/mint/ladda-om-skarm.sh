@@ -22,5 +22,5 @@ sleep 4
 if pgrep -f 'chromium.*--app=.*spel\.html' >/dev/null 2>&1; then
   echo "  ✓ spelskärmen startad igen"
 else
-  echo "  ! spelskärmen kom inte upp — öppna skrivbordsikonen 'Starta spelare'"
+  echo "  ! spelskärmen kom inte upp — tryck startknappen på skrivbordet (Starta Oxen/Björnen/Räven/Örnen)"
 fi

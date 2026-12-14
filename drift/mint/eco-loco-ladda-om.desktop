@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ladda om skärmen
+Comment=Stänger spelskärmen och startar den igen (spelet på servern påverkas inte)
+Exec=@EXEC@
+Icon=view-refresh
+Terminal=false
+Categories=Game;
+StartupNotify=false
