@@ -823,7 +823,9 @@ function startaKroning(data, forbi = 0) {
     forbi,
     knapp: gmNu ? null : (data.vunnet ? 'STARTA NYTT SPEL' : 'TILLBAKA TILL LOBBYN'),
     onKort: () => { oradAktivt = false; rivRummet(); },
-    onKnapp: () => { stangKroning(); $('btn-again').click(); },
+    // Online + förlust: låt slutrutan stå tills servern svarat ('tilllobby' stänger den på ALLA skärmar). Uteblir svaret
+    // (wifi-avbrott) finns knappen kvar att trycka på igen.
+    onKnapp: () => { if (!(ONLINE && slutForlust)) stangKroning(); $('btn-again').click(); },
   });
 }
 game.on('kroning', p => run(async () => startaKroning(p.data, p.forbi || 0)));
@@ -1755,6 +1757,7 @@ function showSlut(p) {
 }
 let slutForlust = false;
 $('btn-again').addEventListener('click', () => {
+  if (slutForlust && ONLINE) { realGame.net.tillbakaTillLobbyn(); return; }   // servern äger omstarten → 'tilllobby' → resetToLobbyUI på alla skärmar
   if (slutForlust) {                                 // FÖRLUST: tillbaka till lobbyn (inte direkt omstart)
     $('ov-slut').classList.remove('open');
     $('ov-start').classList.add('open');
@@ -2176,7 +2179,7 @@ function renderWaitDots(m) {
   $('cd-sub').style.display = 'block';
 }
 
-function resetToLobbyUI() {
+function resetToLobbyUI(orsak = 'spelledare') {
   coachClear(); flashCoach.phase = null; hjalpStang();
   stangKroning();
   fireTutAbort();                               // avbryt ev. pågående solo-tutorial rent
@@ -2188,7 +2191,9 @@ function resetToLobbyUI() {
   clearTimeout(efterTrailerFailsafe); efterTrailerFailsafe = null;
   rivTrailer();
   ['ov-attract', 'ov-narrativ', 'ov-trailer', 'ov-roll', 'ov-intro', 'ov-ready', 'ov-countdown', 'ov-slut', 'ov-slutdel',
-   'ov-award', 'ov-event', 'ov-vote', 'ov-choose', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-paus', 'ov-bot', 'ov-mission', 'ov-power', 'ov-result', 'ov-year'].forEach(id => $(id)?.classList.remove('open'));
+   'ov-award', 'ov-event', 'ov-vote', 'ov-choose', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-paus', 'ov-bot', 'ov-mission', 'ov-power', 'ov-result', 'ov-year', 'ov-dilemma'].forEach(id => $(id)?.classList.remove('open'));
+  oradAktivt = false; rivRummet();              // omstart mitt i ett öråd → kontrollrummet får inte ligga kvar över lobbyn
+  pendingSlut = null; clearTimeout(slutFailsafe); slutFailsafe = null; cerNastaRunda = null;
   tutIdleSent = false;
   $('tutveil').style.display = 'none';
   $('tutbox').style.display = 'none';
@@ -2201,7 +2206,7 @@ function resetToLobbyUI() {
   game.attach(realGame);                        // tutorialens övningsmotor var ev. påkopplad → tillbaka till servern
   $('ov-start').classList.add('open');
   if (lastLobby) renderLobby(lastLobby);
-  toast('Spelledaren tog alla tillbaka till lobbyn');
+  if (orsak === 'spelledare') toast('Spelledaren tog alla tillbaka till lobbyn');
 }
 
 // Lämna tutorialen/väntläget och hoppa in i det riktiga spelet (anropas när servern startat runda 1).
@@ -2236,15 +2241,26 @@ if (ONLINE) {
     startWindowLeft = null;
     if (lastLobby) renderLobby(lastLobby);
   });
-  realGame.on('tilllobby', () => resetToLobbyUI());  // spelledaren tog alla till lobbyn (kan ske mitt i tutorialen)
+  realGame.on('tilllobby', p => resetToLobbyUI(p?.orsak));  // alla till lobbyn: spelledaren, slutrutans knapp eller självspelets återgång
+  const visaAttract = () => {
+    $('ov-attract').classList.add('open');
+    const v = videoEllerFallback('attract-video', 'attract-fallback', ONB.attract);
+    v && v.play?.().catch(() => {});
+  };
+  // UTAN SPELLEDARE: gruppen gick från lobbyn utan att starta → tillbaka till attract efter 2 min utan beröring.
+  let lobbyBerord = Date.now();
+  document.addEventListener('pointerdown', () => { lobbyBerord = Date.now(); }, true);
+  setInterval(() => {
+    const iLobby = realGame.net.phase === 'lobby' && gamePhase() === 'lobby' && $('ov-start').classList.contains('open') && !$('ov-attract').classList.contains('open');
+    if (!iLobby || startWindowLeft != null || efterTrailer || !lastLobby || lastLobby.spelledare) { lobbyBerord = Date.now(); return; }
+    if (Date.now() - lobbyBerord > 120000) visaAttract();
+  }, 5000);
   realGame.on('tillattract', () => {                 // spelledaren tog alla hela vägen till ATTRACT-skärmen (ny grupp)
     // Ny grupp → nollställ trailer-minnet EXPLICIT så introfilmen spelas igen vid nästa STARTA
     // (förlita dig inte på tilllobby-ordningen). Servern nollställer sina trailer-flaggor i resetToLobby.
     trailerVisad = false; efterTrailer = null;
     clearTimeout(efterTrailerFailsafe); efterTrailerFailsafe = null;
-    $('ov-attract').classList.add('open');
-    const v = videoEllerFallback('attract-video', 'attract-fallback', ONB.attract);
-    v && v.play?.().catch(() => {});
+    visaAttract();
   });
   // Gate 4: SERVERN äger den gemensamma nedräkningen. Rita 10→0 synkat på alla skärmar.
   // Väntläge efter tutorial: uppdatera "X/Y lag klara" medan vi väntar in alla lag.
@@ -3095,7 +3111,7 @@ $('btn-start').addEventListener('click', async () => {
   audio.unlock();
   audio.play('ui_tap');
   if (ONLINE) {
-    if (gamePhase() !== 'lobby') return;          // pågår/slut → STARTA gör inget
+    if (gamePhase() === 'pagar') return;          // pågår → STARTA gör inget (slut → servern städar bort partiet och startar nytt)
     if (startWindowLeft != null) { toast('Spelet startar strax…'); return; }   // fönstret redan öppet
     if (effMode() === 'tutorial') {
       if (!game.me) await delay(1500);            // kiosk-claim (?lag=) kan vara på väg in

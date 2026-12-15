@@ -24,7 +24,7 @@ import { attachMqtt, setPublisher as setBenchPublisher, clearBenchResults } from
 import { attachRigg } from '../src/rigg.js';
 import { newSession } from './persist.js';
 import { buildSlutdel } from '../spec/slutdel.js';
-import { kroningData, kroningSteg } from '../spec/kroning.js';
+import { kroningData, kroningSteg, kroningLangd } from '../spec/kroning.js';
 import { buildEngineConfig, isValidVariant, VARIANT_IDS, phaseTimers } from './variant-config.js';
 import { DILEMMAS } from '../spec/content/dilemmas.js';
 import { GM_EVENTS } from '../spec/content/gm-events.js';
@@ -268,6 +268,11 @@ let proposalCooldownUntil = 0;
 // inte (tröskeln är längre än en hel runda). Varje handling nollställer den. Kan återtas med ett tryck.
 const IDLE_TAKEOVER_MS = 180000;   // ~1,5 runda (120 s) aktiv inaktivitet → bot
 const IDLE_TICK_MS = 5000;
+// UTAN SPELLEDARE (2026-12-15): stationen måste ta sig tillbaka till startskärmen själv.
+const SLUT_ATERGANG_MS = (parseFloat(process.env.SLUT_ATERGANG_SEK) || 120) * 1000;   // så länge står slutrutan kvar om ingen trycker
+const OVERGIVET_MS = (parseFloat(process.env.OVERGIVET_SEK) || 90) * 1000;            // så länge får ett parti gå på bara botar
+let slutMs = 0, overgivetMs = 0;
+let hadeManniska = false;   // någon människa har varit med i den här omgången (rena åskådarpartier räknas aldrig som övergivna)
 const idleMs = {};              // teamId → ackumulerad aktiv speltid utan handling
 function touchLag(id) { if (id) idleMs[id] = 0; }
 // KOPPLING 2 — intro-trailer: trailerPlaying = kör just nu (gardar både command- och auto-vägen
@@ -435,6 +440,7 @@ function openStartWindow(byLag) {
   if (startWindowInt) return;                                   // redan öppet — ignorera dubbeltryck
   if (riggSilent) { console.log(`[spel] STARTA från ${byLag || 'bänk utan lag'} ignorerad — MED spelledare (spelledaren startar)`); broadcast(lobbyMsg()); return; }
   if (started && engine && !engine.getState().over) return;     // pågår redan
+  if (started) resetToLobby('spelare');                         // avslutat parti ligger kvar → städa bort det först, annars nekar skärmarna startGo
   startWindowLeft = START_WINDOW_SEC;
   console.log(`[spel] 15 s start-fönster öppnat av ${byLag || 'bänk utan lag'}`);
   broadcast({ type: 'startWindow', left: startWindowLeft, total: START_WINDOW_SEC });
@@ -513,7 +519,8 @@ function beginGame() {
 // Stoppar allt (fönster/trailer/timer), nollställer started + motorn, sätter phase='lobby' och
 // broadcastar 'tilllobby' så varje klient river ner det den håller på med (overlays, solo-tutorial,
 // trailer) och visar lobbyn. Motorn = null → samma tillstånd som vid serverstart innan första partiet.
-function resetToLobby() {
+// orsak: 'spelledare' | 'spelare' (knappen på slutrutan) | 'auto' (ingen kvar) → skärmarna väljer text efter den.
+function resetToLobby(orsak = 'spelledare') {
   cancelStartWindow(true);
   cancelStartCountdown(true);
   tutReady = new Set();
@@ -529,13 +536,44 @@ function resetToLobby() {
   started = false; paused = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   klar = new Set(); tutBeats = {}; awardsVantar = new Set(); trailerPlayedAuto = false;
   for (const id of TEAMS) if (claims[id] === 'bot') claims[id] = null;   // släpp botarna, behåll människornas platser
+  // En bänk vars lag en bot tagit över är fortfarande ansluten och tror att den har laget → ge tillbaka det.
+  // (Annars räknas den inte som människa nästa omgång: Mellans nedräkning startade aldrig efter övningsåret.)
+  for (const ws of wss.clients) if (ws.readyState === 1 && ws._lag && !claims[ws._lag]) { claims[ws._lag] = ws; touchLag(ws._lag); }
+  slutMs = 0; overgivetMs = 0; hadeManniska = false;
   engine = null; rigg = null; session = null;
   phase = 'lobby';
   riggSend('ecoloco/rigg/scen', 'attract');   // tillbaka till viloläge → attract-MUSIK på centralhögtalaren igen (ungated)
-  console.log('[spel] OMSTART → lobbyn (allt nollställt)');
-  broadcast({ type: 'event', event: 'tilllobby' });
+  console.log(`[spel] OMSTART → lobbyn (allt nollställt, orsak: ${orsak})`);
+  broadcast({ type: 'event', event: 'tilllobby', payload: { orsak } });
   broadcast(lobbyMsg());
 }
+
+// Hela vägen till ATTRACT-skärmen (ny grupp): spelledarens knapp, eller självspelets automatiska återgång.
+function tillAttract(orsak) {
+  resetToLobby(orsak);                                // nollställ allt (motor/timers/started) → lobby-läge
+  broadcast({ type: 'event', event: 'tillattract' }); // skärmarna lägger attract-skärmen överst + spelar filmen
+  riggSend('ecoloco/rigg/scen', 'attract');           // riggen till viloläge (ungated → även i spelledarläge)
+}
+
+// SJÄLVSPELETS ÅTERGÅNG: utan spelledare finns ingen som trycker TILL LOBBYN. Två fall → attract:
+//  1) partiet är slut och slutrutan har stått framme i SLUT_ATERGANG_MS,
+//  2) gruppen gick mitt i (intro, övningsår eller parti) och bara botar har spelat i OVERGIVET_MS.
+// Gör ingenting så länge en spelledare är på.
+function sjalvspelTick(ms) {
+  if (riggSilent || gmMode || phase === 'lobby' || phase === 'slutdel') { slutMs = 0; overgivetMs = 0; return; }
+  if (engine?.getState().over) {
+    overgivetMs = 0; slutMs += ms;
+    const ceremoni = kron ? kroningLangd(kron.data) * 1000 : finaleSent ? 0 : 180000;   // 180 s = skyddsnät om finalen aldrig kom
+    if (slutMs >= ceremoni + SLUT_ATERGANG_MS) { console.log('[spel] självspel: ingen tryckte på slutrutan → attract'); tillAttract('auto'); }
+    return;
+  }
+  slutMs = 0;
+  if (liveHumanIds().length) { hadeManniska = true; overgivetMs = 0; return; }
+  if (!hadeManniska) return;
+  overgivetMs += ms;
+  if (overgivetMs >= OVERGIVET_MS) { console.log('[spel] självspel: alla har gått → attract'); tillAttract('auto'); }
+}
+setInterval(() => sjalvspelTick(1000), 1000);
 
 function newEngine() {
   runningVariant = selectedVariant;   // lås partiets version NU → senare variantbyte rör inte detta parti
@@ -1360,6 +1398,13 @@ wss.on('connection', ws => {
       // RUMS-FLÖDE: spelaren trycker STARTA i självspel → öppna 15 s join-fönster (fasen kvar i 'lobby').
       // Spelledarpulten startar via 'startGame' direkt → rör aldrig detta.
       case 'startWindow': { openStartWindow(lag); break; }
+      // Slutrutans TILLBAKA TILL LOBBYN. Godtas BARA när partiet är slut och ingen spelledare är på → alla skärmar
+      // till lobbyn samtidigt. Trycker två bänkar samtidigt är det andra trycket ofarligt (motorn är redan borta).
+      case 'tillbakaTillLobbyn': {
+        if (riggSilent || gmMode || phase === 'slutdel' || !engine?.getState().over) break;
+        resetToLobby('spelare');
+        break;
+      }
       // RUMS-FLÖDE: klienten säger att den gått in i solo-tutorialen → phase='tutorial' (bara i lobby, före start).
       case 'phaseTutorial': { if (!started && phase !== 'spel') phase = 'tutorial'; break; }
       case 'gmcmd': { try { handleGmCmd(m); } catch (e) { console.warn(`[gm] fel vid WS-kommando: ${e.message}`); } break; }
@@ -1434,9 +1479,7 @@ function handleGmCmd(m) {
       broadcast({ type: 'reloadClients' });
       break;
     case 'tillattract':  // SPELLEDARE: ta alla hela vägen till ATTRACT-skärmen (ny grupp redo att komma in)
-      resetToLobby();                                     // nollställ allt (motor/timers/started) → lobby-läge
-      broadcast({ type: 'event', event: 'tillattract' }); // skärmarna lägger attract-skärmen överst + spelar filmen
-      riggSend('ecoloco/rigg/scen', 'attract');           // riggen till viloläge (ungated → även i spelledarläge)
+      tillAttract('spelledare');
       break;
     case 'forcestart':   // SPELLEDARE: TVINGA START — kör den gemensamma nedräkningen även om alla inte tryckt redo
       if (!started && !startCountdownInt) { console.log('[spel] spelledaren TVINGADE start'); startSharedCountdown(); }
