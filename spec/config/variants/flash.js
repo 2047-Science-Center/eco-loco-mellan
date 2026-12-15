@@ -21,6 +21,11 @@ export default {
   // samma bokslut. Verifierat (tools/fordrojd-sim.js flash): 0 väntande hinner aldrig visas. Presentations-
   // tidsvärde, ingen balansändring. Se design/MELLAN-FORDROJDA-HANDELSER.md §7.
   ohalsaDelaySeconds: 10,   // Flash: naturkatastrofer visas 10 s (aktiv byggtid) in i nästa år (Klara 2026-11-23; var 20 — hann sällan visas i snabba Flash).
+  // UTAN SPELLEDARE (Klara 2026-12-15): obemannad bänk → bot efter så här många sek utan beröring.
+  // Måste vara under byggårets 60 s. Gäller byggtiden och ÄR DU REDO-skärmen. Saknas värdet: 180 s resp. 90 s.
+  inaktivTillBotSek: 45,
+  kravRedoTryck: true,       // varje bänk måste trycka JA, KÖR! (annars väntskärm "X/4 lag redo"); ingen auto-fortsättning
+
   // Fas-längder i sek. Beslut 2026-11-19: bygge 60 s, dilemma-röst 30 s (politik → vote i dilemma-läge).
   phases: { bygga: 60, prisutdelning: 20, politik: 30 },
 

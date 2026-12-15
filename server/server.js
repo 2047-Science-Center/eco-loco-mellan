@@ -269,7 +269,7 @@ let proposalCooldownUntil = 0;
 const IDLE_TAKEOVER_MS = 180000;   // ~1,5 runda (120 s) aktiv inaktivitet → bot
 const IDLE_TICK_MS = 5000;
 // UTAN SPELLEDARE (2026-12-15): stationen måste ta sig tillbaka till startskärmen själv.
-const SLUT_ATERGANG_MS = (parseFloat(process.env.SLUT_ATERGANG_SEK) || 120) * 1000;   // så länge står slutrutan kvar om ingen trycker
+const SLUT_ATERGANG_MS = (parseFloat(process.env.SLUT_ATERGANG_SEK) || 34) * 1000;   // slutrutan står kvar 30 s efter att knappen tänts (4 s) om ingen trycker (Klara 2026-12-15)
 const OVERGIVET_MS = (parseFloat(process.env.OVERGIVET_SEK) || 90) * 1000;            // så länge får ett parti gå på bara botar
 let slutMs = 0, overgivetMs = 0;
 let hadeManniska = false;   // någon människa har varit med i den här omgången (rena åskådarpartier räknas aldrig som övergivna)
@@ -510,6 +510,7 @@ function beginGame() {
   started = true;
   phase = 'spel';                              // motorn körs → late-join tar över en bot via claim
   tutBeats = {}; tutReady = new Set();
+  TEAMS.forEach(touchLag);                     // nytt parti → inaktivitetsklockan från noll
   newEngine();
   broadcast(lobbyMsg());
   engine.start();
@@ -1171,11 +1172,14 @@ setInterval(() => {
 setInterval(() => {
   if (!started || !engine || !timerInt || paused || autoPaused || resolvingNow || engine.getState().over) return;
   let togNagon = false;
+  const grans = !gmMode && engine.cfg.inaktivTillBotSek ? engine.cfg.inaktivTillBotSek * 1000 : IDLE_TAKEOVER_MS;   // varianten kan ha en kortare gräns i självspel
+  const byggtKlart = id => { const max = engine.cfg.maxBuildsPerYear; return max != null && (engine.getState().teams.find(t => t.id === id)?._builtThisYear || 0) >= max; };
   for (const id of TEAMS) {
     const ws = claims[id];
     if (!ws || ws === 'bot' || ws.readyState !== 1) continue;      // bara levande människor
+    if (grans < IDLE_TAKEOVER_MS && (klar.has(id) || byggtKlart(id))) { idleMs[id] = 0; continue; }   // kort gräns (Flash): laget har gjort sitt för året och väntar på de andra
     idleMs[id] = (idleMs[id] || 0) + IDLE_TICK_MS;
-    if (idleMs[id] < IDLE_TAKEOVER_MS) continue;                   // ännu inte nog aktiv inaktivitet
+    if (idleMs[id] < grans) continue;                   // ännu inte nog aktiv inaktivitet
     idleMs[id] = 0;
     claims[id] = 'bot';                                            // → bot sköter laget (bygger vid bokslut, driver rundan)
     try { send(ws, { type: 'botTakeover', lag: id }); } catch {}   // tala om för just den skärmen → erbjud "ta tillbaka"

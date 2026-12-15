@@ -103,6 +103,17 @@ try {
   ok(await vanta(() => a.ev.includes('startCountdown'), 3000), 'nästa grupps nedräkning startar');
   a.send({ type: 'gmcmd', cmd: 'tilllobby' }); await delay(300);
 
+  console.log('— Flash: inaktiv bänk → bot före byggårets 60 s');
+  a.send({ type: 'startGame' }); await vanta(() => a.sista?.type === 'timer' && a.sista.state?.round === 1, 9000);
+  const t0 = Date.now();
+  a.send({ type: 'selectCard', tier: 'standard', reqId: ++reqId });      // Åker bygger och väntar sedan
+  await delay(30000); bs[1].send({ type: 'rord' });                      // Skog bläddrar bland korten
+  ok(LAG.every(l => a.sista.claims[l] === 'human'), 'ingen är bot efter 30 s');
+  const blev = await vanta(() => a.sista.claims.tundra === 'bot' && a.sista.claims.stad === 'bot', 25000);
+  ok(blev && Date.now() - t0 < 58000, `orörda bänkar blev botar efter ${Math.round((Date.now() - t0) / 1000)} s`);
+  ok(a.sista.claims.aker === 'human' && a.sista.claims.skog === 'human', 'laget som byggt och laget som rör skärmen är kvar');
+  a.send({ type: 'gmcmd', cmd: 'tilllobby' }); await delay(300);
+
   console.log('— MED spelledare');
   a.send({ type: 'startGame' }); await vanta(() => fas(a) === 'spel', 3000);
   await spelaTillForlust(bs);

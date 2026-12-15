@@ -297,6 +297,7 @@ let tutOhReset = false;       // tutorial: har öhälsobaren återställts till 
 // meddelanden under tutorialen. Når gränsen → berätta för servern, som gör laget till bot så gruppens
 // nedräkning inte blockeras. Bara i drift (ONLINE); solo/lokalt behöver det inte.
 const TUT_IDLE_MS = 90000;
+let tutIdleGrans = TUT_IDLE_MS;   // kortare på ÄR DU REDO-skärmen när varianten kräver tryck (inaktivTillBotSek)
 let tutIdleTimer = null, tutLastTouch = 0, tutIdleSent = false;
 function tutTouch() {
   tutLastTouch = Date.now();
@@ -309,11 +310,11 @@ function tutTouch() {
 function startTutIdleWatch() {
   if (!ONLINE) return;
   stopTutIdleWatch();
-  tutLastTouch = Date.now(); tutIdleSent = false;
+  tutLastTouch = Date.now(); tutIdleSent = false; tutIdleGrans = TUT_IDLE_MS;
   document.addEventListener('pointerdown', tutTouch, true);
   tutIdleTimer = setInterval(() => {
     if (!tutRunning || tutAbort) { stopTutIdleWatch(); return; }
-    if (!tutIdleSent && Date.now() - tutLastTouch > TUT_IDLE_MS) {
+    if (!tutIdleSent && Date.now() - tutLastTouch > tutIdleGrans) {
       tutIdleSent = true;
       realGame.net.tutIdle?.();           // → servern: laget blir bot (kan återtas via TA TILLBAKA)
       // Visa "en bot tog över"-rutan ÄVEN under tutorialen. (Proxyn forwardar inte serverns
@@ -2229,6 +2230,9 @@ function convergeToGame() {
 // tutorialen är proxyn kopplad till övningsmotorn och släpper inte igenom serverns events.
 // (Samma mönster som tutBarrier, som använder realGame.on/realGame.net direkt.)
 if (ONLINE) {
+  // Beröring räknas som aktivitet (bläddra bland korten utan att köpa) → servern gör inte laget till bot. Högst var 5:e s.
+  let rordSkickad = 0;
+  document.addEventListener('pointerdown', () => { if (Date.now() - rordSkickad > 5000) { rordSkickad = Date.now(); realGame.net.rord(); } }, true);
   realGame.on('startWindow', m => {              // 15 s-fönstret tickar → visa nedräkningen i lobbyn
     startWindowLeft = m.left;
     if (lastLobby) renderLobby(lastLobby);
@@ -2744,6 +2748,7 @@ function tutSay({ ix, txt, ic, x, y, focus, hold }) {   // hold = ingen auto-tim
 // Riggen (LED-chase, riser-soundscape, vitt ljus 3 s) styrs av semantiska cues: ecoloco/rigg/ceremoni.
 async function startCeremony(fromIntro = false) {
   tutInCeremony = true;                       // från och med nu konvergerar skärmen mot spelet (rebuildFromState)
+  const redoTryck = new Promise(res => { $('btn-ready').onclick = () => { audio.play('ui_confirm'); res(); }; });   // kopplas FÖRE intoningen, så att ett tidigt tryck räknas
   $('ov-ready').classList.add('open');
   if (fromIntro) {                            // Flash: korsa från kontrollrummet (ov-intro) in i ÄR DU REDO — aldrig via ön
     const ov = $('ov-intro');
@@ -2752,7 +2757,11 @@ async function startCeremony(fromIntro = false) {
     ov.classList.remove('open'); ov.innerHTML = ''; ov.style.opacity = 1;
   }
   // "ÄR DU REDO?" visas en kort stund (tryck går fortare) → sedan vidare till väntläget automatiskt.
-  await Promise.race([new Promise(res => { $('btn-ready').onclick = () => { audio.play('ui_confirm'); res(); }; }), delay(5000), tutAbortP()]);
+  // Flash utan spelledare (kravRedoTryck): varje bänk MÅSTE trycka. Orörd bänk → bot efter inaktivTillBotSek, så gruppen aldrig fastnar.
+  const redoCfg = VARIANTS[realGame.net?.variant?.selected] || {};
+  const kravTryck = ONLINE && redoCfg.kravRedoTryck && !lastLobby?.spelledare;
+  if (kravTryck) { tutLastTouch = Date.now(); tutIdleGrans = (redoCfg.inaktivTillBotSek || 90) * 1000; }
+  await Promise.race([redoTryck, ...(kravTryck ? [] : [delay(5000)]), tutAbortP()]);
   if (tutAbort) return;
   $('ov-ready').classList.remove('open');
 
