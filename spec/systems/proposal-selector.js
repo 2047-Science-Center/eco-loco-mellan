@@ -39,6 +39,9 @@ export function proposalEligible(p, ctx) {
   // notLastRound: bara giltigt om det INTE är spelets sista år (effekter som gäller "nästa år" saknar
   // mening då). Kräver round + rounds i ctx; saknas de lämnas villkoret opåverkat (bakåtkompat).
   if (e.notLastRound && ctx.round !== undefined && ctx.rounds !== undefined && ctx.round >= ctx.rounds) return false;
+  // anyPolluted: bara giltigt om minst ett lag har förorenat (impactNeg < 0) — t.ex. "Förorenaren betalar"
+  // (Klara 2026-12-07). Kräver teams i ctx; saknas de lämnas villkoret opåverkat (bakåtkompat).
+  if (e.anyPolluted && ctx.teams && !ctx.teams.some(t => t.impactNeg < 0)) return false;
   return true;
 }
 
