@@ -555,7 +555,7 @@ function resetToLobby(orsak = 'spelledare') {
   clearTimeout(cerTimer);
   slutdel = null; cer = null; lastAwards = null; resolvingNow = false;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null; clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;   // ÖRÅD-politik avbryts vid omstart
-  started = false; paused = false; autoPaused = false; clearTimeout(nollT); nollT = null; nollRunda = 0; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  started = false; paused = false; autoPaused = false; stangNoll(); nollRunda = 0; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   klar = new Set(); tutBeats = {}; awardsVantar = new Set(); trailerPlayedAuto = false;
   for (const id of TEAMS) if (claims[id] === 'bot') claims[id] = null;   // släpp botarna, behåll människornas platser
   // En bänk vars lag en bot tagit över är fortfarande ansluten och tror att den har laget → ge tillbaka det.
@@ -633,7 +633,7 @@ function newEngine() {
   engine = new EcoLoco(engineCfg());
   foljVersion();                      // med/utan spelledare följer partiets version (+ speglas in i motorn)
   engine.cfg.autoEventAtStart = false;   // händelsen körs INTE vid årsstart (i örådet) → servern kör den ~30 s in i året
-  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; clearTimeout(nollT); nollT = null; nollRunda = 0; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; stangNoll(); nollRunda = 0; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null;
   clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;
   // Persistens: ny session (sessionId = tidsstämpel) med metadata-startrad. Fire-and-forget, data/ gitignorerad.
@@ -850,12 +850,14 @@ function visaNoll() {
   nollRunda = S.round; autoPaused = true; eventDismissed = new Set();
   broadcastPause();
   broadcast({ type: 'event', event: 'sistaChansen', payload: {} });
+  riggPublish(R_ + 'handelse', JSON.stringify({ id: 'on_pa_noll', ljus: 'rod', lag: [] }));   // riggen pulserar rött medan rutan visas
   nollT = setTimeout(stangNoll, EVENT_PAUSE_MS);
   return true;
 }
 function stangNoll() {
   if (!nollT) return;
   clearTimeout(nollT); nollT = null; autoPaused = false;
+  riggPublish(R_ + 'handelse', JSON.stringify({ id: 'on_pa_noll', ljus: 'av', lag: [] }));
   broadcast({ type: 'event', event: 'eventClosed' });
   broadcastPause();
 }
