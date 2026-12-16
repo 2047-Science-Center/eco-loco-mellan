@@ -103,3 +103,19 @@ emitterar `ohalsa` oförändrat.
 
 *Nästa steg (när vi tar Flash): avgöra 6.1-vs-6.5-överlappet och om fyra dilemman räcker, innan
 någon balansering.*
+
+---
+
+## UPPDATERING 2026-12-16 — slutlig genomgång (Klara)
+
+**Tre händelsesystem:** automatiska händelser = konsekvenser av företagens agerande · Ö-rådet = företagens egna politiska beslut · spelledarens dilemman = yttre påfrestningar som skapar intressekonflikter (inte främst ett sätt att rädda ön).
+
+- **`koncernerbjudande` är borttaget** ur spelet (överlappade `sponsrat`). Individuella JA/NEJ via `sponsrat` är oförändrad (JA +15 pengar per ja-lag; ön −6 om minst ett ja). Bilden `assets/dilemma/koncernerbjudande.png` behålls (används som standardbild i beslutsrutan).
+- **Spelledarpanelen = exakt åtta**, styrt av EN config: `spec/config/gm-panel.js` (importeras av `mellan.js`/`skola.js`, motorn, servern och `spelledare.html`). Ordning: `sponsrat` (JA/NEJ), `turistboom`, `vattenbrist`, `stormflod`, `leveransstopp_flash`, `markkonflikt`, `algblomning`, `urskog` (sju A/B + ett JA/NEJ). Poster utanför listan kan inte aktiveras från panelen (motorn avvisar; slumpen väljer bara bland de åtta). `oljefynd` ligger kvar i Flash men inte i panelen.
+- **Flash-banken = 16 beslut** (13 A/B + 3 JA/NEJ): `algblomning, oljefynd, markkonflikt, urskog, naturreservat_flash, leveransstopp_flash, bra_skord_flash, turistboom, stormflod, fororenaren_betalar, jarnvag, vattenbrist, overgiven_industri` + `sponsrat, miljofond, klimatavtal`. De åtta nya är godkända (granskningsflaggan borttagen; mekanismen `granskning`/`ECO_GRANSKNING` finns kvar för framtida poster).
+- **Ändrade effekter** (gäller i alla versioner):
+  - `stormflod`: öhälsa **+6** i båda alternativen (var +12). Villkor (öhälsa < 45), betalning, rikaste-regeln och delad förstaplats oförändrade.
+  - `leveransstopp_flash` (A/B-dilemmat; den direkta spelledarhändelsen Leveransstopp är OFÖRÄNDRAD): **A** Åker+Skog −10 material, **B** Tundra+Stad −10 pengar, golv 0, ingen direkt öhälsoeffekt. Ny text: "…leveranserna räcker inte till alla. En förlust går inte att undvika — vem ska bära den?" Alternativ: "Jord- och skogsbruket bär förlusten" / "Industrin och staden bär förlusten".
+  - Övriga dilemmans effekter oförändrade.
+- **Tekniska felrättningar:** (1) KLAR/anslutningsbyten kunde köra `endRound()` under prisutdelning/Ö-råd → ett helt spelår hoppades över; (2) servern validerade inte fas för spelledardilemman. Se `tools/flash-dilemma-ar-test.js`, `tools/gm-dilemma-fas-test.js`.
+- **Tester:** `tools/golden-flash-dilemman-test.js` (+ `tools/golden/flash-dilemman-baseline.json`) spelar varje Flash-beslut med varje utfall och tre seedade partier. Äldre inventeringstext ovan är historik (koncernerbjudandet i 6.1 är numera borttaget).
