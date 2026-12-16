@@ -14,7 +14,7 @@ import http from 'node:http';
 import { readFileSync, existsSync, statSync, createReadStream, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { join, extname, normalize } from 'node:path';
+import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { EcoLoco, AREAS, timerSecFor, EVENTS } from '../spec/engine.js';
@@ -23,6 +23,7 @@ import { botPickProposal } from '../spec/bot-policy.js';
 import { attachMqtt, setPublisher as setBenchPublisher, clearBenchResults } from '../src/mqtt.js';
 import { attachRigg } from '../src/rigg.js';
 import { newSession } from './persist.js';
+import { lasSokvag, publikFil } from './publika-filer.js';
 import { buildSlutdel } from '../spec/slutdel.js';
 import { kroningData, kroningSteg, kroningLangd } from '../spec/kroning.js';
 import { buildEngineConfig, isValidVariant, VARIANT_IDS, phaseTimers, medSpelledare } from './variant-config.js';
@@ -77,7 +78,7 @@ function gitInfo() {
   try {
     const g = c => execSync(c, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
     return { commit: g('git rev-parse --short HEAD'), branch: g('git rev-parse --abbrev-ref HEAD'),
-             remote: g('git remote get-url origin').replace(/\.git$/, '') };
+             remote: g('git remote get-url origin').replace(/\.git$/, '').replace(/\/\/[^/@]*@/, '//') };   // ev. inloggning i adressen får inte visas på /version
   } catch { return { commit: 'okänd', branch: '?', remote: '?' }; }
 }
 // sha av klientbunten (det klienten FAKTISKT laddar) → ändras när någon klientfil ändras.
@@ -111,7 +112,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.css': 'text/css',
   '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.woff2': 'font/woff2' };
 const httpServer = http.createServer((req, res) => {
-  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let p = lasSokvag(req.url);
+  if (p === null) { res.writeHead(400); res.end('400'); return; }   // trasig adress (t.ex. "/%") får inte fälla servern
   if (p === '/time') {   // serverklockan: trailer-skärmarna (assets/trailer-film/skarm.html) synkar mot den
     // CORS (T3, 2026-12-14): filmen kan spelas från bänkens egen disk (http://127.0.0.1:8767) och frågar ändå efter klockan här
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
@@ -140,10 +142,8 @@ const httpServer = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('reload skickat'); return;
   }
   if (p === '/') p = '/spel.html';
-  const file = join(ROOT, normalize(p).replace(/^([.][.][/\\])+/, ''));
-  if (!file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) {
-    res.writeHead(404); res.end('404'); return;
-  }
+  const file = publikFil(ROOT, p);   // BARA filer på tillåtelselistan (server/publika-filer.js)
+  if (!file) { res.writeHead(404); res.end('404'); return; }
   if (p === '/spel.html' || p === '/src/ui.js') {   // injicera build-stämpeln i HTML OCH huvudmodulen → klientens diagnostik följer FAKTISKT laddad JS (ny HTML + gammal cachad JS avslöjas)
     const body = readFileSync(file, 'utf8').replace('__ECOBUILD__', clientHash());
     res.writeHead(200, { 'Content-Type': MIME[extname(file)], 'Cache-Control': 'no-store, no-cache, must-revalidate' });
