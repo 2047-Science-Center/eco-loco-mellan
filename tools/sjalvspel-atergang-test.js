@@ -5,6 +5,7 @@
 //   · mitt i ett parti eller MED spelledare gör knappen/automatiken ingenting
 // Sparar och återställer data/spelledare-lage.json.   node tools/sjalvspel-atergang-test.js
 import { spawn } from 'node:child_process';
+import { testPort, serverEnv, kravPortLedig } from './testmiljo.js';
 import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { WebSocket } from 'ws';
 import { dirname, join } from 'node:path';
@@ -13,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const ROT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LAGE = join(ROT, 'data', 'spelledare-lage.json');
 const fore = existsSync(LAGE) ? readFileSync(LAGE) : null;
-const PORT = 8797, LAG = ['aker', 'skog', 'tundra', 'stad'];
+const PORT = testPort('sjalvspel-atergang', 8797); await kravPortLedig(PORT); const LAG = ['aker', 'skog', 'tundra', 'stad'];
 let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
 const delay = ms => new Promise(r => setTimeout(r, ms));

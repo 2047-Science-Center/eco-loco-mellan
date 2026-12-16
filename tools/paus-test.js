@@ -9,17 +9,18 @@
 //   node tools/paus-test.js
 
 import { spawn } from 'node:child_process';
+import { testPort, serverEnv, kravPortLedig } from './testmiljo.js';
 import { WebSocket } from 'ws';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PORT = 8791;
+const PORT = testPort('paus', 8791); await kravPortLedig(PORT);
 let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
-const srv = spawn('node', [join(HERE, '..', 'server', 'server.js')], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', [join(HERE, '..', 'server', 'server.js')], { env: serverEnv(PORT), stdio: ['ignore', 'pipe', 'pipe'] });
 const log = [];
 srv.stdout.on('data', d => log.push(d.toString()));
 srv.stderr.on('data', d => log.push(d.toString()));
