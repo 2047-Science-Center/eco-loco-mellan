@@ -518,6 +518,7 @@ function waitEventClose(el) {
 }
 // #ov-event (samma kort som vanliga händelser). warn styr röd/neutral ram.
 game.on('companyEvent', p => run(async () => {
+  await vantaPaRiggCue();   // riggens ljud + ljus går först (3 s), sedan poppar rutan upp — samma upplägg som spelledarens beslut (Klara 2026-12-16)
   renderMe(); renderTeams(); renderRegs();
   // Bild per händelse-id (assets/event_<id>.png). Saknas den → generisk storm/gronafonden.
   const evFallback = p.warn ? 'assets/event_storm.png' : 'assets/event_naturenblomstrar.png';
@@ -924,7 +925,7 @@ game.on('dilemmaResolved', p => run(async () => {
   const cls = win === 'A' ? 'a' : win === 'B' ? 'b' : 'none';
   $('ov-result').innerHTML = `<div class="rwrap"><div class="rp ${cls}"><div class="rtop"><span class="rab">${win || '–'}</span>`
     + `<div class="rm"><div class="rl">${win ? `ALTERNATIV ${win} VANN` : 'Ö-RÅDET'}</div><div class="rs">${win ? (a.namn || '').toUpperCase() : 'INGET BESLUT'}</div></div></div>`
-    + (win ? `<div class="kons">${dilemmaKons(a.effects)}</div>` : `<div class="rl" style="text-align:center">Ni kunde inte bestämma er — inga förändringar</div>`)
+    + (win ? `<div class="kons">${dilemmaKons(a.effects)}</div>` : `<div class="rl" style="text-align:center">Ni kunde inte bestämma er</div>`)
     + `<div class="rv">${teams.map((t, i) => { const v = p.votes?.[t.id]; const c = v === 'A' ? 'a' : v === 'B' ? 'b' : 'x';
         return `<span class="vtm" style="animation-delay:${(0.9 + i * .55).toFixed(2)}s"><i class="c ${c}">${v === 'A' || v === 'B' ? v : '–'}</i><em>${t.namn}${t.id === game.me ? ' (du)' : ''}</em></span>`; }).join('')}</div></div>`
     + `<div class="rtally${win ? '' : ' none'}"><span class="av">${p.aCount} A</span><span class="sep"> – </span><span class="bv">${p.bCount} B</span></div></div>`;   // tallyn UNDER rutan
@@ -2656,8 +2657,8 @@ async function flashCoachNyttAr() {
   if (r === 2 && !flashCoach.gjort.has('byggnad')) {
     flashCoach.gjort.add('byggnad');
     let tryckt = false;
-    const f = e => { if (e.target.closest?.('g[data-building]')) tryckt = true; };
-    map.svg.addEventListener('click', f); _coachStad.push(() => map.svg.removeEventListener('click', f));
+    const f = () => { tryckt = true; };                                // tryck var som helst på skärmen → rutan försvinner
+    document.addEventListener('pointerdown', f, true); _coachStad.push(() => document.removeEventListener('pointerdown', f, true));
     await coachVisa('Tryck på en byggnad<br>och se vad andra byggt', 'karta', { ic: 'hand', ms: 10000, klar: () => tryckt });
   } else if (r === sista && !flashCoach.gjort.has('sista')) {
     flashCoach.gjort.add('sista');
