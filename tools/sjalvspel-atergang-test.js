@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const ROT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LAGE = join(ROT, 'data', 'spelledare-lage.json');
 const fore = existsSync(LAGE) ? readFileSync(LAGE) : null;
-const PORT = 8794, LAG = ['aker', 'skog', 'tundra', 'stad'];
+const PORT = 8797, LAG = ['aker', 'skog', 'tundra', 'stad'];
 let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
 const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -73,8 +73,8 @@ try {
     ok(bs.every(b => b.ev.filter(e => e === 'tilllobby').length === 1 && b.orsak === 'spelare'), 'bara en omstart, rätt orsak');
     ok(a.sista.state === null, 'det avslutade partiet är borta');
     rensa(bs);
-    a.send({ type: 'startWindow' });
-    ok(await vanta(() => bs.every(b => b.ev.includes('startGo')), 18000), 'STARTA fungerar igen (startGo på alla)');
+    bs.forEach(b => b.send({ type: 'startWindow' }));
+    ok(await vanta(() => bs.every(b => b.ev.includes('startGo')), variant === 'flash' ? 3000 : 18000), 'STARTA fungerar igen (startGo på alla)');
 
     a.send({ type: 'startGame' }); await vanta(() => fas(a) === 'spel', 3000);
     ok(await spelaTillForlust(bs), 'nästa parti också slut');

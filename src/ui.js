@@ -282,6 +282,7 @@ let klarLag = new Set();   // lag som tryckt AVSLUTA denna runda (online)
 const queue = [];
 let running = false;
 // RUMS-FLÖDE: delat vy-tillstånd (deklareras tidigt → late-join-routern vid boot kan läsa dem).
+let startKlara = null;        // Flash: { klara:[lag], humans } medan vi väntar på att varje bänk trycker STARTA (null = vanligt fönster)
 let startWindowLeft = null;   // 15 s start-fönster: sekunder kvar (null = inget fönster öppet)
 let tutRunning = false;       // solo-tutorialen kör (gard mot dubbelstart vid late-join/claim)
 let tutAbort = false;         // omstart mitt i tutorialen → avbryt den rent
@@ -297,7 +298,6 @@ let tutOhReset = false;       // tutorial: har öhälsobaren återställts till 
 // meddelanden under tutorialen. Når gränsen → berätta för servern, som gör laget till bot så gruppens
 // nedräkning inte blockeras. Bara i drift (ONLINE); solo/lokalt behöver det inte.
 const TUT_IDLE_MS = 90000;
-let tutIdleGrans = TUT_IDLE_MS;   // kortare på ÄR DU REDO-skärmen när varianten kräver tryck (inaktivTillBotSek)
 let tutIdleTimer = null, tutLastTouch = 0, tutIdleSent = false;
 function tutTouch() {
   tutLastTouch = Date.now();
@@ -310,11 +310,11 @@ function tutTouch() {
 function startTutIdleWatch() {
   if (!ONLINE) return;
   stopTutIdleWatch();
-  tutLastTouch = Date.now(); tutIdleSent = false; tutIdleGrans = TUT_IDLE_MS;
+  tutLastTouch = Date.now(); tutIdleSent = false;
   document.addEventListener('pointerdown', tutTouch, true);
   tutIdleTimer = setInterval(() => {
     if (!tutRunning || tutAbort) { stopTutIdleWatch(); return; }
-    if (!tutIdleSent && Date.now() - tutLastTouch > tutIdleGrans) {
+    if (!tutIdleSent && Date.now() - tutLastTouch > TUT_IDLE_MS) {
       tutIdleSent = true;
       realGame.net.tutIdle?.();           // → servern: laget blir bot (kan återtas via TA TILLBAKA)
       // Visa "en bot tog över"-rutan ÄVEN under tutorialen. (Proxyn forwardar inte serverns
@@ -1813,6 +1813,7 @@ function renderLobby(m) {
   lastLobby = m;
   if (!ONLINE) return;
   const phase = gamePhase();
+  $('lobby-ar').textContent = VARIANTS[realGame.net?.variant?.selected]?.rounds ?? 8;   // Flash 4, Mellan 8
   syncBotOverlay();
   const LAGEN = ['aker', 'skog', 'tundra', 'stad'];
 
@@ -1861,7 +1862,10 @@ function renderLobby(m) {
                                        : `Inget lag valt — du tittar på. Datorn spelar alla ${ico('bot', 16)}`;
   }
   // RUMS-FLÖDE: 15 s join-fönster öppet → visa nedräkningen, fler kan claima under tiden.
-  if (phase !== 'pagar' && startWindowLeft != null) {
+  if (phase !== 'pagar' && startWindowLeft != null && startKlara && !m.spelledare) {   // Flash: den här bänken har inte tryckt än
+    $('startnote').style.display = 'block';
+    $('startnote').textContent = `${startKlara.klara.length}/${startKlara.humans} lag är redo. Tryck STARTA för att vara med! (${startWindowLeft} s)`;
+  } else if (phase !== 'pagar' && startWindowLeft != null) {
     btn.style.display = '';
     btn.disabled = true;
     btn.textContent = `STARTAR OM ${startWindowLeft}s…`;
@@ -2186,7 +2190,7 @@ function resetToLobbyUI(orsak = 'spelledare') {
   fireTutAbort();                               // avbryt ev. pågående solo-tutorial rent
   tutRunning = false; tutInCeremony = false;
   vantarLag = false; lastTutReady = null;       // nollställ väntläget/lag-räknaren
-  startWindowLeft = null;
+  startWindowLeft = null; startKlara = null;
   efterTrailer = null;
   trailerVisad = false;                         // BUGFIX: annars hoppas trailern över nästa parti efter "TILL LOBBYN" (nollades bara vid gameEnd)
   clearTimeout(efterTrailerFailsafe); efterTrailerFailsafe = null;
@@ -2232,17 +2236,31 @@ function convergeToGame() {
 if (ONLINE) {
   // Beröring räknas som aktivitet (bläddra bland korten utan att köpa) → servern gör inte laget till bot. Högst var 5:e s.
   let rordSkickad = 0;
-  document.addEventListener('pointerdown', () => { if (Date.now() - rordSkickad > 5000) { rordSkickad = Date.now(); realGame.net.rord(); } }, true);
-  realGame.on('startWindow', m => {              // 15 s-fönstret tickar → visa nedräkningen i lobbyn
+  document.addEventListener('pointerdown', () => { if (Date.now() - rordSkickad > 5000) { rordSkickad = Date.now(); realGame.net.rord(); }
+    // Bänken blev bot för att ingen tryckte STARTA, men nu rör någon den under film/uppdrag → laget tillbaka.
+    if (game.me && ['intro', 'tutorial'].includes(realGame.net.phase) && realGame.net.claims[game.me] === 'bot') realGame.net.claim(game.me); }, true);
+  // Flash: väntskärmen direkt efter STARTA — "X/4 lag redo" tills alla bänkar tryckt (eller tiden gått).
+  const stangStartVanta = () => { if (startKlara) { startKlara = null; $('ov-countdown').classList.remove('open', 'hot'); $('cd-lbl').textContent = 'SPELET BÖRJAR OM'; } };
+  realGame.on('startWindow', m => {              // start-fönstret tickar → visa nedräkningen i lobbyn
     startWindowLeft = m.left;
+    startKlara = m.klara ? { klara: m.klara, humans: m.humans } : null;
+    if (startKlara) {
+      $('attract-video').pause?.(); $('ov-attract').classList.remove('open');   // någon har startat → alla bänkar visar lobbyn med STARTA
+      if (startKlara.klara.includes(game.me)) {
+        $('cd-lbl').textContent = 'VÄNTAR PÅ DE ANDRA LAGEN';
+        renderWaitDots(startKlara);
+        $('cd-sub').textContent += ` · startar senast om ${m.left} s`;
+        $('ov-countdown').classList.remove('hot'); $('ov-countdown').classList.add('open');
+      }
+    }
     if (lastLobby) renderLobby(lastLobby);
   });
   realGame.on('startGo', () => {                 // fönstret klart → kör det riktiga flödet på alla skärmar
-    startWindowLeft = null;
+    startWindowLeft = null; stangStartVanta();
     beginStartFlow();
   });
   realGame.on('startWindowCancel', () => {       // fönstret avbrutet (t.ex. omstart) → åter till normal lobby
-    startWindowLeft = null;
+    startWindowLeft = null; stangStartVanta();
     if (lastLobby) renderLobby(lastLobby);
   });
   realGame.on('tilllobby', p => resetToLobbyUI(p?.orsak));  // alla till lobbyn: spelledaren, slutrutans knapp eller självspelets återgång
@@ -2757,11 +2775,7 @@ async function startCeremony(fromIntro = false) {
     ov.classList.remove('open'); ov.innerHTML = ''; ov.style.opacity = 1;
   }
   // "ÄR DU REDO?" visas en kort stund (tryck går fortare) → sedan vidare till väntläget automatiskt.
-  // Flash utan spelledare (kravRedoTryck): varje bänk MÅSTE trycka. Orörd bänk → bot efter inaktivTillBotSek, så gruppen aldrig fastnar.
-  const redoCfg = VARIANTS[realGame.net?.variant?.selected] || {};
-  const kravTryck = ONLINE && redoCfg.kravRedoTryck && !lastLobby?.spelledare;
-  if (kravTryck) { tutLastTouch = Date.now(); tutIdleGrans = (redoCfg.inaktivTillBotSek || 90) * 1000; }
-  await Promise.race([redoTryck, ...(kravTryck ? [] : [delay(5000)]), tutAbortP()]);
+  await Promise.race([redoTryck, delay(5000), tutAbortP()]);
   if (tutAbort) return;
   $('ov-ready').classList.remove('open');
 
@@ -3121,7 +3135,7 @@ $('btn-start').addEventListener('click', async () => {
   audio.play('ui_tap');
   if (ONLINE) {
     if (gamePhase() === 'pagar') return;          // pågår → STARTA gör inget (slut → servern städar bort partiet och startar nytt)
-    if (startWindowLeft != null) { toast('Spelet startar strax…'); return; }   // fönstret redan öppet
+    if (startWindowLeft != null && (!startKlara || startKlara.klara.includes(game.me))) { toast('Spelet startar strax…'); return; }   // fönstret redan öppet
     if (effMode() === 'tutorial') {
       if (!game.me) await delay(1500);            // kiosk-claim (?lag=) kan vara på väg in
       if (!game.me) { toast('Tryck på ett lag först!', true); return; }   // i tutorial-läge startar man inte utan lag
