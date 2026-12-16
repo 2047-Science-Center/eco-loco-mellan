@@ -17,6 +17,9 @@ export const DELAD_POLITIK_MELLAN_SKOLA = {
   },
   // KARENS: ett förslag som lagts fram, antaget eller inte, erbjuds inte i nästa råd. Att bara ha visats ger ingen karens.
   karens: true,
+  // BETALNING: räcker inte den angivna resursen tas resten 1:1 ur den andra, annars betalar laget allt det har.
+  // Omfördelat värde delas ut helt, i pengar (Solidaritetsskatt: i båda resurserna). Se spec/effects.js (betala, fyllPot).
+  fyllBetalning: true,
 };
 
 // 40 s för ordföranden att välja, 20 s för alla att rösta.

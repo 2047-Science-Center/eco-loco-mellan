@@ -49,6 +49,7 @@
           "greenZone": 70,
           "gronCost": 8,
           "gronGain": 14,
+          "gronstodOh": 2,
           "humanTeam": "aker",
           "krisGameOver": false,
           "krisGrind": true,

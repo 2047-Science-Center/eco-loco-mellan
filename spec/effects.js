@@ -67,12 +67,65 @@ export function resolveSelector(engine, sel, ctx) {
   }
 }
 
+// ── BETALNING I Ö-RÅDET (Mellan + Skola, beslut Klara 2026-12-16) ── gäller bara när ctx.betalningar finns, vilket
+// motorn sätter för politiska förslag när cfg.politics.fyllBetalning är på. Dilemman, erbjudanden och Flash berörs inte.
+// Angiven resurs först, resten 1:1 ur den andra, annars allt laget har. Aldrig under 0.
+function betala(t, begart, ctx) {
+  const betalt = {}, fattas = {};
+  for (const cur of ['pengar', 'material']) {
+    const b = begart[cur] || 0;
+    betalt[cur] = Math.min(b, t[cur]); fattas[cur] = b - betalt[cur];
+  }
+  // Räknas av varsin gång: saknas båda finns inget kvar av någon, så ordningen spelar ingen roll.
+  betalt.material += Math.min(fattas.pengar, t.material - betalt.material);
+  betalt.pengar += Math.min(fattas.material, t.pengar - betalt.pengar);
+  t.pengar -= betalt.pengar; t.material -= betalt.material;
+  ctx.betalningar.push({ teamId: t.id, begart: { pengar: begart.pengar || 0, material: begart.material || 0 }, betalt });
+  return betalt;
+}
+
+// Delar ut hela potten i hela tal. Resten går en i taget till de fattigaste mottagarna (kapitalet före betalningen,
+// lagordningen vid lika). Delas båda resurserna fortsätter turordningen där den slutade.
+function delaUt(toTeams, pott, kapitalFore) {
+  if (!toTeams.length) return;
+  const tur = [...toTeams].sort((a, b) => kapitalFore[a.id] - kapitalFore[b.id]);
+  let nasta = 0;
+  for (const cur of ['pengar', 'material']) {
+    const del = Math.floor(pott[cur] / tur.length);
+    tur.forEach(t => { t[cur] += del; });
+    for (let rest = pott[cur] - del * tur.length; rest > 0; rest--) tur[nasta++ % tur.length][cur]++;
+  }
+}
+
+// Omfördelning med fyllbetalning. Mottagarna bestäms alltid FÖRE betalningen, så att kortet stämmer med utfallet.
+//   currency (en resurs)  → hela det inbetalda värdet delas ut i den resursen, även det som täckts med den andra.
+//   amounts (Solidaritet) → pengadelen som pengar och materialdelen som material; överskott av den ena fyller den andra.
+function fyllPot(engine, eff, ctx) {
+  const teams = engine.getState().teams;
+  const kapitalFore = Object.fromEntries(teams.map(t => [t.id, t.pengar + t.material]));
+  const fromTeams = resolveSelector(engine, eff.from, ctx);
+  const toTeams = eff.to === 'othersThanFrom' ? teams.filter(t => !fromTeams.includes(t)) : resolveSelector(engine, eff.to, ctx);
+  const begart = eff.amounts
+    ? Object.fromEntries(Object.entries(eff.amounts).map(([cur, a]) => [cur, amount(engine, a)]))
+    : { [eff.currency]: amount(engine, eff.amount) };
+  const pott = { pengar: 0, material: 0 };
+  for (const t of fromTeams) {
+    const b = betala(t, begart, ctx);
+    if (!eff.amounts) { pott[eff.currency] += b.pengar + b.material; continue; }
+    const overP = Math.max(0, b.pengar - begart.pengar), overM = Math.max(0, b.material - begart.material);
+    pott.pengar += b.pengar - overP + overM;
+    pott.material += b.material - overM + overP;
+  }
+  delaUt(toTeams, pott, kapitalFore);
+}
+
 function applyResource(engine, eff, ctx) {
   const targets = resolveSelector(engine, eff.target, ctx);
   // shared: beloppet DELAS mellan målen (lika läge) i stället för att varje mål tar hela beloppet.
   const amt = eff.shared && targets.length ? Math.round(amount(engine, eff.amount) / targets.length) : amount(engine, eff.amount);
   for (const t of targets) {
-    if (eff.op === 'sub') t[eff.currency] = eff.floor !== undefined ? Math.max(eff.floor, t[eff.currency] - amt) : t[eff.currency] - amt;
+    if (eff.op === 'sub' && ctx.betalningar) betala(t, { [eff.currency]: amt }, ctx);
+    else if (eff.op === 'sub') t[eff.currency] = eff.floor !== undefined ? Math.max(eff.floor, t[eff.currency] - amt) : t[eff.currency] - amt;
     else t[eff.currency] += amt;
   }
 }
@@ -104,7 +157,7 @@ function applyEffect(engine, eff, ctx) {
   const S = engine.getState();
   switch (eff.type) {
     case 'resource': applyResource(engine, eff, ctx); break;
-    case 'pot':      applyPot(engine, eff, ctx); break;
+    case 'pot':      (ctx.betalningar ? fyllPot : applyPot)(engine, eff, ctx); break;
     case 'ohalsa':   S.gronQueued += (eff.cfgKey !== undefined ? engine.cfg[eff.cfgKey] : (eff.value || 0)) * (eff.perYes ? (ctx.yesCount || 0) : 1); break;   // cfgKey (politik) ELLER literal value (dilemman); perYes → × antal JA (erbjudande 'fond'); svansen applicerar
     case 'buildDiscount': S.buildDiscountThisRound = amount(engine, eff.amount); break;
     case 'buildRestriction':
@@ -131,7 +184,7 @@ export function conditionsMet(engine, def, ctx) {
 }
 
 // Verkställ ett förslags effekter. Muterar bara S (+ S.gronQueued); emitterar inget.
-// ctx = { votes, yesCount, by }.
+// ctx = { votes, yesCount, by, betalningar? }. betalningar (tom lista) slår på fyllbetalningen och fylls med vad varje lag betalat.
 export function applyProposalEffects(engine, def, ctx) {
   if (!def || !conditionsMet(engine, def, ctx)) return;
   for (const eff of (def.effects || [])) applyEffect(engine, eff, ctx);

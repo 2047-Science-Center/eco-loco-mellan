@@ -109,7 +109,8 @@ export const DEFAULT_CONFIG = {
 
   // ─── NYA testförslag (Klara 2026-10-27) ───
   grannskattAmount: 12,     // 💰 Grannskatt: 🪙 som vardera av de TVÅ rikaste betalar → delas på de två fattigaste
-  alliansBonus: 8,          // 🤝 Allians: 🪙 till varje JA-lag
+  gronstodOh: 2,            // 🌱 Riktat grönt stöd: öhälso-lyft (2026-12-16)
+  alliansBonus: 8,          // 🤝 Allians: 🪙 till varje JA-lag — men bara om EXAKT 3 röstade ja (2026-12-16)
   alliansBoter: 8,          // 🤝 Allians: 🪙 som varje NEJ-lag betalar
   kustvaktAmount: 8,        // 🌊 Kustvakt: 🪙 som Räven + Örnen betalar var
   kustvaktOh: 10,           // 🌊 Kustvakt: öhälso-lyft
@@ -491,16 +492,34 @@ export class EcoLoco {
       this._emit('proposalResolved', { type: 'event', event: { id: ev.id, rubrik: ev.rubrik }, votes: { ...p.votes }, passed: p.passed, yesCount });
       return;
     }
-    p.passed = yesCount >= 3;
+    // 3/4-grinden, plus förslagets eget villkor (Marknadsavtal och Allians: EXAKT 3 JA). Grinden passerad men villkoret
+    // brutet → misslyckat: inga effekter, och inte antaget.
+    const def = proposalById(p.type), ctx = { votes: p.votes, yesCount, by: p.by };
+    const misslyckat = yesCount >= 3 && !conditionsMet(this, def || {}, ctx);
+    p.passed = yesCount >= 3 && !misslyckat;
+    if (misslyckat) p.misslyckat = true;
+    const fore = this.S.teams.map(t => ({ pengar: t.pengar, material: t.material })), ohFore = this.S.oh;
+    if (this.cfg.politics?.fyllBetalning) ctx.betalningar = [];
     if (p.passed) {
       // Effekterna ligger som DATA i spec/content/proposals.js och verkställs av spec/effects.js
       // (ersätter den tidigare if/else-kedjan). Resolvern muterar S + S.gronQueued men emitterar
       // inget — öhälso-svansen nedan applicerar gronQueued och emitterar 'ohalsa' oförändrat.
-      applyProposalEffects(this, proposalById(p.type), { votes: p.votes, yesCount, by: p.by });
+      applyProposalEffects(this, def, ctx);
     }
     // ÖRÅD: beslutet hör till örådet (före nästa år) → applicera öhälso-konsekvensen DIREKT (svansen).
     this._applyQueuedOhalsa();
-    this._emit('proposalResolved', { type: p.type, votes: { ...p.votes }, passed: p.passed, yesCount });
+    // UPPGÖRELSEN (Mellan + Skola): vad varje lag begärts på, betalat och fått. Eget event, INTE i S eller
+    // proposalResolved, eftersom betalningen bara ska visas för det lag den gäller.
+    if (ctx.betalningar) {
+      const noll = { pengar: 0, material: 0 };
+      this._emit('proposalSettled', { type: p.type, passed: p.passed, misslyckat, yesCount, ohDelta: this.S.oh - ohFore,
+        teams: this.S.teams.map((t, i) => {
+          const b = ctx.betalningar.find(x => x.teamId === t.id), betalt = b?.betalt || noll;
+          return { teamId: t.id, begart: b?.begart || noll, betalt: { ...betalt },
+            fatt: { pengar: t.pengar - fore[i].pengar + betalt.pengar, material: t.material - fore[i].material + betalt.material } };
+        }) });
+    }
+    this._emit('proposalResolved', { type: p.type, votes: { ...p.votes }, passed: p.passed, yesCount, ...(misslyckat && { misslyckat }) });
   }
   // GENERELLA ERBJUDANDEN (Klara 2026-12-07): individuell JA/NEJ som Sponsrat, men utfallet beskrivs
   // deklarativt i events.js med samma effektspråk som dilemman:

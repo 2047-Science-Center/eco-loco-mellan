@@ -285,6 +285,14 @@
     {
       "emitted": [
         {
+          "ev": "ohalsa",
+          "payload": {
+            "delta": 2,
+            "mode": "neutralt",
+            "value": 52
+          }
+        },
+        {
           "ev": "proposalResolved",
           "payload": {
             "passed": true,
@@ -305,8 +313,8 @@
         "banDirtyThisRound": false,
         "buildDiscountThisRound": 0,
         "gronQueued": 0,
-        "lastDelta": 0,
-        "oh": 50,
+        "lastDelta": 2,
+        "oh": 52,
         "teams": [
           {
             "id": "aker",

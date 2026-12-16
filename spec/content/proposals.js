@@ -17,6 +17,7 @@
 //               (whitelist), men Mellans/Skolas urval styrs av `category`. Lämnade kvar som referens.
 //   eligibility VILLKOR för att förslaget får PRESENTERAS (urvalet filtrerar). {} / {always} = alltid.
 //   conditions  villkor för att EFFEKTERNA ska genomföras (utöver motorns 3/4-grind), t.ex. exakt 3 ja.
+//               3/4-grinden passerad men villkoret brutet → förslaget MISSLYCKAS (proposalResolved.misslyckat).
 //   effects     förändringar av spel-status (se spec/effects.js för typer/selektorer).
 //
 // INGA förslag är obligatoriska eller har särskild status i urvalet.
@@ -52,8 +53,9 @@ export const PROPOSALS = [
   { id: 'gronstod', namn: 'Riktat grönt stöd', category: 'cooperation', tags: ['environment'], eligibility: {}, conditions: [],
     effects: [
       { type: 'pot', from: 'yesVoters', to: 'greenest', currency: 'pengar', amount: { cfgKey: 'gronCost' }, split: 'whole', toTiming: 'after' },
+      { type: 'ohalsa', cfgKey: 'gronstodOh', when: 'immediate' },
     ] },
-  { id: 'allians', namn: 'Allians', category: 'cooperation', tags: ['economy'], eligibility: {}, conditions: [],
+  { id: 'allians', namn: 'Allians', category: 'cooperation', tags: ['economy'], eligibility: {}, conditions: [{ yesCountEquals: 3 }],
     effects: [
       { type: 'resource', target: 'yesVoters', currency: 'pengar', amount: { cfgKey: 'alliansBonus' }, op: 'add' },
       { type: 'resource', target: 'noVoters', currency: 'pengar', amount: { cfgKey: 'alliansBoter' }, op: 'sub', floor: 0 },
