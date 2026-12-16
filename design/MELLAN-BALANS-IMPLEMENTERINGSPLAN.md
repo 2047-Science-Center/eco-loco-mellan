@@ -50,7 +50,7 @@ oförändrade per konstruktion, och det går att bevisa med test.
 Ny logik i `_checkCompanyAchievements(teamId, card)`, bara när `cfg.prestation` finns:
 
 1. **Kandidatlista per bygge**, i prioritetsordning: Framtidsvisionär, Grön omställning, Gröna fonden, Expansion.
-   - Gröna fonden: `gronBuilt >= 5` och `round >= 2`.
+   - Gröna fonden: `gronBuilt >= 5`, `round >= 2` och (tillägg 2026-12-16) `totalImpact >= 0`, dvs. summan av miljövärdena för lagets alla egna byggen sedan start, inklusive det nyss uppförda. Politik, dilemman, kriser och öhändelser ingår inte.
    - Expansion: `_builtThisYear >= 3` och `round >= 3`.
    - Grön omställning: bygget är grönt, `_gronStreak >= 3` (obruten följd av gröna), `smutsigBuilt >= 2` (bara nivån smutsig, räknas *någon gång före* sviten; standardbyggnader får ligga emellan), `round >= 3`.
    - Framtidsvisionär: bygget är grönt, `_gronStreak >= 3` fördelad över minst 2 spelår, `round >= 4`, och lagets totala årliga produktionskapacitet (pengar + material, summerat över alla lagets byggnader, **efter** det aktuella bygget) är lägre än eller lika med alla andra lags (delad lägsta räknas).

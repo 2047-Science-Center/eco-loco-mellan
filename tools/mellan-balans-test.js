@@ -7,6 +7,9 @@
 
 import { EcoLoco, handFor } from '../spec/engine.js';
 import { VARIANTS } from '../spec/config/variants/index.js';
+import { PROPOSALS } from '../spec/content/proposals.js';
+import { DILEMMAS } from '../spec/content/dilemmas.js';
+import { GM_EVENTS } from '../spec/content/gm-events.js';
 import { readFileSync } from 'node:fs';
 
 let fails = 0;
@@ -91,8 +94,8 @@ console.log('3) Byggnadsbanken: standard −2 är en gemensam grundregel; cfg.bu
 
 // ═══════════════ STEG 3: prestationsmotorn (cfg.prestation, bara Mellan) ═══════════════
 const PREST = ['framtidsvisionar', 'gronomstallning', 'gronafonden', 'expansion'];
-const prestMotor = (variant = 'mellan') => {
-  const e = motor(variant); const evs = [];
+const prestMotor = (variant = 'mellan', extra = {}) => {
+  const e = motor(variant, extra); const evs = [];
   e.on('companyEvent', p => evs.push({ id: p.id, team: p.teamId }));
   return { e, evs };
 };
@@ -117,6 +120,44 @@ console.log('3) GRÖNA FONDEN: 5 gröna totalt, tidigast år 2');
   ok(!prest(m).includes('gronafonden'), 'år 2: 4 gröna räcker inte (var 3)');
   bygg(m, 'aker', 'gron');
   ok(prest(m).join() === 'gronafonden', 'år 2: slår på femte gröna');
+}
+
+console.log('3b) GRÖNA FONDEN: eget miljönetto från alla egna byggen minst 0 (tillägg 2026-12-16)');
+for (const v of ['mellan', 'skola']) {
+  const P = VARIANTS[v].prestation.gronafonden, fick = m => prest(m).join() === 'gronafonden';
+  ok(P.minYear === 2 && P.minGron === 5 && P.minNetto === 0, `${v}: år 2, 5 gröna, netto 0`);
+  // Smutsiga och standard först, gröna sist. År 2: ingen annan prestation kan slå.
+  const parti = (gron, std, smu, extra) => { const m = prestMotor(v, extra); ar(m, 2);
+    for (const [n, tier] of [[smu, 'smutsig'], [std, 'standard'], [gron, 'gron']]) for (let i = 0; i < n; i++) bygg(m, 'aker', tier); return m; };
+  for (const [g, s, d, netto, ja] of [[5, 0, 2, 3, true], [5, 1, 2, 1, true], [5, 2, 2, -1, false], [5, 0, 3, -3, false], [6, 0, 3, 0, true]]) {
+    const m = parti(g, s, d);
+    ok(m.e.team('aker').totalImpact === netto && fick(m) === ja, `${v}: ${g} gröna + ${s} standard + ${d} smutsiga = ${netto} → ${ja ? 'ja' : 'nej'}`);
+  }
+  // Blockerad: inget förbrukat, köat eller reserverat. Samma lag kan kvalificera sig senare, eller ett annat lag före.
+  let m = parti(5, 0, 3);
+  ok(!m.e.S.firedCompanyEvents.includes('gronafonden') && !m.e.S.companyEventQueue.length && !m.e.team('aker')._prestThisYear, `${v}: stoppad av nettot → inte förbrukad, köad eller räknad mot taket`);
+  ar(m, 4); m.e.team('aker')._gronStreak = 0; const p0 = 999 - handFor('aker', m.e.cfg).find(c => c.tier === 'gron').kp; bygg(m, 'aker', 'gron');
+  ok(fick(m) && m.e.team('aker').pengar === p0 + 5, `${v}: samma lag kvalificerar sig senare (−3 → 0) och får +5 pengar`);
+  m = parti(5, 0, 3); for (let i = 0; i < 5; i++) bygg(m, 'skog', 'gron');
+  ok(fick(m) && m.evs.at(-1).team === 'skog', `${v}: ett annat lag kan få den i stället`);
+  bygg(m, 'aker', 'gron');
+  ok(fick(m), `${v}: bara en gång per parti`);
+  // Det nyss uppförda bygget ingår, även när det sänker nettot (5 gröna år 1, +15; smutsiga år 2).
+  m = prestMotor(v); ar(m, 1); for (let i = 0; i < 5; i++) bygg(m, 'aker', 'gron'); m.e.team('aker').totalImpact = 5; ar(m, 2); bygg(m, 'aker', 'smutsig');
+  ok(!prest(m).length && m.e.team('aker').totalImpact === -1, `${v}: netto 5 före och −1 efter bygget → nej`);
+  // Värdena kommer ur konfigurationen: med smutsig −7 blir 5 gröna + 2 smutsiga +1 och 6 + 3 blir −3.
+  ok(fick(parti(5, 0, 2, { buildingImpact: { smutsig: -7 } })) && !prest(parti(6, 0, 3, { buildingImpact: { smutsig: -7 } })).length, `${v}: räknas på konfigurationens värden`);
+  // Inget annat än egna byggen rör nettot: alla förslag, spelledarhändelser, dilemman, kriser och årsskiften.
+  m = parti(5, 0, 3); const e = m.e, netto = () => e.S.teams.map(t => t.totalImpact).join(), fore = netto(); let ohRort = 0;
+  const tom = () => { for (let g = 0; e.getState().activeCompanyEvent && g < 50; g++) e.companyEventResolved(); };
+  const kor = fn => { e.S.oh = 50; e.S.over = false; e.S.teams.forEach(t => { t.pengar = t.material = 100; }); fn(); tom(); if (e.S.oh !== 50) ohRort++; };
+  const rosta = val => e.S.teams.forEach(t => { if (e.S.proposal) e.vote(t.id, val(t.id)); });
+  for (const p of PROPOSALS) kor(() => { e.S.proposal = { type: p.type, by: 'aker', votes: {}, resolved: false, passed: false }; rosta(id => id !== 'stad'); });
+  for (const g of GM_EVENTS) kor(() => e.fireGmEvent(g.id));
+  for (const d of DILEMMAS) for (const a of ['A', 'B']) kor(() => { e.S.proposal = null; e.openDilemma(d.id); rosta(() => a); });
+  kor(() => { e.team('aker').impactNeg = -99; e.S.round = 8; e.fireDueCrises(); });
+  kor(() => { e.S.round = 5; e.S.proposal = null; e.endRound(); });
+  ok(netto() === fore && ohRort > 10, `${v}: politik, dilemman, kriser och händelser rör inte nettot (${ohRort} av dem ändrade öns hälsa)`);
 }
 
 console.log('4) EXPANSION: 3 byggen samma år, tidigast år 3');
@@ -158,7 +199,7 @@ for (const v of ['mellan', 'skola']) {
   ok(prest(m).join() === 'gronomstallning', `${v}: ...och får ändå Grön omställning (ingen relativ miljökrav)`);
   const g = prestMotor(v); ar(g, 2); for (const l of ['skog', 'tundra', 'stad']) g.e.team(l).impactNeg = 0;
   bygg(g, 'aker', 'smutsig'); bygg(g, 'aker', 'smutsig'); for (let i = 0; i < 5; i++) bygg(g, 'aker', 'gron');
-  ok(prest(g).join() === 'gronafonden', `${v}: största förorenaren får även Gröna fonden vid 5 gröna`);
+  ok(prest(g).join() === 'gronafonden', `${v}: största förorenaren får även Gröna fonden vid 5 gröna och netto +3`);
 }
 
 console.log('6) FRAMTIDSVISIONÄR: obruten svit om 3 över ≥2 spelår, lägsta produktion (delad lägsta räknas, mäts EFTER bygget), tidigast år 4');

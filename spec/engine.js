@@ -886,7 +886,8 @@ export class EcoLoco {
         return !c.lagstProduktion || this._lagstProduktion(t); },
       gronomstallning: () => { const c = P.gronomstallning;
         return gron && round >= c.minYear && t._gronStreak >= c.svit && t.smutsigBuilt >= c.smutsiga; },   // bara nivån smutsig; standard räknas inte
-      gronafonden: () => round >= P.gronafonden.minYear && t.gronBuilt >= P.gronafonden.minGron,
+      gronafonden: () => round >= P.gronafonden.minYear && t.gronBuilt >= P.gronafonden.minGron
+        && t.totalImpact >= P.gronafonden.minNetto,                  // bara egna byggens värden, inkl. det nyss uppförda; inga gemensamma effekter
       expansion: () => round >= P.expansion.minYear && t._builtThisYear >= P.expansion.minByggen,
     };
     for (const id of P.prioritet) {

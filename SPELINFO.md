@@ -62,7 +62,8 @@ Konflikten mellan **eget vinstintresse** och **tvånget att samarbeta — annars
 - **Balansregler för händelser och byggnader (beslut 2026-12-16):** byggnadernas öhälsopåverkan är **smutsig −6,
   standard −2, grön +3** i alla tre versioner. **Mellan och Skola delar** resten (`spec/config/shared-balance.js`):
   företagskriser −3 (liten) / −6 (stor), Uppror 0 öhälsa, Miljölyft vid årets netto +18 (Flash +15), och de fyra
-  individuella prestationerna med tidigaste år — Gröna fonden (5 gröna, år 2), Expansion (3 byggen samma år, år 3),
+  individuella prestationerna med tidigaste år — Gröna fonden (5 gröna och ett eget
+  byggnadsnetto på minst 0, år 2), Expansion (3 byggen samma år, år 3),
   Grön omställning (≥2 smutsiga tidigare + 3 gröna i obruten följd, år 3), Framtidsvisionär (3 gröna i följd över
   ≥2 år + lägst produktionskapacitet, år 4). Tak: max **en** individuell prestation per företag och spelår, med
   prioritet Framtidsvisionär > Grön omställning > Gröna fonden > Expansion; blockerade händelser köas/förbrukas

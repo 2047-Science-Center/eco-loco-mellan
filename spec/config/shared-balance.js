@@ -15,7 +15,7 @@ export const DELAD_BALANS_MELLAN_SKOLA = {
     prioritet: ['framtidsvisionar', 'gronomstallning', 'gronafonden', 'expansion'],
     framtidsvisionar: { minYear: 4, svit: 3, minSpelar: 2, lagstProduktion: true },   // 3 gröna i följd över ≥2 spelår + lägst total årlig produktion (delad lägsta räknas, mäts efter bygget)
     gronomstallning:  { minYear: 3, svit: 3, smutsiga: 2 },                           // ≥2 faktiskt smutsiga (nivån smutsig) någon gång före + 3 gröna i obruten följd
-    gronafonden:      { minYear: 2, minGron: 5 },                                     // minst 5 gröna totalt
+    gronafonden:      { minYear: 2, minGron: 5, minNetto: 0 },                        // minst 5 gröna totalt + ackumulerat netto från egna byggen (t.totalImpact) minst 0
     expansion:        { minYear: 3, minByggen: 3 },                                   // minst 3 byggen samma år
     // Ingen automatisk händelsepopup under år 1 (steg 4): Uppror och Gemensam satsning får tidigast kvalificera år 2.
     // Det som skulle ha slagit år 1 köas/förbrukas/reserveras inte; villkoren ska vara uppfyllda på nytt från år 2.
