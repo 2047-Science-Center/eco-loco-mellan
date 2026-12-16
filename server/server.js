@@ -826,7 +826,6 @@ function stopTimer() {
 // overlayen). `auto` = händelse-/dilemma-paus (byggtimern fryses + bygge/handel blockeras, MEN ingen
 // paus-overlay — händelse-/dilemmarutan är det som ska synas). Klienten skiljer på de två via dessa fält.
 function broadcastPause() {
-  if (paused || autoPaused) stangOffers(() => true, 'spelet stannade', 'paus');   // öppna bytesförfrågningar avbryts (annars väntar de osynligt)
   broadcast({ type: 'paused', paused, auto: autoPaused, left: timerLeft });
 }
 
@@ -1192,11 +1191,12 @@ function botOrdforandeLay(power) {                            // bot-ordförande
 // Bot-svar på byteserbjudande (samma logik som mock-läget i ui.js)
 // Byten gäller bara under byggtiden. När den är slut stängs alla öppna förfrågningar på båda skärmarna.
 // Varje utgång har en `kod` → skärmen säger alltid VARFÖR bytet inte blev av och stänger bytesrutan:
-// nej · rad (utanRad) · upptagen · svar (inget svar) · kontakt · paus · tid · avbruten · fel
+// nej · rad (utanRad) · upptagen · svar (inget svar) · kontakt · tid · avbruten · fel
+// En händelse, ett beslut eller en paus AVBRYTER INTE ett byte: rutan läggs ovanpå, och svarstiden står stilla så länge (Klara 2026-12-16).
 const OFFER_MS = 30000;
 function stangOffer(id, why, kod = 'fel') {
   const o = offers.get(id); if (!o) return;
-  offers.delete(id); clearTimeout(o.timer);
+  offers.delete(id); clearInterval(o.timer);
   send(o.fromWs, { type: 'tradeResult', reqId: o.reqId, res: { ok: false, why, kod } });
   send(o.toWs, { type: 'tradeStang', offerId: id, from: o.from, kod });
 }
@@ -1437,7 +1437,6 @@ wss.on('connection', ws => {
         const nej = (kod, why, extra = {}) => send(ws, { type: 'tradeResult', reqId: m.reqId, res: { ok: false, kod, why, ...extra } });
         if (!engine || !lag || !TEAMS.includes(m.to)) { nej('fel', 'bytet gick inte'); break; }
         if (!timerInt) { nej('tid', 'tiden är slut'); break; }
-        if (paused || autoPaused) { nej('paus', paused ? 'spelet är pausat' : autoPauseReason()); break; }   // paus/händelse/beslut → handel fryst
         stangOffers(o => o.fromWs === ws, 'ersatt av ny förfrågan', 'avbruten');   // ett lag har bara en förfrågan ute i taget
         const target = claims[m.to];
         const t = engine.team(lag);
@@ -1451,7 +1450,8 @@ wss.on('connection', ws => {
           nej('upptagen', 'laget svarar redan på en annan förfrågan');   // annars skriver den nya över den gamla på deras skärm
         } else if (target && target.readyState === 1) {
           const id = ++offerSeq;
-          offers.set(id, { from: lag, to: m.to, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur, reqId: m.reqId, fromWs: ws, toWs: target, timer: setTimeout(() => stangOffer(id, 'inget svar', 'svar'), OFFER_MS) });
+          let kvar = OFFER_MS;
+          offers.set(id, { from: lag, to: m.to, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur, reqId: m.reqId, fromWs: ws, toWs: target, timer: setInterval(() => { if (!paused && !autoPaused && (kvar -= 500) <= 0) stangOffer(id, 'inget svar', 'svar'); }, 500) });
           send(target, { type: 'tradeIncoming', offerId: id, from: lag, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur });
         } else {
           nej('kontakt', 'laget är inte anslutet');
@@ -1461,7 +1461,7 @@ wss.on('connection', ws => {
       case 'tradeAnswer': {
         const o = offers.get(m.offerId);
         if (!o || !engine) { if (m.accept && timerInt) send(ws, { type: 'tradeInfo', kod: 'forsent' }); break; }   // hann gå ut/avbrytas precis innan trycket
-        offers.delete(m.offerId); clearTimeout(o.timer);
+        offers.delete(m.offerId); clearInterval(o.timer);
         if (!m.accept) { send(o.fromWs, { type: 'tradeResult', reqId: o.reqId, res: { ok: false, kod: 'nej', why: 'tackade nej' } }); break; }
         // Vem saknar täckning? Båda skärmarna får veta det ("DU HAR INTE RÅD" / "OXEN HAR INTE RÅD").
         const utanRad = engine.team(o.to)[o.getCur] < o.get ? o.to : engine.team(o.from)[o.giveCur] < o.give ? o.from : null;

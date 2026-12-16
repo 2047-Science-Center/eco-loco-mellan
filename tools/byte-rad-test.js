@@ -47,10 +47,10 @@ try {
     const fore2 = JSON.stringify(b.sist('tradeStang').state.teams.map(t => [t.pengar, t.material]));
     b.send({ type: 'tradeAnswer', offerId: oid, accept: true });
     ok(await vanta(() => b.sist('tradeInfo')?.kod === 'forsent', 1000) && JSON.stringify(b.sist('tradeInfo').state.teams.map(t => [t.pengar, t.material])) === fore2, 'JA efter avbruten förfrågan → "för sent", inget byte sker');
-    await ny(1, 1, 33); a.send({ type: 'gmcmd', cmd: 'pause', on: true });
-    ok(await svar(a, 33, 'paus') && b.sist('tradeStang')?.kod === 'paus', 'paus → förfrågan avbryts på båda');
-    offer(1, 1, 34); ok(await svar(a, 34, 'paus'), 'ny förfrågan under paus → "paus"');
-    a.send({ type: 'gmcmd', cmd: 'pause', on: false }); await delay(200);
+    oid = await ny(1, 1, 33); a.send({ type: 'gmcmd', cmd: 'pause', on: true }); await delay(1200);
+    ok(a.sist('tradeResult')?.reqId !== 33 && !b.sist('tradeStang'), 'paus avbryter inte ett byte som väntar');
+    a.send({ type: 'gmcmd', cmd: 'pause', on: false }); await delay(200); b.send({ type: 'tradeAnswer', offerId: oid, accept: true });
+    ok(await vanta(() => a.sist('tradeResult').reqId === 33 && a.sist('tradeResult').res.ok, 1000), 'bytet går att godkänna efter pausen');
     const d = await bank('tundra'); await delay(200);
     a.send({ type: 'tradeOffer', to: 'tundra', give: 1, giveCur: 'pengar', get: 1, getCur: 'material', reqId: 35 }); await vanta(() => d.sist('tradeIncoming'), 1000);
     d.ws.terminate(); ok(await svar(a, 35, 'kontakt'), 'laget tappar kontakten → den som frågade får veta det direkt');

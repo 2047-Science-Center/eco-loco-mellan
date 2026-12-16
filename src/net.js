@@ -115,7 +115,7 @@ export class ServerNet {
   selectCard(tier) { return this._request({ type: 'selectCard', tier }); }
   trade(to, give, giveCur, get, getCur) {
     if (this.ws?.readyState !== 1) return Promise.resolve({ ok: false, kod: 'egenkontakt', why: 'ingen kontakt' });
-    const p = this._request({ type: 'tradeOffer', to, give, giveCur, get, getCur }, 35000);   // servern stänger själv efter 30 s; detta är säkerhetsnätet
+    const p = this._request({ type: 'tradeOffer', to, give, giveCur, get, getCur }, 300000);   // servern stänger själv efter 30 s (svarstiden fryser under händelser/paus); detta är bara säkerhetsnätet
     const id = this._reqId; this._tradeReq.add(id);
     return p.then(r => { this._tradeReq.delete(id); return r; });
   }

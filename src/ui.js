@@ -994,7 +994,7 @@ if (ONLINE) {
     if (m.offerId !== tradeinId || !$('ov-tradein').classList.contains('open')) return;
     $('ov-tradein').classList.remove('open');
     // Laget har inte tryckt på något → ingen stor ruta som dyker upp från ingenstans, bara en rad vid kartan (Klara 2026-12-16).
-    const N = teamName(m.from), rad = { avbruten: `${N} ångrade bytet`, svar: `Förfrågan från ${N} gick ut`, paus: `Bytet med ${N} avbröts`, kontakt: null }[m.kod];   // kontakt: servern skickar redan en rad
+    const N = teamName(m.from), rad = { avbruten: `${N} ångrade bytet`, svar: `Förfrågan från ${N} gick ut`, kontakt: null }[m.kod];   // kontakt: servern skickar redan en rad
     if (m.kod === 'tid') visaBytesInfo('tid'); else if (rad !== null) toast(`${ico('byt', 16)} ${rad || `Bytet med ${N} blev inte av`}`, true);
   });
   game.on('tradeInfo', m => (m.kod === 'bytt' ? showTradeResult(true, m.from, m) : visaBytesInfo(m.kod, m.from)));   // svar till den som sa JA
@@ -1394,21 +1394,16 @@ async function showTradeResult(ok, partnerId, b = { give: giveAmt, giveCur, get:
     : `<div class="rh">${ico('nej', 110)} NEJ TACK</div>`) + `</div>`;
   await visaTradeRes(ok);
 }
-// Bytet blev inte av av något annat skäl än ett nej → samma stora ruta med orsaken. `lag` = det andra laget.
+// Bytet blev inte av av något annat skäl än ett nej/för lite pengar → bara en liten rad vid kartan (Klara 2026-12-16).
 function visaBytesInfo(kod, lag) {
-  const N = lag ? teamName(lag).toUpperCase() : 'LAGET';
-  if (kod === 'tid') { toast(`${ico('byt', 16)} Tiden tog slut, bytet hann inte med`, true); return; }   // örådet tar över skärmen → bara en rad
-  if (kod === 'forsent') { toast(`${ico('byt', 16)} Förfrågan hann gå ut`, true); return; }   // bara om trycket och tidsgränsen krockar
-  const [rubrik, rad] = ({
-    svar: [`${N} SVARADE INTE`, 'Försök igen eller fråga ett annat lag.'],
-    kontakt: [`${N} ÄR INTE ANSLUTEN`, 'Försök igen strax eller fråga ett annat lag.'],
-    paus: ['BYTET AVBRÖTS', 'Något annat händer på ön. Försök igen sen.'],
-    egenkontakt: ['INGEN KONTAKT', 'Vänta lite och försök igen.'],
-  })[kod] || ['BYTET GICK INTE', 'Försök igen.'];
-  const c = $('traderes-card');
-  c.className = 'modal res r rad info';
-  c.innerHTML = `${lag ? `<span>${logoSVG(lag, 140)}</span>` : ''}<div><div class="rh">${rubrik}</div><div class="rn sm">${rad}</div></div>`;
-  return visaTradeRes(false);
+  const N = lag ? teamName(lag) : 'Laget';
+  toast(`${ico('byt', 16)} ${({
+    tid: 'Tiden tog slut, bytet hann inte med',
+    svar: `${N} svarade inte`,
+    kontakt: `${N} är inte ansluten, bytet avbröts`,
+    forsent: 'Förfrågan hann gå ut',
+    egenkontakt: 'Ingen kontakt, bytet avbröts',
+  })[kod] || 'Bytet gick inte, försök igen'}`, true);
 }
 // Någon har inte råd → samma stora röda ruta på båda skärmarna, stängs själv.
 function visaUtanRad(lag) {
@@ -1422,7 +1417,7 @@ async function visaTradeRes(ok) {
   const nr = ++_resNr;                                       // en ny ruta tar över en gammal utan att den gamlas timer stänger den
   $('ov-traderes').classList.add('open');
   audio.play(ok ? 'ui_confirm' : 'ui_close');
-  await new Promise(res => { const t = setTimeout(done, $('traderes-card').classList.contains('info') ? 3600 : 2600); function done() { clearTimeout(t); res(); } $('ov-traderes').onclick = done; });
+  await new Promise(res => { const t = setTimeout(done, 2600); function done() { clearTimeout(t); res(); } $('ov-traderes').onclick = done; });
   if (nr === _resNr) { $('ov-traderes').onclick = null; $('ov-traderes').classList.remove('open'); }
 }
 $('btn-trade-go').addEventListener('click', async () => {
@@ -1436,7 +1431,7 @@ $('btn-trade-go').addEventListener('click', async () => {
   go.disabled = false; tradeWaitUI(false);
   if (!res.ok && res.kod === 'avbruten') return;              // laget tryckte själv AVBRYT → rutan är redan stängd
   if (res.kod === 'upptagen') { audio.play('ui_close'); goKnapp(partner); return; }   // syns i knappen, rutan ligger kvar
-  // ALLA andra utgångar: bytesrutan stängs och en stor ruta säger varför (Klara 2026-12-16).
+  // ALLA andra utgångar: bytesrutan stängs direkt. Stor ruta för BYTT!, NEJ TACK och HAR INTE RÅD, annars en liten rad vid kartan.
   $('ov-trade').classList.remove('open');
   if (!res.ok) {
     const why = res.why || '';
