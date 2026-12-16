@@ -4,6 +4,7 @@
 // Balansregler: gemensamma med Mellan sedan 2026-12-16 (spec/config/shared-balance.js); övrigt i motorns DEFAULT_CONFIG.
 
 import { DELAD_BALANS_MELLAN_SKOLA } from '../shared-balance.js';
+import { DELAD_POLITIK_MELLAN_SKOLA, DELADE_ORADSTIDER_MELLAN_SKOLA } from '../shared-politics.js';
 
 export default {
   id: 'skola',
@@ -13,20 +14,13 @@ export default {
   rounds: 10,                // ~10 år ⚠ exakt antal ej fastställt
   timerSec: 180,             // ⚠ preliminär, längre byggfas för strategi
   earlyRounds: 0,
-  phases: { bygga: 180, prisutdelning: 30, politik: 60 },   // ⚠ preliminära
+  phases: { bygga: 180, prisutdelning: 30, ...DELADE_ORADSTIDER_MELLAN_SKOLA },   // bygga/pris ⚠ preliminära; Ö-rådet 40 + 20 s som Mellan
 
   // ── Beslutssystem: Ö-rådet kör POLITIK ──
-  // Beslut 2026-11-19: Skola delar den GEMENSAMMA politikbanken (spec/content/proposals.js, 15 förslag)
-  // med Mellan, men behåller tills vidare HELT SLUMPMÄSSIGT urval (inga kategorikvoter). När vi senare
-  // bygger investeringar + fler byggnader får Skola en egen 'investment'-kategori och egen fördelning.
+  // Samma politikbank och samma regler som Mellan sedan 2026-12-16 (spec/config/shared-politics.js).
   decisionSystem: 'politics',
-  politics: {
-    proposalCount: 5,                 // ⚠ preliminärt
-    selection: {
-      quotas: {},                     // tomt = rent slumpurval ur hela den giltiga banken (oförändrat beteende)
-      fillRemaining: 'random',
-    },
-  },
+  politics: DELAD_POLITIK_MELLAN_SKOLA,
+  sistaOrad: true,           // ett sista Ö-råd efter år 10, utan kröning (Mellan och Flash får sitt via kroning)
 
   // ── Balansregler: GEMENSAMMA med Mellan (beslut 2026-12-16, spec/config/shared-balance.js) ──
   // Skola behåller sina egna versionsegenskaper (spellängd, antal spelår, Resursbrist m.m.). Variantspecifika
@@ -50,6 +44,6 @@ export default {
   // ── Onboarding-standard ──
   mode: 'tutorial',
 
-  // ⚠ ATT STÄMMA AV: rundantal, fas-tider, politikurvalets kvoter, vilka avancerade mekaniker som
+  // ⚠ ATT STÄMMA AV: rundantal, fas-tider, vilka avancerade mekaniker som
   //   faktiskt ska byggas och hur slutanalysen ser ut. Se design/FLERVERSION-ARKITEKTUR.md.
 };

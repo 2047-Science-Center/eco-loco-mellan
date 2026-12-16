@@ -33,7 +33,7 @@ console.log('3) Mellan/Skola (politics): politik delas propose+vote');
   const m = phaseTimers(VARIANTS.mellan, LEG);
   ok(m.bygga === 100 && m.propose === 40 && m.vote === 20 && m.dilemma === 30, 'Mellan: bygga 100, välja förslag 40, rösta 20, spelledarbeslut 30');
   const s = phaseTimers(VARIANTS.skola, LEG);
-  ok(s.bygga === 180 && s.propose === 30 && s.vote === 30, 'Skola: bygga 180, politik 60 → 30+30');
+  ok(s.bygga === 180 && s.propose === 40 && s.vote === 20 && s.dilemma === 30, 'Skola: bygga 180, välja förslag 40, rösta 20 (som Mellan), spelledarbeslut 30');
 }
 
 console.log('4) Handel gatas av features.trade');

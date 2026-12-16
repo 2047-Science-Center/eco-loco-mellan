@@ -360,9 +360,13 @@ export class EcoLoco {
   _rollProposalChoices() {
     if (!this.S) return;
     const pol = this.cfg.politics || {};
-    const selection = { proposalCount: pol.proposalCount, ...(pol.selection || {}) };
-    const rng = this.cfg.seed != null ? makeRng((this.cfg.seed >>> 0) + this.S.round) : Math.random;
-    const isEligible = p => proposalEligible(p, { oh: this.S.oh, cfg: this.cfg });
+    // Sista Ö-rådet kan ha egen fördelning (politics.finalSelection). S.finalOrad avgör, INTE årtalet: rådet före
+    // och rådet efter sista året har samma S.round.
+    const sista = !!this.S.finalOrad;
+    const selection = { proposalCount: pol.proposalCount, ...((sista && pol.finalSelection) || pol.selection || {}) };
+    const rng = this.cfg.seed != null ? makeRng((this.cfg.seed >>> 0) + this.S.round + (sista ? 1 : 0)) : Math.random;
+    const karens = this.S.proposalKarens || [];      // lades fram i förra rådet → erbjuds inte nu
+    const isEligible = p => !karens.includes(p.id) && proposalEligible(p, { oh: this.S.oh, cfg: this.cfg });
     const { chosen, warnings } = selectProposals(PROPOSALS, selection, { isEligible, rng });
     this.S.proposalChoices = chosen;
     this.S._proposalWarnings = warnings.length ? warnings : undefined;   // för validering/logg
@@ -577,6 +581,8 @@ export class EcoLoco {
     this._emit('award', { round: this.S.round, ...this._computeAwards() });
 
     // nollställ rund-scope
+    // KARENS (politics.karens): spara det som lades fram i årets Ö-råd FÖRE nollställningen → spärrat i nästa råd.
+    if (c.politics?.karens) this.S.proposalKarens = [...this.S.usedProposals];
     this.S.gronQueued = 0; this.S.proposal = null; this.S.proposedBy = []; this.S.usedProposals = [];
     this.S.banDirtyThisRound = this.S.banDirtyNextRound; this.S.banDirtyNextRound = false;
     this.S.banAllThisRound = this.S.banAllNextRound; this.S.banAllNextRound = false;                               // 🌳 Naturreservat
@@ -592,8 +598,9 @@ export class EcoLoco {
     // (2) sista rundan: vinstvillkoret (öh ≥ threshold → rikaste vinner) är ORÖRT. Kris-grinden gäller
     //     bara MITT i spelet (runda < rounds) → ingen omspelning av själva slutrundan.
     // KRÖNING (cfg.kroning, Klara 2026-11-27): sista året får också ett ÖRÅD. Domen faller först när det
-    // beslutet är verkställt → avslutaSistaOradet(). Utan flaggan (skola/test/lokalt) oförändrat.
-    if (this.S.round >= c.rounds && c.kroning) {
+    // beslutet är verkställt → avslutaSistaOradet(). Utan flaggan (test/lokalt) oförändrat.
+    // cfg.sistaOrad slår på rådet oberoende av kröningen (Skola); utelämnat → följer kroning (Flash, Mellan).
+    if (this.S.round >= c.rounds && (c.sistaOrad ?? c.kroning)) {
       this.S.finalOrad = true;
       this.S.powerTeam = this._powerTeamForRound(this.S.round + 1);   // turordningen fortsätter ett steg
       this._rollRoundProposals();
