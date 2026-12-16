@@ -1020,8 +1020,21 @@ function forceResolve() {
   mockOpponentsAct(engine, humanIds());
   engine.endRound();
 }
+// UTANFÖR BYGGTIDEN (2026-12-16): prisutdelning, Ö-råd/dilemma och tiden mellan år har ingen byggtimer. Där får varken KLAR-tryck
+// eller anslutningsbyten utlösa ett årsslut — annars körs engine.endRound() mitt i ett pågående Ö-råd och ett helt spelår hoppas över
+// (Flash: dilemma; Mellan/Skola: politik). Samma namn/syfte som hjälpfunktionen på politik/orad (bea276b) — denna version täcker BÅDA
+// beslutssystemen; vid integration väljs den här (den innehåller politik-villkoret oförändrat).
+function utanforByggtiden() {
+  if (!engine) return false;
+  const sys = engine._decisionSystem;
+  if (sys === 'dilemma') return !!((dilemma && !dilemma.buildPhase) || cer || !timerInt);
+  if (sys === 'politics') return !timerInt;
+  return false;
+}
 function maybeResolve() {
   if (paused || resolvingNow || !started || !engine) return;
+  if (utanforByggtiden()) return;                          // prisutdelning/Ö-råd/mellan år: inget årsslut
+  if (dilemma) return;                                     // spelledarens dilemma pågår/visar resultat → endBuildDilemma kör maybeResolve när det är klart
   const p = engine.getState().proposal;
   if (p && !p.resolved) return;                            // röstning pågår
   if (liveHumanIds().every(id => klar.has(id))) { stopTimer(); forceResolve(); }
@@ -1119,6 +1132,9 @@ function endDilemma() {                               // dilemmat avgjort → å
 // gating (gmDecisionsUsed). choice = { id, kind:'dilemma'|'event' }.
 function startGmDecision(choice) {
   if (!engine || phase !== 'spel' || resolvingNow || engine.getState().over || engine.getState().finalOrad) return false;
+  // FASVALIDERING (2026-12-16): ett spelledardilemma får bara starta i byggfasen — inte under pågående Ö-råd (politik/dilemma),
+  // prisutdelning eller mellan år (ingen byggtimer). Avvisas HÄR, före motorn → dilemmat förbrukas inte och inget tillstånd ändras.
+  if (!started || politics || dilemma || cer || !timerInt) { console.warn(`[spel] beslut '${choice?.id}' avvisat: fel spelfas (${politics ? 'Ö-råd' : dilemma ? 'dilemma pågår' : cer ? 'prisutdelning' : !timerInt ? 'ingen byggfas' : 'ej startat'})`); return false; }
   const cur = engine.getState().proposal;
   if (cur && !cur.resolved) return false;            // ett beslut i taget
   const res = engine.gmOpenDecision(choice);         // dilemma → 'dilemmaOpened' (A/B) · event → 'proposalOpened' (ja/nej)
@@ -1139,6 +1155,7 @@ function endBuildDilemma() {                          // dilemmat avgjort → å
   // Återuppta BARA om spelledaren inte också pausat manuellt — annars stannar spelet pausat.
   broadcastPause();
   // Byggtimern (timerInt) tickar vidare av sig själv när autoPaused släppts (den stoppades aldrig).
+  maybeResolve();   // KLAR-tryck som gjordes under dilemmat (och väntade) får nu avsluta året
 }
 
 function startPolitics() {
@@ -1396,6 +1413,7 @@ wss.on('connection', ws => {
         break;
       }
       case 'klar': {
+        if (utanforByggtiden()) break;                // KLAR räknas bara i byggfasen (inte under prisutdelning/Ö-råd)
         if (lag && !klar.has(lag)) {
           klar.add(lag);
           broadcast({ type: 'klarUpdate', klar: [...klar], senast: lag, humans: liveHumanIds().length });
