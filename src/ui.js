@@ -843,6 +843,8 @@ function startaKroning(data, forbi = 0) {
   const gmNu = !!E()?.getState()?.gmMode;          // spelledarläge: spelledaren leder avslutningen (ingen knapp)
   visaKroning(data, {
     forbi,
+    rost: (id) => introRost(id),                     // Centralmaktens kröningsröster (båda varianter): "X år har gått", kröning/ingen
+    variant: realGame?.net?.variant?.selected,       // väljer ar_gatt_mellan/flash
     knapp: gmNu ? null : 'SPELA IGEN',
     onKort: () => { oradAktivt = false; rivRummet(); },
     // Online: slutrutan står kvar tills servern startat partiet ('start' stänger den på ALLA skärmar). Uteblir svaret
@@ -3450,15 +3452,26 @@ game.on('slutdelDone', () => run(async () => {
   $('ov-slut').classList.add('open');   // tillbaka till slutskärmen
 }));
 
-// ═══ TEST: visa kröningsceremonin direkt — spel.html?local=1&kroningtest=vinst (eller =forlust) ═══
+// ═══ TEST: visa kröningsceremonin direkt — spel.html?kroningtest=vinst (eller =forlust); &variant=flash för Flash-röst ═══
 if (params.has('kroningtest')) {
   const vinst = params.get('kroningtest') !== 'forlust';
+  const kvariant = params.get('variant') === 'flash' ? 'flash' : 'mellan';
   $('ov-start').classList.remove('open');
-  setTimeout(() => visaKroning({
-    vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar: 8,
-    placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
-    bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
-  }, { knapp: 'SPELA IGEN', onKnapp: () => location.reload() }), 300);
+  const hint = document.createElement('div');
+  hint.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#060504;color:#C9A94F;font:800 32px/1.3 Oxanium,system-ui,sans-serif;letter-spacing:2px;cursor:pointer;text-align:center';
+  hint.textContent = 'Tryck för att spela outrot ▸';
+  document.body.appendChild(hint);
+  hint.addEventListener('pointerdown', () => {   // första tryck → lås upp ljudet, annars tyst outro i webbläsaren
+    audio.unlock(); hint.textContent = '…';
+    setTimeout(() => {                           // kort paus så röstfilerna hinner laddas innan första repliken (bara i testet; i riktigt spel är de redan laddade)
+      hint.remove();
+      visaKroning({
+        vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar: kvariant === 'flash' ? 4 : 8,
+        placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
+        bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
+      }, { rost: (id) => introRost(id), variant: kvariant, knapp: 'SPELA IGEN', onKnapp: () => location.reload() });
+    }, 800);
+  }, { once: true });
 }
 
 // ═══ TEST: öppna slutdelen direkt för genomklickning — spel.html?slutdeltest=1 ═══

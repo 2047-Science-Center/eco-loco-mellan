@@ -23,7 +23,7 @@ export function kroningSteg(d) {
   const at = (t, steg, extra) => s.push({ t, steg, ...extra });
   at(0.3, 'rum');
   at(2, 'meddelande');
-  at(7, 'meddelande_bort');
+  at(8, 'meddelande_bort');                // panelen ligger kvar tills Centralmakten-rösten ("X år har gått", ~4 s) talat klart
   at(8, 'rakna');                          // öns hälsa räknas upp (5,5 s)
   at(14.1, d.vunnet ? 'overlevde' : 'foll');
   if (!d.vunnet) {

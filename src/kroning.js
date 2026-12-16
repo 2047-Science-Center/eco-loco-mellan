@@ -5,6 +5,7 @@ import { logoSVG } from './logos.js';
 import { ico } from './icons.js';
 
 const FARG = { aker: '#E0B43C', skog: '#4C9F5A', tundra: '#E0752F', stad: '#B9C0C8' };
+const LAGKEY = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };   // områdes-id → röst-/namnnyckel (Centralmakten)
 const VAGG_X = { skog: 39.6, aker: 54.4, tundra: 71, stad: 88 };   // emblemens läge (% av väggbilden)
 const AR_ORD = { 4: 'Fyra', 6: 'Sex', 8: 'Åtta', 10: 'Tio' };
 const BILDER = ['assets/kontrollrum_neutral.jpg', 'assets/kontrollrum_gron.jpg', 'assets/kontrollrum_rod.jpg', 'assets/vagg_mork.jpg',
@@ -83,7 +84,7 @@ export function visaKroning(d, opts = {}) {
 
   const steg = {
     rum: () => on('kr-rum'),
-    meddelande: () => on('kr-cm'),
+    meddelande: () => { on('kr-cm'); opts.rost?.(opts.variant === 'flash' ? 'ar_gatt_flash' : 'ar_gatt_mellan'); },   // "Åtta/Fyra år har gått. Nu avgörs öns framtid."
     meddelande_bort: () => on('kr-cm', false),
     rakna: () => { on('kr-oh'); raknaOh(5.5); },
     overlevde: () => dom(true),
@@ -99,6 +100,7 @@ export function visaKroning(d, opts = {}) {
     kvar: x => { const l = $(`kr-l-${x.lag}`); l.style.opacity = ''; l.classList.add('on', 'lead'); visaSiffra(x.lag, 1); },
     blixt: x => { vaggBort(); $('kr-flash').classList.add('go'); bild('kr-win', `assets/slut/arets-foretag-${x.lag}.png`); $('kr-win').classList.add('snabb'); on('kr-win'); },
     krona: x => {
+      opts.rost?.('kroning_' + (LAGKEY[d.vinnare] || d.vinnare));   // "Centralmakten utser härmed X till borgmästare."
       $('kr-namn').innerHTML = `<div class="n">${(vinn?.namn || '').toUpperCase()}</div><div class="s">${ico('krona', 70, { badge: false })}BORGMÄSTARE</div>`;
       on('kr-namn');
       for (let i = 0; i < 150; i++) {
@@ -107,7 +109,7 @@ export function visaKroning(d, opts = {}) {
         ov.appendChild(g);
       }
     },
-    ingen: () => on('kr-ingen'),
+    ingen: () => { on('kr-ingen'); opts.rost?.('kroning_ingen'); },   // "Ön föll. Centralmakten utser ingen borgmästare."
     dampa: () => {},                     // bara riggen
     on_dod: () => { on('kr-ingen', false); vaggBort(); bild('kr-win', 'assets/slut/on-dog.png'); on('kr-win'); },
     on_foll: () => { $('kr-namn').innerHTML = `<div class="n foll">ÖN FÖLL</div>`; on('kr-namn'); },
