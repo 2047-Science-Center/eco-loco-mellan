@@ -156,7 +156,8 @@ const httpServer = http.createServer((req, res) => {
   }
   if (p === '/') p = '/spel.html';
   const file = join(ROOT, normalize(p).replace(/^([.][.][/\\])+/, ''));
-  if (!file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) {
+  const privat = /^[/\\]*data([/\\]|$)/i.test(file.slice(ROOT.length));   // partiloggen (privata val, betalningar) får aldrig hämtas av en skärm
+  if (privat || !file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) {
     res.writeHead(404); res.end('404'); return;
   }
   if (p === '/spel.html' || p === '/src/ui.js') {   // injicera build-stämpeln i HTML OCH huvudmodulen → klientens diagnostik följer FAKTISKT laddad JS (ny HTML + gammal cachad JS avslöjas)
@@ -247,8 +248,8 @@ const CEREMONY_STEP_MS = 5000; // selfplay: tid per pris (skärm + rigg kliver i
 let resolvingNow = false;
 const PROPOSAL_COOLDOWN_MS = 2500;   // kort paus efter att ett förslag avgjorts innan nästa får läggas (hinner visa resultatet)
 // ÖRÅD-politik: efter prisutdelningen varje år får ordföranden (powerTeam, roterar) en stund att
-// lägga ETT av 5 förslag — eller 'inget förslag'. Läggs ett → röstning → konsekvenser → nästa år.
-let politics = null;                 // { stage:'propose'|'vote'|'done', left, power } eller null (ingen politikfas)
+// lägga ETT av fyra förslag. Läggs ett → röstning → konsekvenser → nästa år. Inget i tid → meddelande → nästa år.
+let politics = null;                 // rådets serverläge, se startPolitics. null = ingen politikfas
 let politicsTimer = null, botOrdforandeTimer = null;
 // DILEMMA-Ö-råd (Slice 4): när versionens decisionSystem='dilemma' (Flash) körs ett auto-draget
 // dilemma i stället för politik. { stage:'vote'|'done', left } eller null.
@@ -700,9 +701,10 @@ function newEngine() {
   // (startAutoCeremony). 'award' broadcastas INTE rått längre; ceremonin bär vinnarna.
   engine.on('award', p => { lastAwards = p; });
   // ÖRÅD-politik: ordföranden lade → gå till röstning; förslag avgjort → visa resultat ~2,5 s, sedan nästa år.
-  engine.on('proposalOpened', () => politicsToVote());
-  engine.on('proposalResolved', () => {
-    if (politics) { politics.stage = 'done'; clearTimeout(politicsTimer); setTimeout(endPolitics, POLITICS_OUTRO_MS); }   // resultat-popup (~4 s) + ÅR-banderoll (~5 s) hinner spelas innan byggtimern startar
+  engine.on('proposalOpened', p => { if (p.type !== 'event') politicsToVote(p); });
+  engine.on('proposalSettled', p => oradUppgorelse(p));   // FÖRE proposalResolved. Relä-broadcastas ALDRIG (privat per lag)
+  engine.on('proposalResolved', p => {
+    if (politics && p.type !== 'event') { politics.stage = 'done'; politics.resultat = p; clearTimeout(politicsTimer); politicsTimer = politikVanta(POLITICS_OUTRO_MS, endPolitics); }   // resultat-popup (~4 s) + ÅR-banderoll (~5 s) hinner spelas innan byggtimern startar
     else if (dilemma) { dilemma.stage = 'done'; clearTimeout(dilemmaTimer); setTimeout(dilemma.buildPhase ? endBuildDilemma : endDilemma, dilemma.buildPhase ? 5000 : 2500); }   // rost avgjord: GM byggfas → återuppta EFTER skärmens resultat (5 s, Klara 2026-12-09) · Flash Ö-råd → året
   });
   // Dilemma avgjort → visa resultatet, sedan: Ö-råd (Flash) → året · byggfas (GM) → återuppta.
@@ -746,6 +748,7 @@ function newEngine() {
     stopTimer();
     // Kröningen: pågår ingen prisceremoni (t.ex. efter sista örådet) startar den nu; annars via fireFinale.
     if (engine.cfg.kroning && !cer) { clearTimeout(yearT); yearT = setTimeout(startKroning, 1500); }
+    else if (!engine.cfg.kroning && !cer) avslutaUtanKroning();   // Skola: domen föll efter sista örådet, inte under prisutdelningen
   });
   // Sista året: ingen ny runda — prisutdelningen följs av ett sista öråd (utan pris → örådet direkt).
   engine.on('finalOrad', p => {
@@ -866,6 +869,7 @@ function setPaused(on) {
   broadcastPause();
   riggSend('ecoloco/rigg/paus', paused ? 1 : 0);
   console.log(`[spel] paus = ${paused}`);
+  if (!paused && politics?.stage === 'vote') checkBotVotes();   // en skärm kan ha tappats under pausen
 }
 
 // Prisutdelning: visa full rundtid men låt den stå stilla tills alla levande människor
@@ -937,6 +941,15 @@ function avslutaSistaOradet(vantan = 1200) {
   clearTimeout(yearT);
   yearT = setTimeout(() => { if (engine?.getState()?.finalOrad) engine.avslutaSistaOradet(); }, vantan);
 }
+// SKOLA (inget kroning): sista örådet är klart och ingen prisutdelning pågår → samma avslut som efter en sista prisutdelning
+// (advanceCeremony): riggen mörk, skärmarna visar slutskärmen på awardDone{over}, sedan riggens slutsignal.
+function avslutaUtanKroning() {
+  if (finaleSent) return;
+  stopTimer();
+  rigg?.endAwards(true);
+  broadcast({ type: 'event', event: 'awardDone', payload: { over: true } });
+  fireFinale();
+}
 function fireFinale() {
   if (engine?.cfg?.kroning) { startKroning(); return; }
   if (finaleSent || !lastGameEnd) return;
@@ -988,13 +1001,16 @@ function checkBotVotes() {
   if (!started || !engine) return;   // efter omstart-till-lobby finns ingen motor
   const p = engine.getState().proposal;
   if (!p || p.resolved) return;
+  if (politics && paused) return;            // rådet står still under paus (setPaused kör igen när pausen släpps)
   const waiting = liveHumanIds().filter(id => p.votes[id] === undefined);
   if (waiting.length === 0) mockOpponentsVote(engine, humanIds());
 }
 function forceOpenVotes() {
   const p = engine.getState().proposal;
   if (!p || p.resolved) return;
-  humanIds().forEach(id => { if (p.votes[id] === undefined) engine.vote(id, false); });
+  const uteblivna = humanIds().filter(id => p.votes[id] === undefined);
+  if (politics) uteblivna.forEach(id => { politics.kalla[id] = 'tid'; });   // loggen: NEJ för att tiden gick ut (sätts före rösten, den sista avgör direkt)
+  uteblivna.forEach(id => engine.vote(id, false));
   mockOpponentsVote(engine, humanIds());
 }
 
@@ -1019,8 +1035,11 @@ function forceResolve() {
   mockOpponentsAct(engine, humanIds());
   engine.endRound();
 }
+// Mellan/Skola: bokslut och AVSLUTA ÅR hör till byggtiden (byggtimern går). Utan spärren löstes ett helt år tyst om sista
+// skärmen tappade kontakten, eller alla tryckte AVSLUTA, mitt i örådet. Flash (dilemman) är oförändrad.
+function utanforByggtiden() { return engine?._decisionSystem === 'politics' && !timerInt; }
 function maybeResolve() {
-  if (paused || resolvingNow || !started || !engine) return;
+  if (paused || resolvingNow || !started || !engine || utanforByggtiden()) return;
   const p = engine.getState().proposal;
   if (p && !p.resolved) return;                            // röstning pågår
   if (liveHumanIds().every(id => klar.has(id))) { stopTimer(); forceResolve(); }
@@ -1053,8 +1072,8 @@ function maybeBotProposal() {
 
 // ═══════════ ÖRÅD-politik (server-auktoritativ fas efter prisutdelningen) ═══════════
 // Motorn står på det NYA året (roundStart har redan fyrat under ceremonin), så powerTeam +
-// S.extraProposals (5 förslag) är satta. Ordföranden får PROPOSE_SECS att lägga ETT förslag
-// eller 'inget förslag'; läggs ett → VOTE_SECS röstning → konsekvenser → året startar.
+// S.proposalChoices (fyra förslag) är satta. Ordföranden får proposeSec() att lägga ETT förslag;
+// läggs ett → VOTE_SECS röstning → konsekvenser → året startar.
 // Ö-råds-dispatcher: versionens beslutssystem avgör. Inga versions-specialfall utanför detta val.
 function startOrad() {
   if (engine && engine._decisionSystem === 'dilemma') startDilemma();
@@ -1140,45 +1159,79 @@ function endBuildDilemma() {                          // dilemmat avgjort → å
   // Byggtimern (timerInt) tickar vidare av sig själv när autoPaused släppts (den stoppades aldrig).
 }
 
+// `politics` = rådets hela serverläge (null = inget politiskt råd). Skickas aldrig som helhet till någon skärm.
+//   stage     'propose' → 'vote' → 'done' (avgjort), eller 'propose' → 'timeout' (inget förslag)
+//   markerat  ordförandens markerade kort (bara logg + ordförandens egen omladdning)
+//   kalla     lag → 'manniska' | 'tid' (saknas = bot) · uppgorelse = motorns proposalSettled (PRIVAT per lag)
 function startPolitics() {
   const S = engine?.getState();
   if (!S || S.over) { startTimer(); return; }
   const power = S.powerTeam || TEAMS[0];
-  politics = { stage: 'propose', left: proposeSec(), power };
+  const sista = !!S.finalOrad, nr = sista ? S.round : S.round - 1;   // rådet efter år N = råd N
+  politics = { stage: 'propose', left: proposeSec(), power, nr, sista, intro: true, markerat: null, kalla: {}, resultat: null, uppgorelse: null, utanForslag: null };
+  session?.logEvent('oradStart', { nr, sista, ordforande: power, ordforandeTyp: claims[power] === 'bot' ? 'bot' : 'manniska',
+    erbjudna: engine.allowedProposals(), karens: [...(S.proposalKarens || [])], oh: S.oh, varningar: S._proposalWarnings || [] });
   broadcast({ type: 'event', event: 'politicsStart', payload: { power, stage: 'propose', left: proposeSec() } });
-  if (claims[power] === 'bot') { clearTimeout(botOrdforandeTimer); botOrdforandeTimer = setTimeout(() => botOrdforandeLay(power), 12000); }
+  if (claims[power] === 'bot') { clearTimeout(botOrdforandeTimer); botOrdforandeTimer = politikVanta(12000, () => botOrdforandeLay(power)); }
   // Skärmarna spelar "X HAR ORDET"-intron (~5 s) innan förslagsväljaren öppnas → nedräkningen (PROPOSE_SECS) startar FÖRST
   // efter introt, så ordföranden får hela tiden. (Klara 2026-11-23). politicsTimer rensas av endPolitics/reset som vanligt.
   clearTimeout(politicsTimer);
-  politicsTimer = setTimeout(tickPolitics, POLITICS_INTRO_MS);
+  politicsTimer = politikVanta(POLITICS_INTRO_MS, () => { politics.intro = false; tickPolitics(); });
+}
+// Väntan inom ETT råd: står still under paus och dör med rådet (omstart/nytt parti byter ut `politics`) → kan aldrig
+// träffa ett senare råd. Returnerar ett id som clearTimeout tar.
+function politikVanta(ms, fn) {
+  const mitt = politics; let kvar = ms, forra = Date.now();
+  const id = setInterval(() => {
+    const nu = Date.now(), gick = nu - forra; forra = nu;
+    if (politics !== mitt) { clearInterval(id); return; }
+    if (paused || (kvar -= gick) > 0) return;
+    clearInterval(id); fn();
+  }, 100);
+  return id;
 }
 function tickPolitics() {
   clearTimeout(politicsTimer);
+  const mitt = politics;
   politicsTimer = setTimeout(() => {
-    if (!politics) return;
+    if (!politics || politics !== mitt) return;
     if (paused) { tickPolitics(); return; }                 // paus fryser nedräkningen
     politics.left--;
     broadcast({ type: 'politicsTimer', stage: politics.stage, left: politics.left });
     if (politics.left <= 0) {
-      if (politics.stage === 'propose') endPolitics();       // tiden ute utan förslag → inget förslag → nästa år
+      if (politics.stage === 'propose') oradUtanForslag('tid');   // tiden ute utan förslag → meddelande till alla → nästa år
       else forceOpenVotes();                                 // röst-tiden ute → tvinga → proposalResolved → endPolitics
       return;
     }
     tickPolitics();
   }, 1000);
 }
-function politicsToVote() {                                   // ordföranden lade ett förslag (proposalOpened)
+function politicsToVote(p) {                                  // ordföranden lade ett förslag (proposalOpened)
   if (!politics || politics.stage !== 'propose') return;
   clearTimeout(botOrdforandeTimer);
-  politics.stage = 'vote'; politics.left = voteSec();
+  session?.logEvent('forslagFramlagt', { nr: politics.nr, lag: p.by, forslag: p.type, avBot: claims[p.by] === 'bot', sek: proposeSec() - politics.left });
+  politics.stage = 'vote'; politics.intro = false; politics.left = voteSec();
   broadcast({ type: 'politicsTimer', stage: 'vote', left: voteSec() });
+  tickPolitics();                                             // röst-tiden räknas från nu (en full första sekund)
 }
-function endPolitics() {                                      // inget förslag / skip / förslag avgjort → året börjar
+// INGET FÖRSLAG I TID (Klara 2026-12-16): ingen omröstning, effekt eller karens. Alla skärmar får samma meddelande.
+// Sätter stage direkt → ett klick som kommer i samma ögonblick nekas.
+const UTAN_FORSLAG = { rubrik: 'INGET FÖRSLAG ANTOGS', text: 'Ordföranden lade inte fram något förslag i tid. Ö-rådet avslutas utan beslut.' };
+function oradUtanForslag(orsak) {
+  if (!politics || politics.stage !== 'propose') return;
+  clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer);
+  politics.stage = 'timeout'; politics.intro = false; politics.left = 0;
+  politics.utanForslag = { ...UTAN_FORSLAG, power: politics.power };
+  session?.logEvent('oradUtanForslag', { nr: politics.nr, orsak, ordforande: politics.power, markerat: politics.markerat });
+  broadcast({ type: 'event', event: 'oradUtanForslag', payload: politics.utanForslag });
+  politicsTimer = politikVanta(POLITICS_OUTRO_MS, endPolitics);
+}
+function endPolitics() {                                      // inget förslag / förslag avgjort → året börjar
   if (!politics) return;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null;
   const sista = !!engine?.getState()?.finalOrad;
   broadcast({ type: 'event', event: 'politicsDone', payload: { slut: sista } });
-  if (sista) return avslutaSistaOradet();           // sista året → direkt till kröningen
+  if (sista) return avslutaSistaOradet();           // sista året → direkt till kröningen (Skola: till slutskärmen)
   // Skärmarna visar "ÅR N"-banderollen i kontrollrummet (~5 s) → byggtimern startar efter den (som i Flash/dilemma).
   clearTimeout(yearT);
   if (engine && !engine.getState().over) yearT = setTimeout(() => { if (engine && !engine.getState().over) startTimer(); }, DILEMMA_YEAR_MS);
@@ -1187,13 +1240,56 @@ function botOrdforandeLay(power) {                            // bot-ordförande
   if (!politics || politics.stage !== 'propose' || claims[power] !== 'bot') return;
   const S = engine.getState();
   const type = botPickProposal(engine.allowedProposals(), S.oh);   // ur de faktiskt tillåtna — inga hårdkodade id:n
-  if (!type) { endPolitics(); return; }                            // inget att lägga → inget förslag i år
+  if (!type) { oradUtanForslag('bot'); return; }                   // inget att lägga → samma meddelande som när tiden går ut
   const before = engine.getState().proposal;
   engine.openProposal(type, power);
-  if (engine.getState().proposal === before) { endPolitics(); return; }   // nekades → inget förslag
+  if (engine.getState().proposal === before) { oradUtanForslag('bot'); return; }   // nekades → inget förslag
   engine.vote(power, true);
   broadcast({ type: 'voteUpdate' });
   checkBotVotes();
+}
+// Varför en handling i rådet inte gäller just nu (null = den gäller). Servern är ensam domare: rätt fas, ingen paus,
+// och skärmen måste fortfarande äga laget (en bot kan ha tagit över).
+function oradHinder(ws, lag, stage) {
+  if (!engine || !lag || claims[lag] !== ws) return 'lag';
+  if (!politics || politics.stage !== stage || resolvingNow) return 'fas';
+  if (paused) return 'paus';
+  if (stage === 'propose' && lag !== politics.power) return 'ordforande';
+  return null;
+}
+function nekaOrad(ws, vad, orsak, lag) {                      // svar BARA till skärmen som tryckte + en rad i loggen
+  send(ws, { type: 'event', event: 'oradNekad', payload: { vad, orsak } });
+  session?.logEvent('oradNekad', { nr: politics?.nr ?? null, lag: lag ?? null, vad, orsak });
+}
+// UPPGÖRELSEN är privat: varje lag får bara sin EGEN rad, på sin egen anslutning. Får aldrig läggas i motorns state,
+// broadcastas eller skickas till åskådare/spelledarpult.
+function sendBetalning(lag) {
+  const u = politics?.uppgorelse, t = u?.teams.find(x => x.teamId === lag), ws = claims[lag];
+  if (!t || !ws || ws === 'bot') return;
+  const sum = r => r.pengar + r.material;
+  if (!sum(t.begart) && !sum(t.fatt)) return;                 // laget varken betalade eller fick något
+  // saknades: vilken angiven resurs som inte räckte ('allt' = laget betalade allt det hade) → notisens text
+  const saknades = sum(t.betalt) < sum(t.begart) ? 'allt' : t.betalt.pengar < t.begart.pengar ? 'pengar' : t.betalt.material < t.begart.material ? 'material' : null;
+  send(ws, { type: 'event', event: 'oradBetalning', payload: { type: u.type, begart: t.begart, betalt: t.betalt, fatt: t.fatt, saknades } });
+}
+function oradUppgorelse(u) {
+  if (!politics) return;
+  politics.uppgorelse = u;
+  const S = engine.getState(), votes = S.proposal?.votes || {};
+  session?.logEvent('oradAvgjort', { nr: politics.nr, forslag: u.type, utfall: u.passed ? 'antaget' : u.misslyckat ? 'misslyckat' : 'foll', ja: u.yesCount,
+    roster: Object.fromEntries(TEAMS.map(id => [id, { ja: !!votes[id], kalla: politics.kalla[id] || 'bot' }])),
+    lag: u.teams, ohDelta: u.ohDelta, oh: S.oh, karensNasta: politics.sista ? [] : [...(S.usedProposals || [])] });
+  TEAMS.forEach(sendBetalning);
+}
+// OMLADDAD / ÅTERANSLUTEN SKÄRM MITT I RÅDET: skickar var rådet är NU. Läser bara — startar inga timers och rör inte motorn.
+// Det privata (markerat kort, egen betalning) går bara till laget det gäller.
+function resumeOrad(ws) {
+  if (!started || !politics || !engine) return;
+  const p = politics, lag = ws._lag && claims[ws._lag] === ws ? ws._lag : null, pv = engine.getState().proposal;
+  send(ws, { type: 'event', event: 'oradLage', payload: { stage: p.stage, intro: p.intro, left: p.left, power: p.power, nr: p.nr, sista: p.sista,
+    rostat: !!(lag && (p.stage === 'vote' || p.stage === 'done') && pv?.votes[lag] !== undefined),
+    markerat: lag === p.power && p.stage === 'propose' ? p.markerat : null, resultat: p.resultat, utanForslag: p.utanForslag } });
+  if (lag) sendBetalning(lag);
 }
 
 // Bot-svar på byteserbjudande (samma logik som mock-läget i ui.js)
@@ -1319,6 +1415,9 @@ wss.on('connection', ws => {
         if (phase === 'slutdel' && slutdel && slutdel.i >= 0 && slutdel.i < slutdel.steps.length) sendSlutdelStep(ws);
         // Sent ansluten / omladdad sida mitt i prisutdelningen → landa på det pris rummet visar nu.
         if (started && cer) resumeAwards(ws);
+        resumeOrad(ws);   // mitt i örådet → rådets läge nu (ingen timer startas om)
+        // Skolas slutskärm (inget kroning): omladdad skärm får slutet igen.
+        if (finaleSent && !kron && phase === 'spel' && lastGameEnd) { send(ws, { type: 'event', event: 'gameEnd', payload: lastGameEnd }); send(ws, { type: 'event', event: 'awardDone', payload: { over: true } }); }
         // Sent ansluten under/efter kröningen → samma ceremoni (efter några sekunder direkt till slutrutan).
         if (kron && phase !== 'slutdel') send(ws, { type: 'event', event: 'kroning', payload: { data: kron.data, forbi: (Date.now() - kron.start) / 1000 } });
         // (trailern triggas nu av STARTA-knappen/fönstret, inte av anslutning — se playTrailer + klientens startEfterTrailer)
@@ -1335,6 +1434,7 @@ wss.on('connection', ws => {
         }
         send(ws, { type: 'claimAck', lag: ws._lag ?? null });
         broadcast(lobbyMsg());
+        if (free) resumeOrad(ws);   // tog (tillbaka) laget mitt i örådet
         // (trailern triggas nu av STARTA-knappen, inte av anslutning)
         break;
       }
@@ -1395,7 +1495,7 @@ wss.on('connection', ws => {
         break;
       }
       case 'klar': {
-        if (lag && !klar.has(lag)) {
+        if (lag && !klar.has(lag) && !(started && utanforByggtiden())) {
           klar.add(lag);
           broadcast({ type: 'klarUpdate', klar: [...klar], senast: lag, humans: liveHumanIds().length });
           maybeResolve();   // alla mänskliga lag klara → bokslutet körs direkt, timern väntas inte ut
@@ -1414,27 +1514,33 @@ wss.on('connection', ws => {
         break;
       }
       case 'openProposal': {
-        // ETT FÖRSLAG PER LAG/RUNDA: blockera bara om ett förslag är OAVGJORT just nu (inte om det
-        // senaste redan avgjorts). Motorn nekar lag som redan lagt sitt förslag denna runda.
-        if (!engine || !lag || resolvingNow) break;   // ingen motor → ignorera
-        const pp = engine.getState().proposal;
-        if ((pp && !pp.resolved) || Date.now() < proposalCooldownUntil) break;
+        // Bara ordföranden, bara under förslagstiden. Andra trycket på samma knapp och klick efter tiden nekas här.
+        const hinder = oradHinder(ws, lag, 'propose');
+        if (hinder) { nekaOrad(ws, 'forslag', hinder, lag); break; }
         const before = engine.getState().proposal;
+        politics.kalla[lag] = 'manniska';
         engine.openProposal(m.ptype, lag);
-        if (engine.getState().proposal === before) break;   // motorn nekade (redan lagt / ej tillåtet)
+        if (engine.getState().proposal === before) { nekaOrad(ws, 'forslag', 'ogiltigt', lag); break; }   // motorn nekade (ej erbjudet)
         engine.vote(lag, true);
         broadcast({ type: 'voteUpdate' });
         checkBotVotes();
         break;
       }
-      case 'politicsSkip': {   // ÖRÅD: ordföranden valde INGET FÖRSLAG → hoppa direkt till nästa år
-        if (politics && politics.stage === 'propose' && lag === politics.power) endPolitics();
+      case 'markeraForslag': {   // ordföranden markerar ett kort: bara till loggen (och egen omladdning), aldrig till de andra
+        if (oradHinder(ws, lag, 'propose') || !engine.allowedProposals().includes(m.ptype) || politics.markerat === m.ptype) break;
+        politics.markerat = m.ptype;
+        session?.logEvent('forslagMarkerat', { nr: politics.nr, lag, forslag: m.ptype, sek: proposeSec() - politics.left });
         break;
       }
       case 'vote': {
         if (!engine || !lag) break;
         const pv = engine.getState().proposal;
         const isDil = pv && pv.kind === 'dilemma';
+        if (pv ? !isDil && pv.type !== 'event' : politics) {   // politiskt förslag: en röst per lag, under rösttiden. Dilemman/erbjudanden oförändrade.
+          const hinder = oradHinder(ws, lag, 'vote') || (pv?.votes[lag] !== undefined ? 'rostat' : typeof m.yes !== 'boolean' ? 'ogiltigt' : null);
+          if (hinder) { nekaOrad(ws, 'rost', hinder, lag); break; }
+          politics.kalla[lag] = 'manniska';
+        }
         engine.vote(lag, isDil ? (m.choice === 'B' ? 'B' : 'A') : !!m.yes);   // dilemma: A/B · politik/event: ja/nej
         broadcast({ type: 'voteUpdate' });
         checkBotVotes();

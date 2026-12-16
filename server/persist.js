@@ -34,11 +34,19 @@ export function newSession(root, { config, gmMode = false, version = 'A', claims
     let line;
     try { line = JSON.stringify({ schema: 1, sessionId, ts: Date.now(), type, payload }) + '\n'; }
     catch { return; }   // ocirkulerbar payload → hoppa raden hellre än att krascha
-    appendFile(file, line, err => {
+    ko.push(line); skriv();
+  };
+  // Ett skrivanrop i taget, i ordning. Parallella appendFile kunde kasta om rader som loggades i samma ögonblick.
+  const ko = []; let skriver = false;
+  const skriv = () => {
+    if (skriver || !ko.length) return;
+    skriver = true;
+    appendFile(file, ko.splice(0).join(''), err => {
       if (err && !warned) {
         warned = true;
         console.warn(`[persist] skrivning misslyckades (${err.code || err.message}) — ${file} blir ofullständig`);
       }
+      skriver = false; skriv();
     });
   };
 
