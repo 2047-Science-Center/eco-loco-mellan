@@ -123,7 +123,6 @@ export class ServerNet {
   tradeAnswer(offerId, accept) { this._send({ type: 'tradeAnswer', offerId, accept }); }
   openProposal(ptype) { this._send({ type: 'openProposal', ptype }); }
   markeraForslag(ptype) { this._send({ type: 'markeraForslag', ptype }); }   // ÖRÅD: ordföranden markerade ett kort (bara serverns logg)
-  politicsSkip() {}   // ÖRÅD: INGET FÖRSLAG finns inte längre på servern. Tas bort tillsammans med knappen i ui.js (steg 4)
   vote(v) { this._send(typeof v === 'string' ? { type: 'vote', choice: v } : { type: 'vote', yes: v }); }   // ja/nej (bool) ELLER dilemma A/B (sträng)
   klar() { this._send({ type: 'klar' }); }
   awardsKlara() { this._send({ type: 'awardsKlara' }); }

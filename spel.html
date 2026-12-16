@@ -589,8 +589,10 @@
   .votestat .d.ja, .votestat .d.nej { animation: vpop .45s; }
   @keyframes vpop { 0% { transform: scale(.4); } 70% { transform: scale(1.35); } 100% { transform: scale(1); } }
   /* Förslagsväljaren: valt kort markeras (guldkant), de andra tonas ner innan omröstningen öppnas */
-  #ov-choose .propcard { transition: all .45s ease; }
+  #ov-choose .propcard { transition: all .12s ease; }   /* markeringen byter direkt */
+  #ov-choose .propcard.pick, #ov-choose .propcard.fade { transition-duration: .45s; }
   #ov-choose .propcard.vald { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold) inset, 0 0 24px rgba(201,169,79,.3); }   /* markerat, ännu inte lagt */
+  #ov-choose .propcard.vald b:first-child::after { content: 'VALT'; margin-left: 14px; padding: 2px 12px; border-radius: 999px; background: var(--gold); color: #14110b; font-size: 18px; letter-spacing: 2px; vertical-align: 3px; }
   #btn-choose-ok:disabled { opacity: .3; filter: grayscale(.8); cursor: default; }
   #ov-choose .propcard.pick { border-color: var(--gold); box-shadow: 0 0 30px rgba(201,169,79,.35); transform: scale(1.02); opacity: 1; filter: none; }
   #ov-choose .propcard.fade { opacity: .25; filter: grayscale(.8); }
@@ -601,7 +603,7 @@
   #ov-result.gm { background: rgba(8,7,5,.45); }   /* spelledarens dilemma: resultatet ovanpå ön (som #ov-dilemma.gm) */
   #ov-result .rp { width: 1000px; padding: 34px 44px; border: 4px solid var(--acc); border-radius: 26px; background: linear-gradient(90deg, rgba(14,12,8,.97), rgba(24,21,15,.96)); box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 60px color-mix(in srgb, var(--acc) 30%, transparent); display: flex; flex-direction: column; gap: 26px; align-items: center; animation: rp-in .5s cubic-bezier(.2,.9,.25,1) both; }
   #ov-result .rp.ok { --acc: var(--led-green); } #ov-result .rp.no { --acc: var(--led-red); }
-  #ov-result .rtop { display: flex; align-items: center; gap: 34px; width: 100%; } #ov-result .ri { display: flex; } #ov-result .rm { flex: 1; }
+  #ov-result .rtop { display: flex; align-items: center; gap: 34px; width: 100%; } #ov-result .ri { display: flex; } #ov-result .rm { flex: 1; min-width: 0; }
   #ov-result .rl { font-size: 30px; letter-spacing: 3px; color: var(--dim); font-weight: 700; text-transform: uppercase; }
   #ov-result .rs { display: flex; align-items: center; gap: 18px; white-space: nowrap; font-size: 64px; font-weight: 800; color: var(--acc); line-height: 1.05; animation: rp-slam .5s .5s cubic-bezier(.2,1.4,.4,1) both; }
   #ov-result .rn { font-family: var(--font-num); font-weight: 700; font-size: 100px; color: var(--acc); } #ov-result .rn span { font-size: 46px; color: var(--dim); margin-left: 8px; }
@@ -613,6 +615,14 @@
   @keyframes rp-in { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: none; } }
   @keyframes rp-slam { from { opacity: 0; transform: scale(1.5) rotate(-4deg); } to { opacity: 1; transform: none; } }
   @keyframes rp-pop { 0% { opacity: 0; transform: scale(.5); } 70% { transform: scale(1.1); } 100% { opacity: 1; transform: scale(1); } }
+  #ov-result .rs.lang { font-size: 50px; white-space: normal; }   /* AVTALET MISSLYCKADES, INGET FÖRSLAG ANTOGS */
+  #ov-result .rorsak { font-size: 30px; font-weight: 700; line-height: 1.35; margin-top: 10px; color: var(--text); }
+  /* Företagets EGEN betalning (kommer bara till den här skärmen) */
+  #ov-result .rpriv { display: flex; align-items: center; gap: 24px; width: 100%; box-sizing: border-box; border-top: 3px solid var(--edge); padding-top: 22px; animation: rp-in .5s .3s ease both; }
+  #ov-result .rpriv .t { flex: 1; min-width: 0; font-size: 28px; font-weight: 700; line-height: 1.3; }
+  #ov-result .rpriv .s { display: flex; flex-direction: column; gap: 8px; }
+  #ov-result .rpriv .s div { display: flex; align-items: center; justify-content: flex-end; gap: 10px; white-space: nowrap; font-size: 24px; color: var(--dim); font-weight: 700; }
+  #ov-result .rpriv .s b { font-family: var(--font-num); font-size: 42px; margin-left: 10px; } #ov-result .rpriv .up { color: var(--led-green); } #ov-result .rpriv .down { color: var(--led-red); }
   /* ÅR-banderoll i kontrollrummet, "tillbaka till ön" */
   #ov-year { background: transparent; }
   #ov-year .yr { display: flex; align-items: center; gap: 30px; padding: 34px 60px; border: 3px solid var(--gold); border-radius: 26px; background: linear-gradient(90deg, rgba(14,12,8,.97), rgba(24,21,15,.96)); box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 50px rgba(201,169,79,.26); animation: rp-in .5s cubic-bezier(.2,.9,.25,1) both; }
@@ -1196,10 +1206,10 @@
   <div id="room-bg"></div>
   <div class="overlay" id="ov-choose"><div class="modal" style="width:840px">
     <h2 id="choose-title"><span data-ico="rosta" data-sz="30"></span> LÄGG ETT FÖRSLAG</h2>
-    <div class="sub" id="choose-sub">Ett förslag per år — alla lag röstar, 3 av 4 JA krävs</div>
+    <div class="sub" id="choose-sub"></div>
     <div class="politimer" id="choose-timer"></div>
     <div id="proplist"></div>
-    <div class="votebtns"><button class="ja" id="btn-choose-ok" disabled>LÄGG FÖRSLAGET</button><button class="nej" id="btn-choose-inget">INGET FÖRSLAG</button></div>
+    <div class="votebtns"><button class="ja" id="btn-choose-ok" disabled>LÄGG FRAM VALT FÖRSLAG</button></div>
   </div></div>
 
   <!-- Röstning -->

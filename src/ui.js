@@ -149,7 +149,7 @@ async function makeOnline() {
     selectCard: t => net.selectCard(t),
     trade: (to, give, gc, get, gc2) => net.trade(to, give, gc, get, gc2),
     openProposal: t => net.openProposal(t),
-    politicsSkip: () => net.politicsSkip(),
+    markeraForslag: t => net.markeraForslag(t),
     vote: y => net.vote(y),
     klar: () => net.klar(),
     awardsKlara: () => net.awardsKlara(),
@@ -177,7 +177,7 @@ function makeProxy() {
                'event', 'eventClosed', 'reloadClients', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
                'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'tradeInfo', 'notis',
                'botTakeover', 'disconnected', 'reconnected', 'paused',
-               'politicsStart', 'politicsDone', 'politicsTimer',
+               'politicsStart', 'politicsDone', 'politicsTimer', 'oradUtanForslag', 'oradNekad', 'oradBetalning', 'oradLage',
                'trailer', 'trailerDone',
                'startWindow', 'startGo', 'startWindowCancel', 'tilllobby',
                'slutdelStart', 'slutdelQuestion', 'slutdelReveal', 'slutdelDist', 'slutdelDone', 'kroning', 'finalOrad'];
@@ -199,7 +199,7 @@ function makeProxy() {
     selectCard: (...a) => cur.selectCard(...a),
     trade: (...a) => cur.trade(...a),
     openProposal: (...a) => cur.openProposal(...a),
-    politicsSkip: (...a) => cur.politicsSkip?.(...a),
+    markeraForslag: (...a) => cur.markeraForslag?.(...a),
     vote: (...a) => cur.vote(...a),
     klar: (...a) => cur.klar(...a),
     awardsKlara: (...a) => cur.awardsKlara?.(...a),
@@ -907,18 +907,72 @@ game.on('proposalResolved', p => run(async () => {
   renderVoteState();
   $('vote-btns').style.display = 'none';
   await delay(900);
+  await visaOradResultat(p, 4200);
+}));
+// Resultatrutan för ett politiskt förslag: GICK IGENOM / FÖLL, eller misslyckat när fyra röstat JA på något som kräver exakt tre.
+async function visaOradResultat(p, ms) {
   const def = propDefs().find(d => d.type === p.type);
   const teams = E().getState().teams;
   const ic = ICON_IDS.includes(p.type) ? ico(p.type, 120) : (def?.pic || '');
+  const ex = EXAKT_TRE[p.type];
+  const rubrik = p.passed ? 'GICK IGENOM' : p.misslyckat && ex ? ex[0] : 'FÖLL';
+  const orsak = p.passed ? '' : p.misslyckat && ex ? `Alla fyra röstade JA. ${ex[1]} kräver exakt tre.` : ex ? `${ex[1]} kräver exakt tre JA.` : 'Det krävs minst tre JA.';
+  $('ov-result').dataset.forslag = p.type;
   $('ov-result').innerHTML = `<div class="rp ${p.passed ? 'ok' : 'no'}"><div class="rtop"><span class="ri">${ic}</span>`
-    + `<div class="rm"><div class="rl">${def?.rubrik || p.event?.rubrik || 'Förslag'}</div><div class="rs">${ico(p.passed ? 'ja' : 'nej', 64)} ${p.passed ? 'GICK IGENOM' : 'FÖLL'}</div></div>`
+    + `<div class="rm"><div class="rl">${def?.rubrik || p.event?.rubrik || 'Förslag'}</div><div class="rs${p.misslyckat ? ' lang' : ''}">${p.misslyckat ? '' : ico(p.passed ? 'ja' : 'nej', 64)} ${rubrik}</div>${orsak ? `<div class="rorsak">${orsak}</div>` : ''}</div>`
     + `<div class="rn">${p.yesCount}<span>/ ${teams.length}</span></div></div>`
     + `<div class="rv">${teams.map((t, i) => { const ja = p.votes?.[t.id] === true; return `<span class="vtm" style="animation-delay:${(1 + i * .18).toFixed(2)}s"><i class="c ${ja ? 'ja' : 'nej'}">${ico(ja ? 'ja' : 'nej', 52)}</i><em>${t.namn}${t.id === game.me ? ' (du)' : ''}</em></span>`; }).join('')}</div></div>`;
   $('ov-result').classList.remove('gm'); $('ov-result').classList.add('open');   // politik = alltid i kontrollrummet
   $('ov-vote').classList.remove('open'); voteOpenFor = null; renderMe(); renderTeams(); renderRegs();
-  await delay(4200);
+  visaMinBetalning();
+  await delay(ms);
+  $('ov-result').classList.remove('open'); $('ov-result').innerHTML = ''; minBetalning = null;
+}
+// EGEN BETALNING: servern skickar den bara till det berörda företagets skärm, strax före resultatet (eller efter vid omladdning).
+let minBetalning = null;
+game.on('oradBetalning', p => { minBetalning = p; visaMinBetalning(); });
+function visaMinBetalning() {
+  const ov = $('ov-result'), rp = ov.querySelector('.rp'), b = minBetalning;
+  if (!b || !rp || !ov.classList.contains('open') || ov.dataset.forslag !== b.type || rp.querySelector('.rpriv')) return;
+  const belopp = (r, tecken, cls) => ['pengar', 'material'].filter(c => r[c] > 0).map(c => `<b class="${cls}">${tecken}${r[c]}</b>${ico(c, 34)}`).join('');
+  const ut = belopp(b.betalt, '−', 'down'), inn = belopp(b.fatt, '+', 'up');
+  const text = b.saknades === 'allt' ? (ut ? 'Resurserna räcker inte. Ni betalar allt ni har.' : 'Ni har inget att betala med.')
+    : b.saknades === 'pengar' ? 'Pengarna räcker inte. Resterande kostnad täcks med material.'
+    : b.saknades === 'material' ? 'Materialet räcker inte. Resterande kostnad täcks med pengar.' : 'Ert företag';
+  rp.insertAdjacentHTML('beforeend', `<div class="rpriv">${logoSVG(game.me, 72)}<div class="t">${text}</div><div class="s">${ut ? `<div>Ni betalar ${ut}</div>` : ''}${inn ? `<div>Ni får ${inn}</div>` : ''}</div></div>`);
+}
+// INGET FÖRSLAG I TID: samma meddelande på alla skärmar, ingen omröstning. Texten kommer från servern.
+game.on('oradUtanForslag', p => run(() => visaUtanForslag(p, 4800)));
+async function visaUtanForslag(p, ms) {
+  lagtForslag = true; $('btn-choose-ok').disabled = true;
+  $('ov-choose').classList.remove('open');
+  audio.play('proposal_fail');
+  $('ov-result').dataset.forslag = '';
+  $('ov-result').innerHTML = `<div class="rp none"><div class="rtop"><span class="ri">${ico('orad', 120)}</span><div class="rm"><div class="rs lang">${p.rubrik}</div><div class="rorsak">${p.text.replace(' Ö-rådet', '<br>Ö-rådet')}</div></div></div></div>`;
+  $('ov-result').classList.remove('gm'); $('ov-result').classList.add('open');
+  await delay(ms);
   $('ov-result').classList.remove('open'); $('ov-result').innerHTML = '';
-}));
+}
+// Servern sa nej till ett tryck. Bara paus och ogiltigt val går att försöka igen; annars är rådet redan på nästa steg.
+game.on('oradNekad', p => {
+  if (p.orsak !== 'paus' && p.orsak !== 'ogiltigt') return;
+  if (p.vad === 'forslag') { lagtForslag = false; markeraKort(valtForslag); }
+  else if (p.vad === 'rost' && voteOpenFor && !harRostat(E().getState()?.proposal || {})) $('vote-btns').style.display = 'flex';
+});
+// OMLADDAD / ÅTERANSLUTEN mitt i rådet: visa steget som rummet är på, med serverns tid (timern ägs av servern).
+game.on('oradLage', p => {
+  const visaTid = () => { for (const id of ['choose-timer', 'vote-timer']) if (!$(id).textContent) { $(id).textContent = `⏱ ${p.left}s`; $(id).classList.toggle('hot', p.left <= 10); } };
+  $('choose-timer').textContent = $('vote-timer').textContent = ''; visaTid();
+  run(async () => {
+    const S = E().getState(); if (!S) return;
+    oradAktivt = true; $('ov-power').classList.remove('open'); $('ov-power').innerHTML = '';
+    $('roundnum').textContent = p.nr; if (!p.sista) cerNastaRunda = S.round;   // rådet hör till året som varit; ÅR N-bannern kommer efter rådet
+    if (p.stage === 'propose') { if (!S.proposal || S.proposal.resolved) openPolitikval(p.power, p.markerat); }
+    else if (p.stage === 'vote') { $('ov-choose').classList.remove('open'); if (S.proposal && !S.proposal.resolved) openVoteModal(S.proposal); }
+    else if (p.stage === 'done' && p.resultat) { $('ov-choose').classList.remove('open'); $('ov-vote').classList.remove('open'); voteOpenFor = null; await visaOradResultat(p.resultat, 2500); }
+    else if (p.stage === 'timeout' && p.utanForslag) await visaUtanForslag(p.utanForslag, 2500);
+  });
+});
 
 // DILEMMA (Flash Ö-råd): auto-presenterat → A/B-röstning → resultat. politicsDone stänger + stegar året.
 game.on('dilemmaOpened', p => run(async () => {
@@ -1478,15 +1532,15 @@ function propDefs() {
     { type: 'naturreservat', pic: ico('naturreservat', 64), rubrik: 'Naturreservat', tx: `Ön <b>+${c.naturreservatOh}</b> — men <b>ingen</b> får<br>bygga nästa år.`, ja: 'JA — pausa för naturen' },
     // ── SAMARBETE (cooperation) ──
     { type: 'gron', pic: ico('gron', 64), rubrik: 'Grön satsning', tx: `Alla som röstar JA betalar ${c.gronCost} ${ico('pengar', 14)}.<br>Öns hälsa går <b>upp +${c.gronGain}</b>.`, ja: `JA — jag betalar ${c.gronCost} ${ico('pengar', 14)}` },
-    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', tx: `Alla som röstar JA betalar ${c.krispaketCost} ${ico('pengar', 14)} (eller allt man har).<br>Går det igenom lyfts öns hälsa <b>+${c.krispaketGain}</b>.`, ja: `JA — jag betalar ${c.krispaketCost} ${ico('pengar', 14)}` },
-    { type: 'marknadsavtal', pic: ico('marknadsavtal', 64), rubrik: 'Marknadsavtal', tx: `Bonus <b>+${c.marknadsavtalBonus} ${ico('pengar', 14)} till alla</b> — men <b>bara om exakt 3 av 4</b> röstar JA.<br>En måste avstå.`, ja: 'JA — jag är med' },
-    { type: 'gronstod', pic: ico('gronstod', 64), rubrik: 'Riktat grönt stöd', tx: `Alla som röstar JA betalar ${c.gronCost} ${ico('pengar', 14)} → hela potten<br>går till grönaste laget (<b>${gron.namn}</b>).`, ja: `JA — jag skänker ${c.gronCost} ${ico('pengar', 14)}` },
-    { type: 'allians', pic: ico('allians', 64), rubrik: 'Allians', tx: `Varje <b>JA-lag</b> får +${c.alliansBonus} ${ico('pengar', 14)},<br>varje <b>NEJ-lag</b> betalar ${c.alliansBoter} ${ico('pengar', 14)}.`, ja: `JA — gå med` },
+    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', tx: `Alla som röstar JA betalar ${c.krispaketCost} ${ico('pengar', 14)}.<br>Öns hälsa går <b>upp +${c.krispaketGain}</b>.`, ja: `JA — jag betalar ${c.krispaketCost} ${ico('pengar', 14)}` },
+    { type: 'marknadsavtal', pic: ico('marknadsavtal', 64), rubrik: 'Marknadsavtal', tx: `<b>Exakt tre JA krävs.</b> Ett lag måste rösta NEJ.<br>Alla fyra får <b>+${c.marknadsavtalBonus}</b> ${ico('pengar', 14)}. Ön <b>+${c.marknadsavtalOh}</b>.`, ja: 'JA — jag är med' },
+    { type: 'gronstod', pic: ico('gronstod', 64), rubrik: 'Riktat grönt stöd', tx: `Alla som röstar JA betalar ${c.gronCost} ${ico('pengar', 14)} → hela potten<br>går till grönaste laget (<b>${gron.namn}</b>). Ön <b>+${c.gronstodOh}</b>.`, ja: `JA — jag skänker ${c.gronCost} ${ico('pengar', 14)}` },
+    { type: 'allians', pic: ico('allians', 64), rubrik: 'Allians', tx: `<b>Exakt tre JA krävs.</b> Annars händer inget.<br>JA-lagen får <b>+${c.alliansBonus}</b> ${ico('pengar', 14)} var, NEJ-laget betalar ${c.alliansBoter} ${ico('pengar', 14)}.`, ja: `JA — gå med` },
     // ── BOVEN (polluter) ──
     { type: 'skatt', pic: ico('skatt', 64), rubrik: 'Miljöskatt', tx: `Värsta boven (<b>${bov.namn}</b>) betalar ${c.taxAmount} ${ico('pengar', 14)}<br>som delas mellan de andra lagen.`, ja: 'JA — beskatta boven' },
-    { type: 'utslappshandel', pic: ico('utslappshandel', 64), rubrik: 'Utsläppshandel', tx: `Värsta boven betalar ${c.utslappAmount} ${ico('pengar', 14)} till<br>grönaste laget — ön ${c.utslappOh}.`, ja: 'JA' },
+    { type: 'utslappshandel', pic: ico('utslappshandel', 64), rubrik: 'Utsläppshandel', tx: `Värsta boven (<b>${bov.namn}</b>) betalar ${c.utslappAmount} ${ico('pengar', 14)} till<br>grönaste laget (<b>${gron.namn}</b>). Ön −${Math.abs(c.utslappOh)}.`, ja: 'JA' },
     { type: 'solidaritet', pic: ico('solidaritet', 64), rubrik: 'Solidaritetsskatt', tx: `Rikaste laget (<b>${rik.namn}</b>) betalar ${c.solidaritetPengar} ${ico('pengar', 14)} + ${c.solidaritetMaterial} ${ico('material', 14)}<br>som delas mellan de tre andra.`, ja: 'JA — beskatta rikaste' },
-    { type: 'grannskatt', pic: ico('grannskatt', 64), rubrik: 'Grannskatt', tx: `De <b>två rikaste</b> betalar ${c.grannskattAmount} ${ico('pengar', 14)} var →<br>delas på de två fattigaste.`, ja: 'JA — ta från de rika' },
+    { type: 'grannskatt', pic: ico('grannskatt', 64), rubrik: 'Grannskatt', tx: `De <b>två rikaste</b> betalar ${c.grannskattAmount} ${ico('pengar', 14)} var<br>som delas mellan de två fattigaste.`, ja: 'JA — ta från de rika' },
     // ── SEKTORKONFLIKT (sector) ──
     { type: 'sektorskatt', pic: ico('sektorskatt', 64), rubrik: 'Industriskatt', tx: `<b>Räven + Örnen</b> betalar ${c.sektorskattAmount} ${ico('pengar', 14)} var<br>som delas mellan Oxen + Björnen.`, ja: 'JA — beskatta industrin' },
     { type: 'naturbruksskatt', pic: ico('naturbruksskatt', 64), rubrik: 'Naturbruksskatt', tx: `<b>Oxen + Björnen</b> betalar ${c.naturbruksskattAmount} ${ico('pengar', 14)} var<br>som delas mellan Räven + Örnen.`, ja: 'JA — beskatta naturbruket' },
@@ -1503,25 +1557,22 @@ function visibleProps() {
 }
 // POLITIK-knappen borttagen (händelseloggen ersatte den). Spelarna lägger inte längre egna förslag
 // via UI:t; bot-/server-lagda förslag visas fortfarande som omröstning (ov-vote) och loggas.
-let valtForslag = null, lagtForslag = false, avstaT = null;
-function avstaArmad(pa) {   // INGET FÖRSLAG kräver två tryck
-  clearTimeout(avstaT); avstaT = pa ? setTimeout(() => avstaArmad(false), 4000) : null;
-  $('btn-choose-inget').textContent = pa ? 'SÄKER? TRYCK IGEN' : 'INGET FÖRSLAG';
+let valtForslag = null, lagtForslag = false;
+// Ordföranden markerar ett kort (kan byta fritt) och bekräftar med knappen. Inget skickas förrän knappen trycks.
+function markeraKort(type) {
+  valtForslag = type;
+  document.querySelectorAll('#proplist .propchoice').forEach(x => x.classList.toggle('vald', x.dataset.type === type));
+  $('btn-choose-ok').disabled = !valtForslag || lagtForslag;
 }
 $('btn-choose-ok').addEventListener('click', () => {
   if (!valtForslag || lagtForslag) return;
   audio.play('ui_tap'); lagtForslag = true; $('btn-choose-ok').disabled = true;
   game.openProposal(valtForslag);
 });
-$('btn-choose-inget').addEventListener('click', () => {
-  if (lagtForslag) return;
-  if (!avstaT) { audio.play('ui_tap'); avstaArmad(true); return; }
-  avstaArmad(false); audio.play('ui_close'); $('ov-choose').classList.remove('open'); game.politicsSkip?.();
-});
 
-// ═══════════ ÖRÅD-politik (klient): ordförande-ruta → förslagsväljare (5 förslag) → röstning ═══════════
+// ═══════════ ÖRÅD-politik (klient): ordförande-ruta → förslagsväljare (fyra förslag) → röstning ═══════════
 game.on('politicsStart', p => run(async () => {
-  oradAktivt = true;
+  oradAktivt = true; minBetalning = null;
   await showOrdforande(p.power);
   openPolitikval(p.power);
 }));
@@ -1590,27 +1641,24 @@ game.on('politicsDone', p => run(async () => {
   syncBotOverlay();
 }));
 
-// Förslagsväljaren i ÖRÅD: 5 förslag på ALLA skärmar. Ordföranden kan lägga; övriga ser bara (gråa).
-function openPolitikval(power) {
+// Förslagsväljaren i ÖRÅD: fyra förslag på ALLA skärmar. Ordföranden kan lägga; övriga ser bara (gråa).
+// markerat = kortet som var markerat före en omladdning (servern minns det).
+function openPolitikval(power, markerat = null) {
   const kanLagga = !!game.me && power === game.me;
   const farg = AREAS.find(a => a.id === power)?.farg || 'var(--gold)';
   $('choose-title').innerHTML = kanLagga ? `${ico('rosta', 24)} DU HAR ORDET — VÄLJ ETT FÖRSLAG` : `${ico('rosta', 24)} ${teamName(power).toUpperCase()} HAR ORDET`;
-  $('choose-sub').innerHTML = kanLagga ? 'Välj ett kort och tryck LÄGG FÖRSLAGET. Sedan röstar alla (3 av 4 JA avgör).' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
+  $('choose-sub').innerHTML = kanLagga ? 'Markera ett kort. Inget läggs fram förrän du trycker på knappen.' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
   $('proplist').innerHTML = visibleProps().map(p => `<div class="propcard propchoice${kanLagga ? '' : ' readonly'}" data-type="${p.type}"${kanLagga ? '' : ' aria-disabled="true"'}>
       <div class="pic">${p.pic}</div>
       <div class="tx"><b style="color:var(--text)">${p.rubrik}</b><br>${p.tx}</div>
     </div>`).join('');
-  // Första trycket markerar, knappen LÄGG FÖRSLAGET skickar → ett felträffat tryck lägger aldrig ett beslut (Klara 2026-12-16).
-  valtForslag = null;
   if (kanLagga) document.querySelectorAll('#proplist .propchoice').forEach(el =>
     el.addEventListener('click', () => {
       if (lagtForslag) return;                                    // redan lagt
-      audio.play('ui_tap'); valtForslag = el.dataset.type; avstaArmad(false);
-      document.querySelectorAll('#proplist .propchoice').forEach(x => x.classList.toggle('vald', x === el));
-      $('btn-choose-ok').disabled = false;
+      audio.play('ui_tap'); markeraKort(el.dataset.type); game.markeraForslag(valtForslag);
     }));
-  lagtForslag = false; $('btn-choose-ok').disabled = true; avstaArmad(false);
-  $('btn-choose-ok').style.display = $('btn-choose-inget').style.display = kanLagga ? '' : 'none';   // bara ordföranden kan lägga eller avstå
+  lagtForslag = false; markeraKort(kanLagga ? markerat : null);
+  $('btn-choose-ok').style.display = kanLagga ? '' : 'none';   // bara ordföranden kan lägga fram
   $('choose-timer').classList.remove('hot');
   audio.play('ui_open');
   $('ov-choose').classList.add('open');
@@ -1628,17 +1676,18 @@ function propKons(type) {
   const ARR = '<span class="arr">→</span>';
   const warn = t => `<span class="who">${ico('varning', 34)} ${t}</span>`;
   const oh = n => `<div class="r ke"><span class="isl">${ico('on', 44)}</span>${W('Öns hälsa')}${num(n, n > 0 ? 'tillvaxt' : 'industri')}</div>`;
+  const EXAKT = R(warn('Exakt tre JA krävs, annars händer inget'));
   switch (type) {
     case 'forbud': return R(warn('Ingen får bygga smutsigt nästa år'));
     case 'naturreservat': return R(warn('Ingen får bygga nästa år')) + oh(c.naturreservatOh);
     case 'gron': return R(W('Alla som röstar JA'), pg(-c.gronCost)) + oh(c.gronGain);
     case 'krispaket': return R(W('Alla som röstar JA'), pg(-c.krispaketCost)) + oh(c.krispaketGain);
-    case 'marknadsavtal': return R(W('Alla företag'), pg(c.marknadsavtalBonus), '<span class="sep">–</span>', '<span class="cond">bara om exakt 3 av 4 röstar JA</span>') + oh(c.marknadsavtalOh);
-    case 'gronstod': return R(W('Alla som röstar JA'), pg(-c.gronCost)) + R(ARR, W(`Grönaste laget (${gron.namn})`), W('får allt'));
-    case 'allians': return R(W('Varje JA-lag'), pg(c.alliansBonus)) + R(W('Varje NEJ-lag'), pg(-c.alliansBoter));
-    case 'skatt': return R(W(`Värsta boven (${bov.namn})`), pg(-c.taxAmount)) + R(ARR, W('De andra'), pg(Math.floor(c.taxAmount / 3)));
+    case 'marknadsavtal': return R(W('Alla företag'), pg(c.marknadsavtalBonus)) + oh(c.marknadsavtalOh) + EXAKT;
+    case 'gronstod': return R(W('Alla som röstar JA'), pg(-c.gronCost)) + R(ARR, W(`Grönaste laget (${gron.namn})`), W('får allt')) + oh(c.gronstodOh);
+    case 'allians': return R(W('Varje JA-lag'), pg(c.alliansBonus)) + R(W('NEJ-laget'), pg(-c.alliansBoter)) + EXAKT;
+    case 'skatt': return R(W(`Värsta boven (${bov.namn})`), pg(-c.taxAmount)) + R(ARR, W('De andra delar på'), pg(c.taxAmount));
     case 'utslappshandel': return R(W(`Värsta boven (${bov.namn})`), pg(-c.utslappAmount)) + R(ARR, W(`${gron.namn} (grönaste)`), pg(c.utslappAmount)) + oh(c.utslappOh);
-    case 'solidaritet': return R(W(`Rikaste (${rik.namn})`), pg(-c.solidaritetPengar), mt(-c.solidaritetMaterial)) + R(ARR, W('De andra'), pg(Math.floor(c.solidaritetPengar / 3)), mt(Math.floor(c.solidaritetMaterial / 3)));
+    case 'solidaritet': return R(W(`Rikaste (${rik.namn})`), pg(-c.solidaritetPengar), mt(-c.solidaritetMaterial)) + R(ARR, W('De andra delar på'), pg(c.solidaritetPengar), mt(c.solidaritetMaterial));
     case 'grannskatt': return R(W('De två rikaste'), pg(-c.grannskattAmount)) + R(ARR, W('De två fattigaste'), pg(c.grannskattAmount));
     case 'sektorskatt': return R(W('Räven + Örnen'), pg(-c.sektorskattAmount)) + R(ARR, W('Oxen + Björnen'), pg(c.sektorskattAmount));
     case 'naturbruksskatt': return R(W('Oxen + Björnen'), pg(-c.naturbruksskattAmount)) + R(ARR, W('Räven + Örnen'), pg(c.naturbruksskattAmount));
@@ -1647,6 +1696,9 @@ function propKons(type) {
   }
   return '';
 }
+const EXAKT_TRE = { marknadsavtal: ['AVTALET MISSLYCKADES', 'Avtalet'], allians: ['ALLIANSEN MISSLYCKADES', 'Alliansen'] };
+const kraverExaktTre = type => !!EXAKT_TRE[type];
+const harRostat = p => p.by === game.me || p.votes?.[game.me] !== undefined;
 function openVoteModal(p) {
   voteOpenFor = p;
   $('vote-btns').classList.remove('dilemma'); $('votestat').classList.remove('dilemma');   // ja/nej → grön/röd
@@ -1667,12 +1719,12 @@ function openVoteModal(p) {
     return;
   }
   const def = propDefs().find(d => d.type === p.type);
-  $('vote-sub').textContent = `${teamName(p.by)} föreslår — det krävs 3 av 4 JA`;
+  $('vote-sub').textContent = `${teamName(p.by)} föreslår — det krävs ${kraverExaktTre(def.type) ? 'exakt' : 'minst'} 3 JA av 4`;
   $('vote-pic').innerHTML = ICON_IDS.includes(def.type) ? ico(def.type, 150) : def.pic;   // stor ikon för förslaget
   $('vote-tx').innerHTML = `<div class="pt">${def.rubrik}</div><div class="kons">${propKons(def.type)}</div>`;
   $('ov-vote').classList.add('pk');
   $('btn-ja').innerHTML = def.ja;
-  $('vote-btns').style.display = p.by === game.me ? 'none' : 'flex';
+  $('vote-btns').style.display = harRostat(p) ? 'none' : 'flex';   // ordföranden har redan sitt JA; omladdad skärm får inte rösta igen
   renderVoteState();
   $('ov-vote').classList.add('open');
 }
