@@ -16,15 +16,17 @@ const flashEngine = seed => new EcoLoco({ ...VARIANTS.flash, seed, autoEventAtSt
 // Bygg ett giltigt år (ett standard-bygge/lag, Flash tillåter max 1) och gör bokslut → nästa år + nytt beslut.
 function buildYear(e) { for (const id of TEAMS) e.selectCard(id, 'standard'); e.endRound(); }
 
-console.log('1) Flashs aktiva pool = exakt 8 beslut; koncernerbjudande UTE, nya + sponsrat INNE');
+console.log('1) Flashs aktiva pool = exakt 16 beslut; koncernerbjudande UTE, övriga INNE');
 {
   const e = flashEngine(1); e.start();
   const pool = e._decisionPool().map(p => p.id).sort();
-  ok(pool.length === 8, `8 beslut i Flash-poolen (nu ${pool.length})`);
+  ok(pool.length === 16, `16 beslut i Flash-poolen (nu ${pool.length})`);
   ok(!pool.includes('koncernerbjudande'), 'koncernerbjudande är UTE ur Flash');
   const want = ['algblomning', 'bra_skord_flash', 'leveransstopp_flash', 'markkonflikt',
-                'naturreservat_flash', 'oljefynd', 'sponsrat', 'urskog'].sort();
-  ok(JSON.stringify(pool) === JSON.stringify(want), 'exakt rätt åtta id:n i poolen');
+                'naturreservat_flash', 'oljefynd', 'sponsrat', 'urskog',
+                // godkända för Flash 2026-12-16
+                'turistboom', 'stormflod', 'fororenaren_betalar', 'jarnvag', 'vattenbrist', 'overgiven_industri', 'miljofond', 'klimatavtal'].sort();
+  ok(JSON.stringify(pool) === JSON.stringify(want), 'exakt rätt sexton id:n i poolen');
   ok(e._decisionPool().find(p => p.id === 'sponsrat')?._kind === 'event', 'sponsrat är en rost-händelse (ja/nej), inte A/B');
 }
 

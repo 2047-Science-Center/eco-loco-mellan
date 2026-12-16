@@ -1,6 +1,6 @@
 // tools/granskning-test.js — RIKTAT test för de nya besluten under granskning (Klara 2026-12-07):
 // sex A/B-dilemman + två generella erbjudanden (miljöfond, klimatavtal). Verifierar:
-//   • granskningsposter DOLDA i aktivt spel (Flash-pool + GM), PÅ med cfg.granskningTest (true|'only')
+//   • AKTIVA i Flash-poolen (Klara 2026-12-16), DOLDA för spelledaren (GM) i Mellan/Skola, PÅ med cfg.granskningTest (true|'only')
 //   • delade förstaplatser (richestShared/worstPolluterShared) → kostnaden delas, lagordningen avgör inte
 //   • man betalar det man har (golv 0) · "Förorenaren betalar" visas inte om ingen förorenat
 //   • miljöfonden: öhälsa +4 per JA, bara JA-lagen betalar · klimatavtalet: bara vid 4/4 JA
@@ -47,12 +47,12 @@ function erbjudande(e, id, votes, forceResolve = false) {
   return r;
 }
 
-console.log('1) Dolda i aktivt spel');
+console.log('1) Aktiva i Flash, dolda för spelledaren i Mellan/Skola');
 {
   const e = flash();
   const pool = e._decisionPool().map(p => p.id);
-  ok(pool.length === 8, `Flash-poolen är fortfarande exakt 8 (nu ${pool.length})`);
-  ok(![...NYA_D, ...NYA_E].some(id => pool.includes(id)), 'inga granskningsposter i Flash-poolen');
+  ok(pool.length === 16, `Flash-poolen är de 8 tidigare + 8 nya = 16 (nu ${pool.length})`);
+  ok([...NYA_D, ...NYA_E].every(id => pool.includes(id)), 'alla nya beslut finns i Flash-poolen');
   const mellan = new EcoLoco({ ...VARIANTS.mellan, seed: 1 }); mellan.start();
   ok(!mellan._decisionPool().some(p => p.granskning), 'inga granskningsposter i Mellans GM-pool (slumpa beslut)');
   mellan.setGm?.(true);

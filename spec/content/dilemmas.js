@@ -23,7 +23,7 @@
 //   tags        beskrivande etiketter (flera möjliga).
 //   eligibility presentationsvillkor (samma schema som politik: {} / {always} / {ohBelow} / {notLastRound}).
 //   flashOnly   true → beslutet hör BARA till Flash (hålls ur GM-katalogen i Mellan/Skola). Utelämnat = bankgemensamt.
-//   granskning  true → DOLT i aktivt spel (Flash-pool + GM) tills godkänt. Lokalt test: ECO_GRANSKNING=1|only.
+//   granskning  true → DOLT i aktivt spel (GM; Flash bara om posten står i variantens pool) tills godkänt. Lokalt test: ECO_GRANSKNING=1|only.
 //   bild        valfri bild-nyckel.
 //   alternativ  { A:{namn, effects}, B:{namn, effects} } — effekter per väg (se spec/effects.js).
 

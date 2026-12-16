@@ -44,7 +44,11 @@ export default {
   dilemma: {
     perRound: 1,
     pool: ['algblomning', 'oljefynd', 'urskog', 'markkonflikt', 'sponsrat',
-           'naturreservat_flash', 'leveransstopp_flash', 'bra_skord_flash'],
+           'naturreservat_flash', 'leveransstopp_flash', 'bra_skord_flash',
+           // Godkända för Flash (Klara 2026-12-16). Har kvar `granskning` i banken → syns inte på spelledarens pult förrän
+           // det är bestämt vilka som får plats där.
+           'turistboom', 'stormflod', 'fororenaren_betalar', 'jarnvag', 'vattenbrist', 'overgiven_industri',
+           'miljofond', 'klimatavtal'],
   },
   // RÖSTREGLER för A/B-dilemman (beslut 2026-11-19, ENBART Flash): uteblivna röster räknas inte (servern
   // fyller ingen default-A), och oavgjort (A===B, inkl 0–0) → INGET BESLUT (inga effekter), resultatpopup

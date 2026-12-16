@@ -281,11 +281,12 @@ export class EcoLoco {
   // Kombinerad BESLUTSPOOL för Flashs Ö-råd (Slice 4b): A/B-dilemman (dilemmas.js) + ALLA
   // 'rost'-erbjudandehändelser (events.js) — framtida rost-händelser ingår automatiskt (inga manuella
   // id:n). Varje innehållsobjekt stannar i sin bank; vi bygger bara en urvals-vy med `_kind`.
-  // cfg.dilemma.pool (variant) FILTRERAR poolen till en EXPLICIT id-lista (Flash = exakt 8 beslut);
+  // cfg.dilemma.pool (variant) FILTRERAR poolen till en EXPLICIT id-lista (Flash = 16 beslut);
   // utelämnad → hela banken. Urvalet respekterar eligibility/taggar (cfg.dilemma.selection). Lagras {id, kind}.
   // GRANSKNING (Klara 2026-12-07): poster med `granskning: true` är DOLDA i aktivt spel (varken pool eller
-  // GM) tills de godkänts. cfg.granskningTest (servern: env ECO_GRANSKNING) slår på dem för lokalt test:
-  //   true   → läggs TILL i poolen (Flash: de 8 aktiva + granskningsposterna)
+  // GM) tills de godkänts. En variant som listar posten i sin egen pool har godkänt den för SITT Ö-råd (Flash 2026-12-16);
+  // spelledarens pult och slump i Mellan/Skola är fortfarande spärrade. cfg.granskningTest (servern: env ECO_GRANSKNING) slår på dem för lokalt test:
+  //   true   → läggs TILL i poolen (Flash har redan alla 16 i sin pool)
   //   'only' → poolen = BARA granskningsposterna (snabbt att testa dem i tur och ordning)
   _decisionPool() {
     const poolIds = this.cfg.dilemma && Array.isArray(this.cfg.dilemma.pool) ? this.cfg.dilemma.pool : null;
@@ -293,7 +294,7 @@ export class EcoLoco {
     const all = [
       ...DILEMMAS.map(d => ({ id: d.id, category: d.category, tags: d.tags, eligibility: d.eligibility, granskning: !!d.granskning, _kind: 'dilemma' })),
       ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, category: e.category, tags: e.tags, eligibility: e.eligibility, granskning: !!e.granskning, _kind: 'event' })),
-    ].filter(p => !p.granskning || test);
+    ].filter(p => !p.granskning || test || poolIds?.includes(p.id));
     if (test === 'only') return all.filter(p => p.granskning);
     return poolIds ? all.filter(p => poolIds.includes(p.id) || p.granskning) : all;
   }
