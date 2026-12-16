@@ -16,7 +16,7 @@ Gäller när pulten står på UTAN spelledare. Med spelledare styr pulten start,
 | Alla har gått mitt i | startskärmen efter 90 s med bara botar | samma |
 
 - I Flash räknas ett lag inte som inaktivt när det har byggt för året eller tryckt klart. Alla tryck på skärmen räknas som aktivitet.
-- När någon trycker STARTA i Flash lämnar alla bänkar startskärmen och visar lobbyn med STARTA-knappen.
+- När någon trycker STARTA i Flash står de andra bänkarna kvar där de är tills någon trycker på dem.
 - En bot kan när som helst bytas ut: tryck KLICKA FÖR ATT TA ÖVER på bänken.
 - Botar bygger när byggtiden är slut eller alla människor är klara.
 - SPELA IGEN på slutrutan, efter vinst eller förlust: alla skärmar går rakt in i år 1, utan film och uppdrag.

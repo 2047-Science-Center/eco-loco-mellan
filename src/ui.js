@@ -2226,7 +2226,7 @@ function resetToLobbyUI(orsak = 'spelledare') {
   fireTutAbort();                               // avbryt ev. pågående solo-tutorial rent
   tutRunning = false; tutInCeremony = false;
   vantarLag = false; lastTutReady = null;       // nollställ väntläget/lag-räknaren
-  startWindowLeft = null; startKlara = null;
+  startWindowLeft = null; startKlara = null; $('ov-countdown').classList.remove('startvanta');
   efterTrailer = null;
   trailerVisad = false;                         // BUGFIX: annars hoppas trailern över nästa parti efter "TILL LOBBYN" (nollades bara vid gameEnd)
   clearTimeout(efterTrailerFailsafe); efterTrailerFailsafe = null;
@@ -2276,18 +2276,16 @@ if (ONLINE) {
     // Bänken blev bot för att ingen tryckte STARTA, men nu rör någon den under film/uppdrag → laget tillbaka.
     if (game.me && ['intro', 'tutorial'].includes(realGame.net.phase) && realGame.net.claims[game.me] === 'bot') realGame.net.claim(game.me); }, true);
   // Flash: väntskärmen direkt efter STARTA — "X/4 lag redo" tills alla bänkar tryckt (eller tiden gått).
-  const stangStartVanta = () => { if (startKlara) { startKlara = null; $('ov-countdown').classList.remove('open', 'hot'); $('cd-lbl').textContent = 'SPELET BÖRJAR OM'; } };
+  const stangStartVanta = () => { if (startKlara) { startKlara = null; $('ov-countdown').classList.remove('open', 'hot', 'startvanta'); $('cd-lbl').textContent = 'SPELET BÖRJAR OM'; } };
   realGame.on('startWindow', m => {              // start-fönstret tickar → visa nedräkningen i lobbyn
     startWindowLeft = m.left;
     startKlara = m.klara ? { klara: m.klara, humans: m.humans } : null;
     if (startKlara) {
-      $('attract-video').pause?.(); $('ov-attract').classList.remove('open');   // någon har startat → alla bänkar visar lobbyn med STARTA
       if (startKlara.klara.includes(game.me)) {
         $('cd-lbl').textContent = startKlara.humans === 4 ? 'ALLA FYRA LAG BEHÖVS' : 'ALLA LAG BEHÖVS';
         renderWaitDots(startKlara);
-        const saknas = Object.keys(realGame.net.claims).filter(id => realGame.net.claims[id] === 'human' && !startKlara.klara.includes(id)).map(teamName);
-        $('cd-sub').innerHTML = `Hämta dina kompisar och tryck STARTA på varje skärm!<br>${startKlara.klara.length}/${startKlara.humans} lag redo${saknas.length ? ` · väntar på ${saknas.join(', ')}` : ''}`;
-        $('ov-countdown').classList.remove('hot'); $('ov-countdown').classList.add('open');
+        $('cd-sub').innerHTML = `Hämta dina kompisar och tryck STARTA på varje skärm!<br>${startKlara.klara.length}/${startKlara.humans} lag redo`;
+        $('ov-countdown').classList.remove('hot'); $('ov-countdown').classList.add('open', 'startvanta');   // startvanta = större text
       }
     }
     if (lastLobby) renderLobby(lastLobby);
@@ -2515,7 +2513,7 @@ async function tutBuildingDemo() {
 // ── FLASH-COACH ────────────────────────────────────────────────────────────────
 // Lätt coachning OVANPÅ det riktiga spelet (inget övningsår). Förlaga: design/flash-tutorial-forslag.html.
 // År 1: Bygg → Du tjänar → Men öns hälsa (tryck för att gå vidare) → byt → FÖRESLÅ BYTET → coachen →
-// "Oklart? Klicka här!" → (30 s kvar) Avsluta år → första örådet: rösta. År 2: tryck på en byggnad.
+// "Oklart? Klicka här!" → (15 s kvar) Avsluta år → första örådet: rösta. År 2: tryck på en byggnad.
 // Sista året: ön måste nå målet. Gatas på att aktiva varianten har coach-tutorial (Flash).
 const flashCoach = { phase: null, gjort: new Set() };   // phase: null | 'bygg' | 'ar1' | 'done'
 function activeVariantId() { return (ONLINE ? realGame?.net?.variant?.selected : null) || E()?.cfg?.id || null; }
@@ -2602,7 +2600,7 @@ async function flashCoachOnBuild(p) {
   const inc = mySector === 'pengar' ? p.card.gp : p.card.gm;
   if (!await coachVisa(`<span class="lbl">Du tjänar</span> +${inc} ${curIco(mySector, 26)} <span class="per">/ år</span>`, 'prodBox', { klick: true, ms: 12000 })) return;
   const oh = p.card.oh, sign = oh > 0 ? '+' : '';
-  if (!await coachVisa(`Men öns hälsa <b class="${oh < 0 ? 'neg' : 'pos'}">${sign}${oh}</b>`, 'topbar', { klick: true, ms: 12000 })) return;
+  if (!await coachVisa(`${p.card.tier === 'gron' ? 'Och' : 'Men'} öns hälsa <b class="${oh < 0 ? 'neg' : 'pos'}">${sign}${oh}</b>`, 'topbar', { klick: true, ms: 12000 })) return;
   blk.style.display = 'none'; blk.className = '';
   if (!await coachPaus(5000, g)) return;
   // byt: försvinner när bytesrutan öppnas; där pekar handen på FÖRESLÅ BYTET
@@ -2628,9 +2626,9 @@ async function flashCoachOnBuild(p) {
     hand: () => { const k = _tutScene($('btn-hjalp')); tutHandTip(k.right + 12, k.cy, 'left', true); } });
   $('btn-hjalp').classList.remove('lys');
 }
-// 30 s kvar av år 1 → visa vägen ut ur året (tar över ev. pågående ruta).
+// 15 s kvar av år 1 → visa vägen ut ur året (tar över ev. pågående ruta).
 function flashCoachTid(left) {
-  if (!flashCoachOn() || left > 30 || left <= 0 || E()?.getState()?.round !== 1) return;
+  if (!flashCoachOn() || left > 15 || left <= 0 || E()?.getState()?.round !== 1) return;
   if (!flashCoach.phase || flashCoach.phase === 'done' || flashCoach.gjort.has('avsluta') || $('btn-end').disabled || document.querySelector('.overlay.open')) return;
   flashCoach.gjort.add('avsluta');
   coachClear();
