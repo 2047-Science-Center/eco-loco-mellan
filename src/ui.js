@@ -471,14 +471,10 @@ game.on('event', p => run(async () => {
 //   on:true  → fyll #ov-event med kris-innehållet (röd .warn-ram) + visa kortet + tänd .krisglow.
 //              Kortet stängs som andra event (tryck/timeout) MEN glöden ligger kvar tills on:false.
 //   on:false → släck .krisglow (krisen löst).
-let krisVisad = false;   // stora rutan visas EN gång per parti (Klara 2026-12-16). Faller ön i kris igen: röd glöd, riggens larm och en liten rad.
-game.on('start', () => { krisVisad = false; });
 game.on('crisis', p => run(async () => {
   if (p.on) {
     $('krisglow').classList.add('on');
     renderMe(); renderTeams(); renderRegs();
-    if (krisVisad) { toast(`${ico('varning', 16)} Ön är i kris igen`, true); return; }
-    krisVisad = true;
     const reset = E().cfg.krisReset ?? 35;
     $('event-img').src = 'assets/kris.png';
     $('event-rubrik').textContent = 'Ön står inför kollaps';
@@ -523,9 +519,9 @@ function waitEventClose(el) {
     const img = el.querySelector('img');
     const bildKlar = () => !img || !img.getAttribute('src') || (img.complete && img.naturalWidth > 0);
     const t0 = Date.now();
-    const lasUpp = () => { locked = false; el.classList.remove('clicklock'); el.classList.add('kan-klicka'); };
+    const lasUpp = () => { locked = false; el.classList.remove('clicklock'); };
     let lockT = setTimeout(function koll() { if (bildKlar() || Date.now() - t0 >= 6000) lasUpp(); else lockT = setTimeout(koll, 250); }, 3000);
-    const finish = () => { el.classList.remove('kan-klicka'); clearTimeout(lockT); clearTimeout(_evFailsafe); el.removeEventListener('pointerdown', onDown); _evCloseResolve = null; res(); };
+    const finish = () => { clearTimeout(lockT); clearTimeout(_evFailsafe); el.removeEventListener('pointerdown', onDown); _evCloseResolve = null; res(); };
     const onDown = () => { if (!locked) { game.eventDismiss?.(); finish(); } };   // klick → be servern lösa + stäng
     el.addEventListener('pointerdown', onDown);
     _evCloseResolve = finish;                 // 'eventClosed' från servern (annan skärm klickade / 15 s) → stäng
@@ -573,14 +569,14 @@ function clickOrTimeout(el, ms, lockMs = 0, ignorePause = false) {
     let locked = lockMs > 0;
     const step = 100;
     let t = setTimeout(tick, step);
-    const lockT = locked ? setTimeout(() => { locked = false; el.classList.remove('clicklock'); el.classList.add('kan-klicka'); }, lockMs) : null;
-    el.classList.add(locked ? 'clicklock' : 'kan-klicka');
+    const lockT = locked ? setTimeout(() => { locked = false; el.classList.remove('clicklock'); }, lockMs) : null;
+    if (locked) el.classList.add('clicklock');
     function tick() {
       if (ignorePause || !uiPaused) remaining -= step;
       if (remaining <= 0) done(); else t = setTimeout(tick, step);
     }
     function onDown() { if (!locked) done(); }
-    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock', 'kan-klicka'); el.removeEventListener('pointerdown', onDown); _vantarPopup.delete(done); res(); }
+    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock'); el.removeEventListener('pointerdown', onDown); _vantarPopup.delete(done); res(); }
     _vantarPopup.add(done);
     el.addEventListener('pointerdown', onDown);
   });
@@ -1503,21 +1499,7 @@ function visibleProps() {
 }
 // POLITIK-knappen borttagen (händelseloggen ersatte den). Spelarna lägger inte längre egna förslag
 // via UI:t; bot-/server-lagda förslag visas fortfarande som omröstning (ov-vote) och loggas.
-let valtForslag = null, lagtForslag = false, avstaT = null;
-function avstaArmad(pa) {   // INGET FÖRSLAG kräver två tryck
-  clearTimeout(avstaT); avstaT = pa ? setTimeout(() => avstaArmad(false), 4000) : null;
-  $('btn-choose-inget').textContent = pa ? 'SÄKER? TRYCK IGEN' : 'INGET FÖRSLAG';
-}
-$('btn-choose-ok').addEventListener('click', () => {
-  if (!valtForslag || lagtForslag) return;
-  audio.play('ui_tap'); lagtForslag = true; $('btn-choose-ok').disabled = true;
-  game.openProposal(valtForslag);
-});
-$('btn-choose-inget').addEventListener('click', () => {
-  if (lagtForslag) return;
-  if (!avstaT) { audio.play('ui_tap'); avstaArmad(true); return; }
-  avstaArmad(false); audio.play('ui_close'); $('ov-choose').classList.remove('open'); game.politicsSkip?.();
-});
+$('btn-choose-inget').addEventListener('click', () => { audio.play('ui_close'); $('ov-choose').classList.remove('open'); game.politicsSkip?.(); });
 
 // ═══════════ ÖRÅD-politik (klient): ordförande-ruta → förslagsväljare (5 förslag) → röstning ═══════════
 game.on('politicsStart', p => run(async () => {
@@ -1595,22 +1577,14 @@ function openPolitikval(power) {
   const kanLagga = !!game.me && power === game.me;
   const farg = AREAS.find(a => a.id === power)?.farg || 'var(--gold)';
   $('choose-title').innerHTML = kanLagga ? `${ico('rosta', 24)} DU HAR ORDET — VÄLJ ETT FÖRSLAG` : `${ico('rosta', 24)} ${teamName(power).toUpperCase()} HAR ORDET`;
-  $('choose-sub').innerHTML = kanLagga ? 'Välj ett kort och tryck LÄGG FÖRSLAGET. Sedan röstar alla (3 av 4 JA avgör).' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
+  $('choose-sub').innerHTML = kanLagga ? 'Lägg ett förslag — sedan röstar alla (3 av 4 JA avgör).' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
   $('proplist').innerHTML = visibleProps().map(p => `<div class="propcard propchoice${kanLagga ? '' : ' readonly'}" data-type="${p.type}"${kanLagga ? '' : ' aria-disabled="true"'}>
       <div class="pic">${p.pic}</div>
       <div class="tx"><b style="color:var(--text)">${p.rubrik}</b><br>${p.tx}</div>
     </div>`).join('');
-  // Första trycket markerar, knappen LÄGG FÖRSLAGET skickar → ett felträffat tryck lägger aldrig ett beslut (Klara 2026-12-16).
-  valtForslag = null;
   if (kanLagga) document.querySelectorAll('#proplist .propchoice').forEach(el =>
-    el.addEventListener('click', () => {
-      if (lagtForslag) return;                                    // redan lagt
-      audio.play('ui_tap'); valtForslag = el.dataset.type; avstaArmad(false);
-      document.querySelectorAll('#proplist .propchoice').forEach(x => x.classList.toggle('vald', x === el));
-      $('btn-choose-ok').disabled = false;
-    }));
-  lagtForslag = false; $('btn-choose-ok').disabled = true; avstaArmad(false);
-  $('btn-choose-ok').style.display = $('btn-choose-inget').style.display = kanLagga ? '' : 'none';   // bara ordföranden kan lägga eller avstå
+    el.addEventListener('click', () => { audio.play('ui_tap'); game.openProposal(el.dataset.type); }));
+  $('btn-choose-inget').style.display = kanLagga ? '' : 'none';   // bara ordföranden kan avstå
   $('choose-timer').classList.remove('hot');
   audio.play('ui_open');
   $('ov-choose').classList.add('open');

@@ -195,7 +195,6 @@
   .card.poor .saknas { display: block; }
   .card.banned { pointer-events: none; filter: grayscale(.6); }   /* förbjudet kort: ej klickbart, tydligt nedtonat */
   .card.banned::after { content: "🚫 FÖRBJUDEN DETTA ÅR"; position: absolute; inset: 0; z-index: 6; background: rgba(20,18,14,.78); color: #fff; text-align: center; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; letter-spacing: .5px; }
-  #ov-event .fortsatt { visibility: hidden; } #ov-event.kan-klicka .fortsatt { visibility: visible; }   /* texten kommer först när det går att trycka (Klara 2026-12-16) */
   .clicklock { cursor: wait; }                                        /* kort klick-lås när en HÄNDELSE-popup dyker upp (inte vid politik/dilemman) */
   .card.byggstopp { pointer-events: none; filter: grayscale(.6); }   /* byggstopp (naturreservat): INGET kort får byggas i år */
   .card.byggstopp::after { content: "🚫 BYGGSTOPP I ÅR"; position: absolute; inset: 0; z-index: 6; background: rgba(20,18,14,.78); color: #fff; text-align: center; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; letter-spacing: .5px; }
@@ -590,8 +589,6 @@
   @keyframes vpop { 0% { transform: scale(.4); } 70% { transform: scale(1.35); } 100% { transform: scale(1); } }
   /* Förslagsväljaren: valt kort markeras (guldkant), de andra tonas ner innan omröstningen öppnas */
   #ov-choose .propcard { transition: all .45s ease; }
-  #ov-choose .propcard.vald { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold) inset, 0 0 24px rgba(201,169,79,.3); }   /* markerat, ännu inte lagt */
-  #btn-choose-ok:disabled { opacity: .3; filter: grayscale(.8); cursor: default; }
   #ov-choose .propcard.pick { border-color: var(--gold); box-shadow: 0 0 30px rgba(201,169,79,.35); transform: scale(1.02); opacity: 1; filter: none; }
   #ov-choose .propcard.fade { opacity: .25; filter: grayscale(.8); }
   /* "Ring och påverka!" i har-ordet-banderollen */
@@ -1199,7 +1196,7 @@
     <div class="sub" id="choose-sub">Ett förslag per år — alla lag röstar, 3 av 4 JA krävs</div>
     <div class="politimer" id="choose-timer"></div>
     <div id="proplist"></div>
-    <div class="votebtns"><button class="ja" id="btn-choose-ok" disabled>LÄGG FÖRSLAGET</button><button class="nej" id="btn-choose-inget">INGET FÖRSLAG</button></div>
+    <div class="votebtns"><button class="nej" id="btn-choose-inget">INGET FÖRSLAG</button></div>
   </div></div>
 
   <!-- Röstning -->
