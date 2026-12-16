@@ -776,10 +776,15 @@
   #tutbox .tut-next:active { transform: scale(0.94); }
   #tutbox.klick { cursor: pointer; padding-right: 92px; }   /* Flash-coach: tryck var som helst på rutan; ›› nere till höger */
   #tutbox.klick .footer { position: absolute; right: 20px; bottom: 10px; margin: 0; }
+  /* 3D-klipp i tutorialen (telefon/coach): liten guldinramad "TV" ovanför rutan, tyst loop (design/tutorial-3d-test.html) */
+  #tut-klipp { position: absolute; z-index: 12; display: none; box-sizing: content-box; width: 864px; height: 486px; object-fit: contain;
+      border: 5px solid var(--gold); border-radius: 18px; background: #000;
+      box-shadow: 0 14px 60px rgba(0,0,0,.75), 0 0 34px 4px rgba(201,169,79,.45); }
   .endwrap.tut-focus .btn { animation: pulse 1.1s ease-in-out infinite; }   /* AVSLUTA ÅR lyser upp när övningsrutan pekar på den */
   /* Pekande coach-hand i tutorialen (pekar på knapp/byggnad man ska trycka på). Scen-koordinater. */
   #tut-block { position: absolute; inset: 0; z-index: 10; display: none; }   /* fångar användarklick under bygg-demon */
-  #tut-block.dim { background: rgba(10, 9, 7, .55); }                         /* Flash-konsekvens: nedsläckt + oklickbar */
+  #tut-block.dim { background: rgba(10, 9, 7, .55); z-index: 8; }             /* Flash-konsekvens: nedsläckt + oklickbar — men UNDER popuper (z10) */
+  #tutbox.under, #tut-hand.under { z-index: 9; }                              /* Flash-coach: popuper (z10+) hamnar alltid ovanpå hjälprutan */
   /* Flash-coach: markera korten / BYT-knappen (lyser i kanten + pulserar) */
   .coach-hl { animation: coach-hl 1.15s ease-in-out infinite; border-radius: 12px; position: relative; z-index: 9; }
   @keyframes coach-hl {
@@ -1249,6 +1254,7 @@
       </div>
     </div>
   </div>
+  <video id="tut-klipp" muted loop playsinline></video>
   <div id="tut-block"></div>
   <div id="tut-hand"><div class="inner"></div></div>
   <div id="tutbarrier">

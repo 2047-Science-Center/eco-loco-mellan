@@ -343,6 +343,7 @@ function run(step) {
 game.on('resolveStart', () => {
   ['ov-trade', 'ov-tradein', 'ov-traderes', 'ov-register', 'ov-event'].forEach(id => $(id)?.classList.remove('open'));
   hjalpStang();
+  flashCoachStop();   // hjälprutan också — direkt, annars ligger t.ex. "Bygg en byggnad" kvar genom prisceremonin
 });
 game.on('resolveStart', () => run(async () => {
   resolving = true;
@@ -1239,6 +1240,7 @@ let klarSent = false;
 $('btn-end').addEventListener('click', () => {
   if (resolving || voteOpenFor) return;
   audio.play('ui_tap');
+  flashCoachStop();   // laget är klart för året → inga fler hjälprutor
   if (ONLINE) {
     klarSent = true;
     setEndBtn('VÄNTAR…', true);
@@ -2459,7 +2461,7 @@ function tutPekaByte() {
     const oppen = $('ov-trade').classList.contains('open');
     if (oppen !== varOppen) { varOppen = oppen; sedan = Date.now(); }
     const knapp = $('btn-trade-go');
-    const mal = oppen ? (knapp.offsetParent && Date.now() - sedan > 2500 ? '#btn-trade-go' : null)
+    const mal = $('ov-tradein').classList.contains('open') ? null : oppen ? (knapp.offsetParent && Date.now() - sedan > 2500 ? '#btn-trade-go' : null)
       : (!$('ov-traderes').classList.contains('open') && Date.now() - sedan > 10000 ? '#btn-trade' : null);
     if (mal === pekar) return;
     pekar = mal;
@@ -2552,8 +2554,11 @@ function flashCoachOn() { const f = tutorialFor(activeVariantId()); return !!(f 
 let _coachGen = 0, _coachSlapp = null;
 const _coachStad = [];                                  // lyssnare/timers som ska bort när rutan försvinner
 // En coach-ruta vid ett ankare. Handen hanteras separat av anroparen.
-function coachBox(txt, anchorName, { ic = null, pos = null } = {}) {
+// Rutan + handen ligger UNDER alla popuper (klassen 'under') → popupen syns och tar trycken. `over` = rutan hör till
+// popupen som är öppen (örådets röstning) och ska synas ovanpå den.
+function coachBox(txt, anchorName, { ic = null, pos = null, over = false } = {}) {
   const b = $('tutbox'), anc = anchorName ? tutAnchor(anchorName) : {};
+  b.classList.toggle('under', !over);
   $('tut-txt').innerHTML = txt;
   setTutIc(ic);
   $('tut-dots').style.display = 'none';                                // coach-rutor har inga beat-prickar
@@ -2580,26 +2585,31 @@ function coachClear() {
   _coachHl('#cards .card', false); _coachHl('#btn-trade', false);
   $('btn-hjalp').classList.remove('lys');
   const blk = $('tut-block'); blk.style.display = 'none'; blk.className = '';
-  const b = $('tutbox'); b.style.display = 'none'; b.classList.remove('klick'); b.onclick = null;
+  const b = $('tutbox'); b.style.display = 'none'; b.classList.remove('klick', 'under'); b.onclick = null;
   $('tut-next').style.display = 'none'; $('tut-dots').style.display = '';
   tutHandHide();
   const slapp = _coachSlapp; _coachSlapp = null; slapp?.(false);
 }
 // Visa en ruta tills man trycker på den (klick), tiden går (ms) eller `klar()` blir sant.
+// Tiden står stilla medan en popup täcker rutan, så att den hinner läsas när popupen stängts.
 // Löfte: true = gå vidare till nästa ruta, false = avbruten (något annat tog över).
-function coachVisa(txt, anchorName, { ic = null, pos = null, klick = false, ms = 10000, klar = null, hand = null } = {}) {
-  coachBox(txt, anchorName, { ic, pos });
-  if (hand) { hand(); tutHandBob(true); }
+function coachVisa(txt, anchorName, { ic = null, pos = null, klick = false, ms = 10000, klar = null, hand = null, over = false } = {}) {
+  coachBox(txt, anchorName, { ic, pos, over });
+  if (hand) { hand(); tutHandBob(true); _tutHand().classList.toggle('under', !over); }
   const b = $('tutbox');
   return new Promise(res => {
-    let t = null, p = null;
-    const slut = ok => { if (_coachSlapp !== slut) return res(ok); _coachSlapp = null; clearTimeout(t); clearInterval(p);
-      b.style.display = 'none'; b.classList.remove('klick'); b.onclick = null; $('tut-next').style.display = 'none'; tutHandHide(); res(ok); };
+    let p = null, kvar = ms, sist = Date.now();
+    const slut = ok => { if (_coachSlapp !== slut) return res(ok); _coachSlapp = null; clearInterval(p);
+      b.style.display = 'none'; b.classList.remove('klick', 'under'); b.onclick = null; $('tut-next').style.display = 'none'; tutHandHide(); res(ok); };
     _coachSlapp = slut;
-    _coachStad.push(() => { clearTimeout(t); clearInterval(p); });
+    _coachStad.push(() => clearInterval(p));
     if (klick) { $('tut-next').style.display = 'inline-block'; b.classList.add('klick'); b.onclick = () => slut(true); }
-    t = setTimeout(() => slut(true), ms);
-    if (klar) p = setInterval(() => { if (klar()) slut(true); }, 250);
+    p = setInterval(() => {
+      const nu = Date.now(), gick = nu - sist; sist = nu;
+      if (klar?.()) return slut(true);
+      if (over || !document.querySelector('.overlay.open')) kvar -= gick;
+      if (kvar <= 0) slut(true);
+    }, 250);
   });
 }
 const coachPaus = (ms, g) => new Promise(res => setTimeout(() => res(g === _coachGen), ms));
@@ -2619,7 +2629,7 @@ function flashCoachStart(round) {
   flashCoach.phase = 'bygg';
   coachBox('Bygg en byggnad', 'byggkort', { ic: 'bygge' });
   _coachHl('#cards .card', true);
-  tutHandByBox('right'); tutHandBob(true);
+  tutHandByBox('right'); tutHandBob(true); _tutHand().classList.add('under');
 }
 // 2) Eget bygge → resten av år 1:s rutor i tur och ordning.
 async function flashCoachOnBuild(p) {
@@ -2678,7 +2688,7 @@ async function flashCoachRost(sponsrat) {
   if (g !== _coachGen || !ov.classList.contains('open')) return;
   const valt = () => !ov.classList.contains('open') || !!ov.querySelector('.dchoice.picked');
   await coachVisa(sponsrat ? 'Rösta JA eller NEJ<div class="sub">Varje lag väljer själv</div>' : 'Rösta A eller B<div class="sub">Flest röster vinner</div>',
-    null, { ic: 'orad', pos: { x: 1330, y: 890 }, ms: 25000, klar: valt });
+    null, { ic: 'orad', pos: { x: 1330, y: 890 }, ms: 25000, klar: valt, over: true });
 }
 // Nytt år (efter örådet): år 2 = byggnaderna på kartan, sista året = målet.
 async function flashCoachNyttAr() {
@@ -2822,7 +2832,7 @@ function tutSay({ ix, txt, ic, x, y, focus, hold }) {   // hold = ingen auto-tim
     const finish = () => {
       if (done) return; done = true;
       next.onclick = null; clearTimeout(tmo);
-      next.style.display = 'none'; b.style.display = 'none'; tutFocus(null); res();
+      next.style.display = 'none'; b.style.display = 'none'; tutFocus(null); tutKlippDolj(); res();
     };
     next.onclick = finish;
     const tmo = hold ? null : setTimeout(finish, 120000);   // lång cool-down (2 min) så man hinner läsa; hold → vänta på tryck; obemannad skärm fångas av 90 s idle→bot
@@ -2895,6 +2905,23 @@ async function startCeremony(fromIntro = false) {
 // de deklarativa stegen och fyller i dynamik via tre små register: ankare, mallvariabler, until/autoDo.
 // Mellan-sekvensen är ordagrant som förut → identiskt beteende; Flash (coach-läge) byggs i nästa steg.
 const TUT_TERRAIN = { aker: 'Åkermarken', skog: 'Skogen', tundra: 'Tundran', stad: 'Staden' };
+
+// 3D-klipp bredvid vissa tutorial-rutor (step.klipp). Klippet = liten guldruta OVANFÖR rutan; rutan flyttas
+// till 'ruta'-positionen. Saknas filen visas inget (video göms vid fel). Geometri: design/tutorial-3d-test.html.
+const TUT_KLIPP = {
+  telefon: { src: 'assets/tutorial-3d/klipp-3-telefonen.mp4',    x: 1040, y: 70, ruta: { x: 1040, y: 576 } },
+  coach:   { src: 'assets/tutorial-3d/klipp-2-strategicoach.mp4', x: 70,  y: 70, ruta: { x: 70,  y: 576 } },
+};
+function tutKlippVisa(id) {
+  const k = TUT_KLIPP[id], v = $('tut-klipp'); if (!k || !v) return null;
+  if (!v.getAttribute('src')) v.onerror = () => tutKlippDolj();
+  if (v.getAttribute('src') !== k.src) v.src = k.src;
+  v.style.left = k.x + 'px'; v.style.top = k.y + 'px'; v.style.display = 'block';
+  try { v.currentTime = 0; } catch {}
+  v.play?.().catch(() => {});
+  return k.ruta;
+}
+function tutKlippDolj() { const v = $('tut-klipp'); if (!v) return; v.pause?.(); v.style.display = 'none'; }
 let _tutReopenTrade = null;   // reopen-trade-failsafe-lyssnare under byt-fasen (sätts/rensas av setup)
 
 // Semantiskt ankare → { sel, x, y, side }. prodBox/getBox får sel ur aktuellt läge (mySector/getCur).
@@ -3011,7 +3038,7 @@ function tutSetup(name, myLag) {
 // ── INTRO efter introfilmen (Klara 2026-11-25; design/intro-uppdrag-skarmar-forslag.html) ──
 // Svart → tomt kontrollrum → krona på kartskärmen + CENTRALMAKTEN-meddelande → (rummet släcks) →
 // emblemvägg tänds → "DU ÄR [LAG]" → "ERT UPPDRAG" (Bygg/Handla/Påverka ön + antal år ur cfg.rounds).
-// Ersätter gamla ov-mission/ov-roll + årtals-/hälsa-pratbubblorna. Tryck (efter 2 s) hoppar över.
+// Ersätter gamla ov-mission/ov-roll + årtals-/hälsa-pratbubblorna. Går inte att trycka förbi.
 const INTRO_TERR = { aker: 'Åkermark', skog: 'Skog', tundra: 'Tundra', stad: 'Stad' };
 async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona INTE ut mot ön — lämna täckningen kvar så ceremonin kan korsa in
   const ov = $('ov-intro');
@@ -3065,11 +3092,9 @@ async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona
   at(28700, () => on('in-s3'));
   [1300, 2400, 3500].forEach((d, i) => at(28700 + d, () => { ov.querySelectorAll('#in-s3 .ln')[i]?.classList.add('on'); audio.play('ui_tick'); }));
   at(36100, () => klar());
-  const ts = Date.now();
-  const hopp = () => { if (Date.now() - ts > 2000) klar(); };
-  ov.onclick = hopp;
+  // Tryck gör INGET här (Klara 2026-12-16): uppdraget ska inte gå att klicka förbi. Spelledaren/omstart bryter via tutAbort.
   await Promise.race([slut, tutAbortP()]);
-  ov.onclick = null; timers.forEach(clearTimeout);
+  timers.forEach(clearTimeout);
   realGame?.net?.intro?.(false);
   if (!keepCover && !tutAbort) audio.play('round_start');   // in i övningsåret
   if (keepCover) return;                      // Flash: behåll kontrollrummet som täckning → startCeremony korsar in i ÄR DU REDO
@@ -3133,9 +3158,12 @@ async function runTutStep(step, myLag) {
       }
       const anc = tutAnchor(step.ankare);
       if (step.ohReveal) tutRevealOh(myLag);                    // baren sjunker i takt med att konsekvens-rutan poppar upp
-      const visad = tutSay({ ix: step.ix || 0, txt: resolve(step.txt), ic: step.ic, x: anc.x, y: anc.y, focus: anc.sel, hold: !!step.hold });
-      if (step.pek === 'vanster' && !tutAbort) {             // handen vid rutans vänsterkant, pekar ut från skärmen
-        tutHandTip(24, anc.y + $('tutbox').offsetHeight / 2, 'left', true); tutHandBob(true);
+      const ruta = step.klipp ? tutKlippVisa(step.klipp) : null;   // klipp ovanför → rutan flyttas under klippet
+      const bx = ruta ? ruta.x : anc.x, by = ruta ? ruta.y : anc.y;
+      $('tut-next').textContent = step.klipp === 'coach' ? '‹‹' : '››';   // coach: dubbelpil pekar ut åt vänster mot iPaden
+      const visad = tutSay({ ix: step.ix || 0, txt: resolve(step.txt), ic: step.ic, x: bx, y: by, focus: anc.sel, hold: !!step.hold });
+      if (step.pek === 'vanster' && !step.klipp && !tutAbort) {   // hand bara utan klipp (med klipp räcker pilarna)
+        tutHandTip(24, by + $('tutbox').offsetHeight / 2, 'left', true); tutHandBob(true);
       }
       await visad;
       if (step.pek) tutHandHide();
