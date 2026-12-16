@@ -51,6 +51,9 @@
   .ohval { font-size: 72px; font-weight: 800; line-height: .9; }
   .ohdelta { font-size: 20px; font-weight: 800; padding: 6px 12px; border-radius: 8px; border: 2px solid var(--edge2); background: var(--panel2); min-width: 64px; text-align: center; transition: all .4s; }
   .ohdelta.neg { background: #3d2320; color: var(--led-red); border-color: #5e332c; }
+  .ohsista { display: none; align-items: center; gap: 14px; align-self: center; margin-left: 24px; font-size: 36px; font-weight: 800; line-height: 1; color: var(--led-red); white-space: nowrap; }
+  .ohsista.on { display: flex; }
+  .ohsista i { width: 14px; height: 14px; border-radius: 50%; background: var(--led-red); box-shadow: 0 0 12px var(--led-red); }
   .ohdelta.pos { background: #20372a; color: var(--led-green); border-color: #2c5e3d; }
   .modechip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 112px; height: 76px; padding: 6px 10px; font-size: 16px; }
   .modechip small { white-space: nowrap; }
@@ -379,6 +382,10 @@
   .tin .side { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--panel3); border: 3px solid var(--edge2); border-radius: 14px; padding: 14px 10px; }
   .tin .sl { font-size: 26px; letter-spacing: 6px; font-weight: 800; } .tin .sv { display: flex; align-items: center; gap: 12px; } .tin .sv b { font-family: var(--font-num); font-size: 80px; line-height: 1; }
   .votebtns.big button { font-size: 38px; padding: 24px 16px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  #ov-noll { background: rgba(5,4,3,.94); z-index: 12; text-align: center; color: var(--led-red); font-weight: 800; }
+  #ov-noll h3 { margin: 0 0 24px; font-size: 190px; line-height: 1.05; white-space: nowrap; }
+  #ov-noll p { margin: 0; font-size: 56px; line-height: 1.25; }
+  #ov-noll .fortsatt { margin-top: 44px; font-size: 18px; color: var(--dim); letter-spacing: 2px; animation: fortsattpuls 1.6s ease-in-out infinite; }
   #ov-event, #ov-vote, #ov-dilemma { z-index: 12; }   /* händelser/beslut läggs OVANPÅ bytesrutorna (z10), som ligger kvar under */
   #ov-traderes { z-index: 17; background: rgba(10,9,7,.55); }
   .modal.res { width: 1100px; max-width: none; display: flex; align-items: center; gap: 44px; padding: 40px 56px; animation: rp-in .45s cubic-bezier(.2,.9,.25,1) both; }
@@ -1048,6 +1055,7 @@
         <span class="hero-lbl">ÖNS HÄLSA</span>
         <div class="ohval" id="ohval">50</div>
         <div class="ohdelta" id="ohdelta">—</div>
+        <div class="ohsista" id="ohsista"><i></i>Sista chansen: bygg grönt</div>
       </div>
       <div class="chip modechip"><small>ÖNS LÄGE</small><span id="ohmode">Neutralt</span></div>
     </div>
@@ -1198,6 +1206,9 @@
     <div id="proplist"></div>
     <div class="votebtns"><button class="nej" id="btn-choose-inget">INGET FÖRSLAG</button></div>
   </div></div>
+
+  <!-- Sista chansen: ön står på 0 -->
+  <div class="overlay" id="ov-noll"><div><h3>Ön är på 0</h3><p>Bygg grönt innan året är slut, annars går ön under.</p><div class="fortsatt">tryck för att fortsätta ›</div></div></div>
 
   <!-- Röstning -->
   <div class="overlay" id="ov-vote"><div class="modal" style="width:840px">

@@ -174,7 +174,7 @@ function makeProxy() {
   const FWD = ['start', 'roundStart', 'build', 'trade', 'proposalOpened', 'proposalResolved',
                'dilemmaOpened', 'dilemmaResolved',
                'income', 'ohalsa', 'award', 'awardCeremony', 'awardStep', 'awardDone',
-               'event', 'eventClosed', 'reloadClients', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
+               'event', 'eventClosed', 'reloadClients', 'companyEvent', 'sistaChansen', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
                'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'tradeInfo', 'notis',
                'botTakeover', 'disconnected', 'reconnected', 'paused',
                'politicsStart', 'politicsDone', 'politicsTimer',
@@ -554,6 +554,18 @@ game.on('companyEvent', p => run(async () => {
   $('ov-event').classList.remove('open', 'clicklock');
   await delay(150);
 }));
+
+// SISTA CHANSEN (Klara 2026-12-16): ön står på 0 men året är inte slut. Servern skickar den efter händelserutan, en gång per år.
+game.on('sistaChansen', () => run(async () => {
+  const nr = _omstartNr, ov = $('ov-noll');
+  ov.classList.add('open');
+  await delay(300);
+  if (nr !== _omstartNr) return;
+  await waitEventClose(ov);
+  ov.classList.remove('open', 'clicklock');
+  await delay(150);
+}));
+game.on('resolveStart', () => $('ohsista').classList.remove('on'));
 
 // Award-popup: tryck går vidare; auto-fortsätter efter 8 s så självspelande läge aldrig fastnar.
 // Paus fryser auto-nedräkningen (uiPaused) → skärmens prisutdelning håller i takt med riggen.
@@ -1049,6 +1061,7 @@ function updateOh({ value, mode, delta }) {
   const d = $('ohdelta');
   d.textContent = delta === 0 ? '—' : (delta > 0 ? `▲ ${delta}` : `▼ ${-delta}`);
   d.className = 'ohdelta' + (delta > 0 ? ' pos' : delta < 0 ? ' neg' : '');
+  $('ohsista').classList.toggle('on', value <= 0 && !resolving && !tutRunning && !E()?.getState()?.over);   // raden "Sista chansen: bygg grönt"
   $('ohmode').innerHTML = moodIco(mode, 44);   // bara emoji/ikon (ordet borttaget) — större
   map.setOhalsaMode(mode);
   // Ambiens flyttad till centralhögtalaren (rigg/hjärna) — skärmen är tyst mellan interaktioner.
@@ -2311,7 +2324,7 @@ function resetToLobbyUI(orsak = 'spelledare') {
   clearTimeout(efterTrailerFailsafe); efterTrailerFailsafe = null;
   rivTrailer();
   ['ov-attract', 'ov-narrativ', 'ov-trailer', 'ov-roll', 'ov-intro', 'ov-ready', 'ov-countdown', 'ov-slut', 'ov-slutdel',
-   'ov-award', 'ov-event', 'ov-vote', 'ov-choose', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-paus', 'ov-bot', 'ov-mission', 'ov-power', 'ov-result', 'ov-year', 'ov-dilemma'].forEach(id => $(id)?.classList.remove('open'));
+   'ov-award', 'ov-event', 'ov-noll', 'ov-vote', 'ov-choose', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-paus', 'ov-bot', 'ov-mission', 'ov-power', 'ov-result', 'ov-year', 'ov-dilemma'].forEach(id => $(id)?.classList.remove('open'));
   oradAktivt = false; rivRummet();              // omstart mitt i ett öråd → kontrollrummet får inte ligga kvar över lobbyn
   pendingSlut = null; clearTimeout(slutFailsafe); slutFailsafe = null; cerNastaRunda = null;
   tutIdleSent = false;

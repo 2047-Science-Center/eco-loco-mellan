@@ -212,6 +212,7 @@ let klar = new Set();          // mänskliga lag som tryckt AVSLUTA
 let timerLeft = 0, timerInt = null;
 let paused = false;       // MANUELL paus (spelledare/knapp) → frys spelmotorn. Riggen/ambiencen rörs ej.
 let autoPaused = false;   // AUTO-paus: ett spelledarstyrt dilemma pågår under byggfasen → frys timer + blockera
+let nollT = null, nollRunda = 0;   // SISTA CHANSEN: rutan "Ön är på 0" visas nu / året den senast visades
 let eventDismissed = new Set();   // lag som klickat bort NUVARANDE händelse-popup (resume när alla levande människor gjort det, annars 15 s-taket)
                           // bygge/handel. Skild från manuell paus: när dilemmat avgörs återupptas spelet BARA
                           // om spelledaren inte också pausat manuellt.
@@ -554,7 +555,7 @@ function resetToLobby(orsak = 'spelledare') {
   clearTimeout(cerTimer);
   slutdel = null; cer = null; lastAwards = null; resolvingNow = false;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null; clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;   // ÖRÅD-politik avbryts vid omstart
-  started = false; paused = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  started = false; paused = false; autoPaused = false; clearTimeout(nollT); nollT = null; nollRunda = 0; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   klar = new Set(); tutBeats = {}; awardsVantar = new Set(); trailerPlayedAuto = false;
   for (const id of TEAMS) if (claims[id] === 'bot') claims[id] = null;   // släpp botarna, behåll människornas platser
   // En bänk vars lag en bot tagit över är fortfarande ansluten och tror att den har laget → ge tillbaka det.
@@ -632,7 +633,7 @@ function newEngine() {
   engine = new EcoLoco(engineCfg());
   foljVersion();                      // med/utan spelledare följer partiets version (+ speglas in i motorn)
   engine.cfg.autoEventAtStart = false;   // händelsen körs INTE vid årsstart (i örådet) → servern kör den ~30 s in i året
-  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; clearTimeout(nollT); nollT = null; nollRunda = 0; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null;
   clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;
   // Persistens: ny session (sessionId = tidsstämpel) med metadata-startrad. Fire-and-forget, data/ gitignorerad.
@@ -659,6 +660,7 @@ function newEngine() {
       if (engine.getState().activeCompanyEvent) engine.companyEventResolved();
       return;
     }
+    stangNoll();   // spelledaren körde en händelse medan "Ön är på 0" visades → händelsen tar över
     autoPaused = true;
     eventDismissed = new Set();   // ny händelse → nollställ vilka skärmar som klickat bort den
     broadcastPause();   // auto=true → klienten fryser/blockerar men visar INGEN paus-overlay (bara händelserutan)
@@ -781,6 +783,7 @@ function startTimer() {
   }
   timerInt = setInterval(() => {
     if (paused || autoPaused) return;   // manuell ELLER dilemma-auto-paus → frys nedräkningen (ambiencen loopar vidare).
+    if (visaNoll()) return;
     timerLeft--;
     broadcast({ type: 'timer', left: timerLeft, full });
     // aktiv byggtid som förflutit = full − timerLeft. Vid varje N-sekundersmärke: visa nästa väntande
@@ -819,7 +822,7 @@ function broadcastPause() {
 // Varför bygge/handel är blockerat vid auto-paus — RÄTT text beroende på orsak. En företagshändelse
 // (kris ELLER prestation som EXPANSION) visas i popup-kön → "en händelse visas"; annars ett Ö-råds-/
 // dilemmabeslut → "ett beslut pågår". (Tidigare visades alltid "dilemma pågår", även för händelser.)
-function autoPauseReason() { return engine?.getState()?.activeCompanyEvent ? 'en händelse visas' : 'ett beslut pågår'; }
+function autoPauseReason() { return nollT || engine?.getState()?.activeCompanyEvent ? 'en händelse visas' : 'ett beslut pågår'; }
 
 // Händelsens korta frystid är slut → RESUME spelet (skärmen klickbar, timern tickar igen). Ligger fler
 // händelser i motorns kö: LÖS dem INTE direkt — vänta EVENT_COOLDOWN_MS av normalt spel, lös sedan den
@@ -836,6 +839,25 @@ function afterEventShow() {
   } else {
     engine.companyEventResolved();   // inget mer i kön → lös nuvarande (nollar activeCompanyEvent)
   }
+}
+
+// SISTA CHANSEN (Klara 2026-12-16): står ön på 0 under byggtiden får alla skärmar rutan "Ön är på 0", en gång per år.
+// Regeln är oförändrad (motorn avgör vid bokslutet), men spelarna får veta den. Kollas i byggtimern → kommer alltid EFTER
+// händelse-, dilemma- och politikrutor. Klockan står still tills alla tryckt bort rutan, högst EVENT_PAUSE_MS.
+function visaNoll() {
+  const S = engine?.getState();
+  if (!S || S.oh > 0 || S.over || nollRunda === S.round || S.activeCompanyEvent) return false;
+  nollRunda = S.round; autoPaused = true; eventDismissed = new Set();
+  broadcastPause();
+  broadcast({ type: 'event', event: 'sistaChansen', payload: {} });
+  nollT = setTimeout(stangNoll, EVENT_PAUSE_MS);
+  return true;
+}
+function stangNoll() {
+  if (!nollT) return;
+  clearTimeout(nollT); nollT = null; autoPaused = false;
+  broadcast({ type: 'event', event: 'eventClosed' });
+  broadcastPause();
 }
 
 function setPaused(on) {
@@ -981,6 +1003,7 @@ function forceOpenVotes() {
 // in i prisutdelning/Ö-råd. Belöningen är redan applicerad; vi nollar paus/timer, säger åt skärmarna
 // att stänga rutan och dränerar motorns kö tyst (vakten i companyEvent-hanteraren tystar emits).
 function cancelCompanyEventPopup() {
+  stangNoll();
   clearTimeout(crisisTimer); crisisTimer = null;
   clearTimeout(eventCooldownTimer); eventCooldownTimer = null;
   if (autoPaused && engine?.getState()?.activeCompanyEvent) {
@@ -1096,7 +1119,7 @@ function endDilemma() {                               // dilemmat avgjort → å
 // spelledaren också pausat manuellt (paus-distinktion). Använder motorns gmOpenDecision → en-gång/spel-
 // gating (gmDecisionsUsed). choice = { id, kind:'dilemma'|'event' }.
 function startGmDecision(choice) {
-  if (!engine || phase !== 'spel' || resolvingNow || engine.getState().over || engine.getState().finalOrad) return false;
+  if (!engine || nollT || phase !== 'spel' || resolvingNow || engine.getState().over || engine.getState().finalOrad) return false;
   const cur = engine.getState().proposal;
   if (cur && !cur.resolved) return false;            // ett beslut i taget
   const res = engine.gmOpenDecision(choice);         // dilemma → 'dilemmaOpened' (A/B) · event → 'proposalOpened' (ja/nej)
@@ -1385,10 +1408,10 @@ wss.on('connection', ws => {
         break;
       }
       case 'eventDismiss': {   // en skärm klickade bort SIN händelse-popup (de andra ser den kvar). Resume FÖRST
-        if (!lag || !autoPaused || !engine?.getState()?.activeCompanyEvent) break;   // när ALLA levande människo-skärmar klickat (annars 15 s-taket).
+        if (!lag || !autoPaused || !(nollT || engine?.getState()?.activeCompanyEvent)) break;   // när ALLA levande människo-skärmar klickat (annars 15 s-taket).
         eventDismissed.add(lag);
         const humans = liveHumanIds();
-        if (humans.length && humans.every(id => eventDismissed.has(id))) { clearTimeout(crisisTimer); afterEventShow(); }
+        if (humans.length && humans.every(id => eventDismissed.has(id))) { if (nollT) stangNoll(); else { clearTimeout(crisisTimer); afterEventShow(); } }
         break;
       }
       case 'openProposal': {
