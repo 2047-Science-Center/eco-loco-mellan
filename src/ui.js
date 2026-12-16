@@ -1305,13 +1305,22 @@ function tradePartnersByNeed() {
   return E().getState().teams.filter(t => t.id !== game.me)
     .sort((a, b) => b[getCur] - a[getCur]);
 }
+// FÖRESLÅ BYTET — eller, en kort stund efter trycket, "BJÖRNEN ÄR UPPTAGEN" i själva knappen (laget svarar på en
+// annan förfrågan). Bytesrutan ligger kvar; väljer man ett annat lag går knappen tillbaka direkt (Klara 2026-12-16).
+let _goT = null;
+function goKnapp(upptaget = null) {
+  const go = $('btn-trade-go'); clearTimeout(_goT);
+  go.disabled = !!upptaget; go.classList.toggle('upptagen', !!upptaget);
+  go.innerHTML = upptaget ? `${teamName(upptaget).toUpperCase()} ÄR UPPTAGEN` : `${ico('ja', 40)} FÖRESLÅ BYTET`;
+  if (upptaget) _goT = setTimeout(goKnapp, 3000);
+}
 function openTrade(partnerId = null) {
   const partners = tradePartnersByNeed();
   tradePartner = partnerId || partners[0].id;
   giveAmt = 10; getAmt = 10;
   renderTradeLabels();
   renderTradeModal();
-  const go = $('btn-trade-go'); go.disabled = false; tradeWaitUI(false);   // nollställ ev. väntläge
+  goKnapp(); tradeWaitUI(false);   // nollställ ev. väntläge
   audio.play('ui_open');
   $('ov-trade').classList.add('open');
 }
@@ -1334,7 +1343,7 @@ function renderTradeModal() {
         <div class="st"><span style="color:${COL_PENGAR}">${t.pengar}</span>${ico('pengar', 30)}<i></i><span style="color:${COL_MATERIAL}">${t.material}</span>${ico('material', 30)}</div></div>
     </button>`).join('');
   document.querySelectorAll('#partners [data-p]').forEach(b =>
-    b.addEventListener('click', () => { tradePartner = b.dataset.p; renderTradeModal(); }));
+    b.addEventListener('click', () => { tradePartner = b.dataset.p; goKnapp(); renderTradeModal(); }));
   renderTradeAmts();
 }
 function renderTradeAmts() {
@@ -1389,12 +1398,11 @@ async function showTradeResult(ok, partnerId, b = { give: giveAmt, giveCur, get:
 function visaBytesInfo(kod, lag) {
   const N = lag ? teamName(lag).toUpperCase() : 'LAGET';
   if (kod === 'tid') { toast(`${ico('byt', 16)} Tiden tog slut, bytet hann inte med`, true); return; }   // örådet tar över skärmen → bara en rad
+  if (kod === 'forsent') { toast(`${ico('byt', 16)} Förfrågan hann gå ut`, true); return; }   // bara om trycket och tidsgränsen krockar
   const [rubrik, rad] = ({
-    upptagen: [`${N} ÄR UPPTAGEN`, 'Ett annat lag byter med dem. Försök igen strax.'],
     svar: [`${N} SVARADE INTE`, 'Försök igen eller fråga ett annat lag.'],
     kontakt: [`${N} ÄR INTE ANSLUTEN`, 'Försök igen strax eller fråga ett annat lag.'],
     paus: ['BYTET AVBRÖTS', 'Något annat händer på ön. Försök igen sen.'],
-    forsent: ['FÖR SENT', 'Förfrågan gäller inte längre.'],
     egenkontakt: ['INGEN KONTAKT', 'Vänta lite och försök igen.'],
   })[kod] || ['BYTET GICK INTE', 'Försök igen.'];
   const c = $('traderes-card');
@@ -1427,6 +1435,7 @@ $('btn-trade-go').addEventListener('click', async () => {
   const res = await game.trade(partner, giveAmt, giveCur, getAmt, getCur);
   go.disabled = false; tradeWaitUI(false);
   if (!res.ok && res.kod === 'avbruten') return;              // laget tryckte själv AVBRYT → rutan är redan stängd
+  if (res.kod === 'upptagen') { audio.play('ui_close'); goKnapp(partner); return; }   // syns i knappen, rutan ligger kvar
   // ALLA andra utgångar: bytesrutan stängs och en stor ruta säger varför (Klara 2026-12-16).
   $('ov-trade').classList.remove('open');
   if (!res.ok) {
