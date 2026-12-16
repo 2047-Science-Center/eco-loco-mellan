@@ -263,6 +263,7 @@ export function placeForLoad(seg, N, wMin, wMax){
 // Vindkraft får större radie (breda rotorblad) → parken glesas, bladen överlappar mindre.
 export const FOOTR = { tundra_gron: 0.30 };
 function footR(id){ const z=id.split('_')[0]; return FOOTR[id] ?? CORE[z]/2; }
+const LUFT = [2.1, 1.8, 1.5, 1.25, 1];
 export const N_TARGET = 14;   // FAST storleksmål: w väljs för detta antal → byggnader krymper ALDRIG när fler byggs.
 
 // RIKTAD KUST-FINJUSTERING (Stad/Tundra): intern-kant-marginalen är redundant vid KUSTEN
@@ -302,14 +303,17 @@ export function makeClusterPlacer(seg, zoneName, w, strength, perTypeFoot=true){
     }
     return best;
   }
-  function add(tier){
+  // LUFT (2026-12-16): kärnavståndet (halva bildbredden) räckte för att två av samma typ skulle se ut att stå PÅ varandra.
+  // Prova därför med så stort avstånd att hela bilderna går fria, och släpp stegvis efter när zonen fylls.
+  function add(tier){ for(const luft of LUFT){ const r=prova(tier,luft); if(r) return r; } return null; }
+  function prova(tier, luft){
     const rSelf=fr(`${zoneName}_${tier}`)*w*GAP;
     let best=null,bestscore=-1e18, fb=null,fbslack=-1e18;
     for(const c of cs){ const x=c[0],y=c[1],terr=c[2];
       let hard=true, nsame=1e18, nall=1e18, minSlack=1e18;
       for(const p of placed){ const dx=x-p[0],dy=(y-p[1])/YC,d=Math.sqrt(dx*dx+dy*dy);
         const md=rSelf+fr(`${zoneName}_${p[2]}`)*w*GAP, slack=d-md;
-        if(slack<minSlack)minSlack=slack; if(slack<0)hard=false;
+        if(slack<minSlack)minSlack=slack; if(d<md*luft)hard=false;
         if(d<nall)nall=d; if(p[2]===tier&&d<nsame)nsame=d; }
       if(!hard){ if(minSlack>fbslack){fbslack=minSlack;fb=[x,y];} continue; }
       const terrN=terr/dmax; let score;
@@ -325,6 +329,7 @@ export function makeClusterPlacer(seg, zoneName, w, strength, perTypeFoot=true){
       }
       if(score>bestscore){bestscore=score;best=[x,y];}
     }
+    if(!best && luft>1) return null;                 // ingen plats med så mycket luft → nästa steg
     const pick = best || (fb ? refine(fb, rSelf) : null);
     if(!pick) return null;
     placed.push([pick[0],pick[1],tier]); return {x:pick[0],y:pick[1],tier, overflow: !best};

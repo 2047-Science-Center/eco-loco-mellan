@@ -101,7 +101,7 @@ function makeLocal() {
   engine.on('gameEnd', () => stopT());
 
   function botAccepts(bot, get, getCur, give) {
-    if (bot[getCur] < get + 6) return { ok: false, why: `${bot.namn} har inte ${get} ${CUR_ICON[getCur]} att avvara` };
+    if (bot[getCur] < get + 6) return { ok: false, utanRad: bot.id, why: `${bot.namn} har inte ${get} ${CUR_ICON[getCur]} att avvara` };
     if (give < get * 0.8) return { ok: false, why: `${bot.namn} tyckte bytet var för snålt` };
     return { ok: true };
   }
@@ -151,7 +151,7 @@ async function makeOnline() {
     klar: () => net.klar(),
     awardsKlara: () => net.awardsKlara(),
     eventDismiss: () => net.eventDismiss(),
-    playAgain: () => net.startGame(),
+    playAgain: () => net.spelaIgen(),
     playTrailer: () => net.playTrailer(),
     skipTrailer: () => net.skipTrailer(),
     claim: lag => net.claim(lag),
@@ -171,7 +171,7 @@ function makeProxy() {
                'dilemmaOpened', 'dilemmaResolved',
                'income', 'ohalsa', 'award', 'awardCeremony', 'awardStep', 'awardDone',
                'event', 'eventClosed', 'reloadClients', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
-               'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'notis',
+               'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'notis',
                'botTakeover', 'disconnected', 'reconnected', 'paused',
                'politicsStart', 'politicsDone', 'politicsTimer',
                'trailer', 'trailerDone',
@@ -339,6 +339,11 @@ function run(step) {
 }
 
 // ═══════════════ Motorns events → scenerna ═══════════════
+// Byggtiden slut → ALLA popuper stängs direkt (inte via kön), annars kan t.ex. BYT VALUTOR ligga kvar genom örådet.
+game.on('resolveStart', () => {
+  ['ov-trade', 'ov-tradein', 'ov-traderes', 'ov-register', 'ov-event'].forEach(id => $(id)?.classList.remove('open'));
+  hjalpStang();
+});
 game.on('resolveStart', () => run(async () => {
   resolving = true;
   $('endwrap').classList.remove('pulse');
@@ -975,6 +980,8 @@ if (ONLINE) {
     $('ov-bot').classList.add('open');
   });
   game.on('tradeIncoming', m => openTradeIncoming(m));
+  game.on('tradeUtanRad', m => visaUtanRad(m.lag));                                                   // jag sa ja, men någon av oss saknar täckning
+  game.on('tradeStang', m => { if (m.offerId === tradeinId) $('ov-tradein').classList.remove('open'); });   // förfrågan gäller inte längre
   game.on('notis', m => { audio.play('ui_notis'); toast(m.text); });
   game.on('disconnected', () => setConn(false));
   game.on('reconnected', r => {
@@ -1345,6 +1352,16 @@ async function showTradeResult(ok, partnerId, why) {
   c.innerHTML = `<span>${logoSVG(partnerId, 140)}</span><div>` + (ok
     ? `<div class="rh">${ico('ja', 110)} BYTT!</div><div class="rn"><b style="color:${curCol(giveCur)}">−${giveAmt}</b>${ico(giveCur, 90)}<span class="ar">→</span><b style="color:${curCol(getCur)}">+${getAmt}</b>${ico(getCur, 90)}</div>`
     : `<div class="rh">${ico('nej', 110)} NEJ TACK</div>${why ? `<div class="rn sm">${why}</div>` : ''}`) + `</div>`;
+  await visaTradeRes(ok);
+}
+// Någon har inte råd → samma stora röda ruta på båda skärmarna, stängs själv.
+function visaUtanRad(lag) {
+  const c = $('traderes-card');
+  c.className = 'modal res r rad';
+  c.innerHTML = `<span>${logoSVG(lag, 140)}</span><div><div class="rh">${ico('nej', 90)} ${lag === game.me ? 'DU' : teamName(lag).toUpperCase()} HAR INTE RÅD</div></div>`;
+  return visaTradeRes(false);
+}
+async function visaTradeRes(ok) {
   $('ov-traderes').classList.add('open');
   audio.play(ok ? 'ui_confirm' : 'ui_close');
   await new Promise(res => { const t = setTimeout(done, 2600); function done() { clearTimeout(t); $('ov-traderes').onclick = null; res(); } $('ov-traderes').onclick = done; });
@@ -1360,9 +1377,12 @@ $('btn-trade-go').addEventListener('click', async () => {
   go.disabled = false; tradeWaitUI(false);
   if (!res.ok) {
     // Motpartens nej (bot som inte har råd/tycker det är snålt, människa som tackar nej) → stor NEJ TACK-ruta + stäng.
-    // Systemfel (paus, ej ansluten, egen täckning) är inget "nej" från laget → vanlig textrad, rutan blir kvar.
+    // Systemfel (paus, ej ansluten) är inget "nej" från laget → vanlig textrad, rutan blir kvar.
     const why = res.why || '';
-    if (/täckning|paus|ansluten/i.test(why)) { toast(`${ico('nej', 16)} ${why || 'bytet gick inte'}`, true); return; }
+    if (/tiden är slut/.test(why)) { $('ov-trade').classList.remove('open'); return; }   // byggtiden tog slut → örådet tar över skärmen
+    const utanRad = res.utanRad || (/mottagaren/.test(why) ? tradePartner : /täckning/.test(why) ? game.me : null);
+    if (utanRad) { $('ov-trade').classList.remove('open'); await visaUtanRad(utanRad); return; }
+    if (/paus|ansluten/i.test(why)) { toast(`${ico('nej', 16)} ${why || 'bytet gick inte'}`, true); return; }
     $('ov-trade').classList.remove('open');
     await showTradeResult(false, tradePartner, /funderar|inget svar/i.test(why) ? 'inget svar' : '');   // bara NEJ TACK (ingen lång förklaring)
     return;
@@ -1374,7 +1394,9 @@ $('btn-trade-go').addEventListener('click', async () => {
 });
 
 // Inkommande bytesförfrågan (online, människa → människa)
+let tradeinId = null;
 function openTradeIncoming(m) {
+  tradeinId = m.offerId;
   const f = AREAS.find(x => x.id === m.from)?.farg || 'var(--text)';
   $('tradein-logo').innerHTML = logoSVG(m.from, 96);
   $('tradein-name').textContent = teamName(m.from).toUpperCase();
@@ -2277,16 +2299,21 @@ if (ONLINE) {
     // Bänken blev bot för att ingen tryckte STARTA, men nu rör någon den under film/uppdrag → laget tillbaka.
     if (game.me && ['intro', 'tutorial'].includes(realGame.net.phase) && realGame.net.claims[game.me] === 'bot') realGame.net.claim(game.me); }, true);
   // Flash: väntskärmen direkt efter STARTA — "X/4 lag redo" tills alla bänkar tryckt (eller tiden gått).
+  const visaVantaAlla = (m, knapp) => {
+    $('cd-lbl').textContent = m.humans === 4 ? 'ALLA FYRA LAG BEHÖVS' : 'ALLA LAG BEHÖVS';
+    renderWaitDots(m);
+    $('cd-sub').innerHTML = `Hämta dina kompisar och tryck ${knapp} på varje skärm!<br>${m.klara.length}/${m.humans} lag redo`;
+    $('ov-countdown').classList.remove('hot'); $('ov-countdown').classList.add('open', 'startvanta');   // startvanta = större text
+  };
+  // SPELA IGEN: bänken som tryckt går till väntskärmen, de andra har kvar slutrutan med knappen.
+  realGame.on('igenVantar', m => { if (m.klara.includes(game.me)) { stangKroning(); $('ov-slut').classList.remove('open'); visaVantaAlla(m, 'SPELA IGEN'); } });
   const stangStartVanta = () => { if (startKlara) { startKlara = null; $('ov-countdown').classList.remove('open', 'hot', 'startvanta'); $('cd-lbl').textContent = 'SPELET BÖRJAR OM'; } };
   realGame.on('startWindow', m => {              // start-fönstret tickar → visa nedräkningen i lobbyn
     startWindowLeft = m.left;
     startKlara = m.klara ? { klara: m.klara, humans: m.humans } : null;
     if (startKlara) {
       if (startKlara.klara.includes(game.me)) {
-        $('cd-lbl').textContent = startKlara.humans === 4 ? 'ALLA FYRA LAG BEHÖVS' : 'ALLA LAG BEHÖVS';
-        renderWaitDots(startKlara);
-        $('cd-sub').innerHTML = `Hämta dina kompisar och tryck STARTA på varje skärm!<br>${startKlara.klara.length}/${startKlara.humans} lag redo`;
-        $('ov-countdown').classList.remove('hot'); $('ov-countdown').classList.add('open', 'startvanta');   // startvanta = större text
+        visaVantaAlla(startKlara, 'STARTA');
       }
     }
     if (lastLobby) renderLobby(lastLobby);
@@ -2329,6 +2356,8 @@ if (ONLINE) {
   realGame.on('startCountdown', m => {
     tutInCeremony = true;                      // håll konvergens-läget (även om vi kom hit utan tutorial)
     vantarLag = false;                         // alla är inne → sluta visa lag-räknaren
+    stangKroning(); $('ov-slut').classList.remove('open');   // omspel: slutrutan får inte täcka nedräkningen
+    $('ov-countdown').classList.remove('startvanta');
     $('cd-dots').style.display = 'none'; $('cd-sub').style.display = 'none'; $('cd-num').style.display = '';   // tillbaka till stora nedräkningssiffran
     $('cd-lbl').textContent = 'SPELET BÖRJAR OM';
     const el = $('cd-num');
@@ -2351,6 +2380,7 @@ if (ONLINE) {
     // fastnat i slut-/finalsekvensen, vilket var varför "spela igen" inte gjorde något).
     if (game.backend === realGame) {
       fireTutAbort(); stangKroning();
+      tutInCeremony = false; $('ov-countdown').classList.remove('open', 'hot', 'startvanta');
       ['ov-slut', 'ov-award', 'ov-choose', 'ov-vote', 'ov-power', 'ov-result', 'ov-year', 'ov-bot', 'ov-event', 'ov-register'].forEach(id => $(id)?.classList.remove('open'));
       pendingSlut = null; clearTimeout(slutFailsafe); slutFailsafe = null; cerNastaRunda = null;
       map.clearBuildings(); loggClear();
@@ -2635,6 +2665,8 @@ function flashCoachTid(left) {
   coachClear();
   coachVisa('Klar? Tryck<br>AVSLUTA ÅR', null, { pos: { x: 1560, y: 630 }, klick: true, ms: 30000, klar: () => $('btn-end').disabled,
     hand: () => tutHandAtEl('#endwrap', true) });
+  // Handen pekar ner på knappen → rutan läggs till VÄNSTER om handen, så att den aldrig täcker texten.
+  const b = $('tutbox'); b.style.left = (parseFloat(_tutHand().style.left) - b.offsetWidth - 24) + 'px';
 }
 // Första örådet: hur man röstar.
 async function flashCoachRost(sponsrat) {
@@ -2810,8 +2842,11 @@ async function startCeremony(fromIntro = false) {
     await delay(950);
     ov.classList.remove('open'); ov.innerHTML = ''; ov.style.opacity = 1;
   }
-  // "ÄR DU REDO?" visas en kort stund (tryck går fortare) → sedan vidare till väntläget automatiskt.
-  await Promise.race([redoTryck, delay(5000), tutAbortP()]);
+  // Flash utan spelledare (startVantaAlla): varje bänk MÅSTE trycka JA, KÖR! — ingen går vidare själv och ingen blir bot under väntan
+  // (Klara 2026-12-16). Har gruppen gått tar servern alla till startskärmen. Annars: visas 5 s, sedan vidare till väntläget.
+  const vantaAlla = ONLINE && !!VARIANTS[realGame.net?.variant?.selected]?.startVantaAlla && !lastLobby?.spelledare;
+  if (vantaAlla) stopTutIdleWatch();
+  await Promise.race([redoTryck, ...(vantaAlla ? [] : [delay(5000)]), tutAbortP()]);
   if (tutAbort) return;
   $('ov-ready').classList.remove('open');
 
@@ -2828,6 +2863,7 @@ async function startCeremony(fromIntro = false) {
     renderWaitDots(lastTutReady);             // små diamanter + "X/Y lag redo" (ej den stora siffran)
     $('ov-countdown').classList.remove('hot');
     $('ov-countdown').classList.add('open');
+    $('ov-countdown').classList.toggle('startvanta', vantaAlla);   // samma stora text som väntskärmen efter STARTA
     return;                                   // resten drivs av serverns events
   }
 

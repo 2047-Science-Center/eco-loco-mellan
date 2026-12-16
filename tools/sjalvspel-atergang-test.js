@@ -67,7 +67,12 @@ try {
 
     ok(await spelaTillForlust(bs), `partiet slut (år ${a.sista.state?.round}, öh ${a.sista.state?.oh})`);
     rensa(bs);
-    bs[1].send({ type: 'startGame' }); bs[2].send({ type: 'startGame' });   // SPELA IGEN på två bänkar samtidigt
+    bs[1].send({ type: 'spelaIgen' });
+    if (variant === 'flash') {                                           // Flash: alla fyra måste trycka
+      await delay(2500); ok(over(a) && a.sista.claims.aker === 'human' && a.ev.includes('igenVantar'), 'en har tryckt SPELA IGEN → väntar på de andra');
+      bs.forEach(b => b.send({ type: 'spelaIgen' }));
+      ok(await vanta(() => a.ev.includes('startCountdown'), 2000), 'alla fyra tryckt → nedräkning'); await vanta(() => fas(a) === 'spel' && !over(a), 12000);
+    } else bs[2].send({ type: 'spelaIgen' });                            // två bänkar samtidigt
     ok(await vanta(() => bs.every(b => b.ev.includes('start') && fas(b) === 'spel' && b.sista.state?.round === 1 && !over(b)), 3000), 'SPELA IGEN: ALLA fyra skärmar i år 1');
     await delay(300);
     ok(bs.every(b => b.ev.filter(e => e === 'start').length === 1 && !b.ev.includes('trailer')), 'bara en omstart, ingen film');

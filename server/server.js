@@ -271,7 +271,7 @@ const IDLE_TICK_MS = 5000;
 // UTAN SPELLEDARE (2026-12-15): stationen måste ta sig tillbaka till startskärmen själv.
 const SLUT_ATERGANG_MS = (parseFloat(process.env.SLUT_ATERGANG_SEK) || 34) * 1000;   // slutrutan står kvar 30 s efter att knappen tänts (4 s) om ingen trycker (Klara 2026-12-15)
 const OVERGIVET_MS = (parseFloat(process.env.OVERGIVET_SEK) || 90) * 1000;            // så länge får ett parti gå på bara botar
-let slutMs = 0, overgivetMs = 0;
+let slutMs = 0, overgivetMs = 0, forspelMs = 0;
 let hadeManniska = false;   // någon människa har varit med i den här omgången (rena åskådarpartier räknas aldrig som övergivna)
 const idleMs = {};              // teamId → ackumulerad aktiv speltid utan handling
 function touchLag(id) { if (id) idleMs[id] = 0; }
@@ -504,7 +504,7 @@ function maybeStartCountdown() {
 }
 // ——— Gate 4: EN nedräkning åt alla, sedan starta runda 1 EN gång ———
 function startSharedCountdown() {
-  if (started || startCountdownInt) return;
+  if ((started && !engine?.getState().over) || startCountdownInt) return;
   clearTimeout(tutReadyFailsafe); tutReadyFailsafe = null;
   startCountdownLeft = START_COUNTDOWN_SEC;
   console.log('[spel] GEMENSAM nedräkning → runda 1 (server-ägd grind)');
@@ -542,6 +542,7 @@ function beginGame() {
   started = true;
   phase = 'spel';                              // motorn körs → late-join tar över en bot via claim
   tutBeats = {}; tutReady = new Set();
+  igenRedo = null;
   TEAMS.forEach(touchLag);                     // nytt parti → inaktivitetsklockan från noll
   newEngine();
   broadcast(lobbyMsg());
@@ -571,14 +572,32 @@ function resetToLobby(orsak = 'spelledare') {
   for (const id of TEAMS) if (claims[id] === 'bot') claims[id] = null;   // släpp botarna, behåll människornas platser
   // En bänk vars lag en bot tagit över är fortfarande ansluten och tror att den har laget → ge tillbaka det.
   // (Annars räknas den inte som människa nästa omgång: Mellans nedräkning startade aldrig efter övningsåret.)
-  for (const ws of wss.clients) if (ws.readyState === 1 && ws._lag && !claims[ws._lag]) { claims[ws._lag] = ws; touchLag(ws._lag); }
-  slutMs = 0; overgivetMs = 0; hadeManniska = false;
+  atertaLag();
+  igenRedo = null; igenMs = 0; slutMs = 0; overgivetMs = 0; hadeManniska = false;
   engine = null; rigg = null; session = null;
   phase = 'lobby';
   riggSend('ecoloco/rigg/scen', 'attract');   // tillbaka till viloläge → attract-MUSIK på centralhögtalaren igen (ungated)
   console.log(`[spel] OMSTART → lobbyn (allt nollställt, orsak: ${orsak})`);
   broadcast({ type: 'event', event: 'tilllobby', payload: { orsak } });
   broadcast(lobbyMsg());
+}
+
+function atertaLag() { for (const ws of wss.clients) if (ws.readyState === 1 && ws._lag && (!claims[ws._lag] || claims[ws._lag] === 'bot')) { claims[ws._lag] = ws; touchLag(ws._lag); } }
+
+// SPELA IGEN på slutrutan (självspel). Flash (startVantaAlla): alla bänkar måste trycka → gemensam nedräkning → år 1,
+// utan film och uppdrag (Klara 2026-12-16). Övriga varianter: direkt till år 1.
+let igenRedo = null, igenMs = 0;
+function spelaIgen(ws) {
+  if (riggSilent || gmMode || phase === 'slutdel' || startCountdownInt || !engine?.getState().over) return;
+  if (!engine.cfg.startVantaAlla || !ws._lag) { beginGame(); return; }
+  if (!igenRedo) { igenRedo = new Set(); atertaLag(); broadcast(lobbyMsg()); console.log(`[spel] SPELA IGEN från ${ws._lag} — väntar på alla lag`); }
+  igenRedo.add(ws._lag); igenMs = 0;
+  igenSteg();
+}
+function igenSteg() {
+  const humans = liveHumanIds(), klara = humans.filter(id => igenRedo.has(id));
+  broadcast({ type: 'igenVantar', klara, humans: humans.length });
+  if (klara.length && klara.length === humans.length) { igenRedo = null; startSharedCountdown(); }
 }
 
 // Hela vägen till ATTRACT-skärmen (ny grupp): spelledarens knapp, eller självspelets automatiska återgång.
@@ -595,12 +614,24 @@ function tillAttract(orsak) {
 function sjalvspelTick(ms) {
   if (riggSilent || gmMode || phase === 'lobby' || phase === 'slutdel') { slutMs = 0; overgivetMs = 0; return; }
   if (engine?.getState().over) {
-    overgivetMs = 0; slutMs += ms;
+    overgivetMs = 0;
+    if (startCountdownInt) return;                       // alla har tryckt SPELA IGEN → nedräkningen rullar
+    if (igenRedo) {                                      // någon har tryckt: vänta på de andra så länge någon rör en skärm
+      igenMs += ms; igenSteg();
+      if (igenRedo && igenMs >= START_OVERGIVEN_SEK * 1000) { console.log('[spel] självspel: alla tryckte aldrig SPELA IGEN → attract'); tillAttract('auto'); }
+      return;
+    }
+    slutMs += ms;
     const ceremoni = kron ? kroningLangd(kron.data) * 1000 : finaleSent ? 0 : 180000;   // 180 s = skyddsnät om finalen aldrig kom
     if (slutMs >= ceremoni + SLUT_ATERGANG_MS) { console.log('[spel] självspel: ingen tryckte på slutrutan → attract'); tillAttract('auto'); }
     return;
   }
   slutMs = 0;
+  // Flash: JA, KÖR! väntar in alla bänkar utan tidsgräns. Rör ingen någon skärm har gruppen gått → attract. (+40 s = uppdragstexten)
+  if (!started && phase === 'tutorial' && !startCountdownInt && lobbyCfg().startVantaAlla) {
+    forspelMs += ms;
+    if (forspelMs >= (START_OVERGIVEN_SEK + 40) * 1000) { console.log('[spel] självspel: alla lag tryckte aldrig JA, KÖR! → attract'); tillAttract('auto'); return; }
+  } else forspelMs = 0;
   if (liveHumanIds().length) { hadeManniska = true; overgivetMs = 0; return; }
   if (!hadeManniska) return;
   overgivetMs += ms;
@@ -646,7 +677,7 @@ function newEngine() {
     broadcastPause();   // auto=true → klienten fryser/blockerar men visar INGEN paus-overlay (bara händelserutan)
     rigghandelse(p);   // ljud + ljus (gatas av riggPublish i spelledarläge)
     clearTimeout(crisisTimer);
-    crisisTimer = setTimeout(afterEventShow, EVENT_PAUSE_MS);
+    crisisTimer = setTimeout(afterEventShow, RIGG_CUE_S * 1000 + EVENT_PAUSE_MS);   // riggens händelsesekvens (3 s) går FÖRE rutan — som spelledarens beslut (Klara 2026-12-16)
   });
   // Persistens-tap: SAMMA eventström som relä-broadcastas → en JSONL-rad per motorhändelse (payloads oförändrade).
   for (const ev of ['start', 'build', 'trade', 'proposalOpened', 'proposalResolved', 'dilemmaOpened', 'dilemmaResolved', 'income', 'ohalsa', 'event', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'award', 'gameEnd'])
@@ -781,6 +812,7 @@ function startTimer() {
   }, 1000);
 }
 function stopTimer() {
+  for (const id of [...offers.keys()]) stangOffer(id, 'tiden är slut');
   clearInterval(timerInt); timerInt = null;
   clearTimeout(awardsFailsafe); awardsFailsafe = null; awardsVantar = new Set();
 }
@@ -1154,8 +1186,16 @@ function botOrdforandeLay(power) {                            // bot-ordförande
 }
 
 // Bot-svar på byteserbjudande (samma logik som mock-läget i ui.js)
+// Byten gäller bara under byggtiden. När den är slut stängs alla öppna förfrågningar på båda skärmarna.
+const OFFER_MS = 30000;
+function stangOffer(id, why) {
+  const o = offers.get(id); if (!o) return;
+  offers.delete(id); clearTimeout(o.timer);
+  send(o.fromWs, { type: 'tradeResult', reqId: o.reqId, res: { ok: false, why } });
+  send(claims[o.to], { type: 'tradeStang', offerId: id });
+}
 function botAccepts(bot, get, getCur, give) {
-  if (bot[getCur] < get + 6) return { ok: false, why: `${bot.namn} har inte ${get} att avvara` };
+  if (bot[getCur] < get + 6) return { ok: false, utanRad: bot.id, why: `${bot.namn} har inte ${get} att avvara` };
   if (give < get * 0.8) return { ok: false, why: `${bot.namn} tyckte bytet var för snålt` };
   return { ok: true };
 }
@@ -1388,17 +1428,18 @@ wss.on('connection', ws => {
       case 'tradeOffer': {
         if (!engine || !lag) break;
         if (autoPaused) { send(ws, { type: 'tradeResult', reqId: m.reqId, res: { ok: false, why: autoPauseReason() } }); break; }   // auto-paus (händelse/beslut) → handel fryst
+        if (!timerInt) { send(ws, { type: 'tradeResult', reqId: m.reqId, res: { ok: false, why: 'tiden är slut' } }); break; }
         const target = claims[m.to];
         const t = engine.team(lag);
-        if (t[m.giveCur] < m.give) { send(ws, { type: 'tradeResult', reqId: m.reqId, res: { ok: false, why: 'du saknar täckning' } }); break; }
+        if (t[m.giveCur] < m.give) { send(ws, { type: 'tradeResult', reqId: m.reqId, res: { ok: false, utanRad: lag, why: 'du saknar täckning' } }); break; }
         if (target === 'bot') {
           const bot = engine.team(m.to);
           const svar = botAccepts(bot, m.get, m.getCur, m.give);
           const res = svar.ok ? engine.transfer(lag, m.to, m.give, m.giveCur, m.get, m.getCur) : svar;
-          send(ws, { type: 'tradeResult', reqId: m.reqId, res: res.ok ? { ok: true } : { ok: false, why: res.why || res.reason } });
+          send(ws, { type: 'tradeResult', reqId: m.reqId, res: res.ok ? { ok: true } : { ok: false, utanRad: res.utanRad, why: res.why || res.reason } });
         } else if (target && target.readyState === 1) {
           const id = ++offerSeq;
-          offers.set(id, { from: lag, to: m.to, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur, reqId: m.reqId, fromWs: ws });
+          offers.set(id, { from: lag, to: m.to, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur, reqId: m.reqId, fromWs: ws, timer: setTimeout(() => stangOffer(id, 'inget svar'), OFFER_MS) });
           send(target, { type: 'tradeIncoming', offerId: id, from: lag, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur });
         } else {
           send(ws, { type: 'tradeResult', reqId: m.reqId, res: { ok: false, why: 'laget är inte anslutet' } });
@@ -1407,9 +1448,13 @@ wss.on('connection', ws => {
       }
       case 'tradeAnswer': {
         const o = offers.get(m.offerId); if (!o || !engine) break;
-        offers.delete(m.offerId);
-        const res = m.accept ? engine.transfer(o.from, o.to, o.give, o.giveCur, o.get, o.getCur) : { ok: false, reason: 'tackade nej' };
-        send(o.fromWs, { type: 'tradeResult', reqId: o.reqId, res: res.ok ? { ok: true } : { ok: false, why: res.reason } });
+        offers.delete(m.offerId); clearTimeout(o.timer);
+        if (!m.accept) { send(o.fromWs, { type: 'tradeResult', reqId: o.reqId, res: { ok: false, why: 'tackade nej' } }); break; }
+        // Vem saknar täckning? Båda skärmarna får veta det ("DU HAR INTE RÅD" / "OXEN HAR INTE RÅD").
+        const utanRad = engine.team(o.to)[o.getCur] < o.get ? o.to : engine.team(o.from)[o.giveCur] < o.give ? o.from : null;
+        const res = utanRad ? { ok: false, reason: 'saknar täckning' } : engine.transfer(o.from, o.to, o.give, o.giveCur, o.get, o.getCur);
+        send(o.fromWs, { type: 'tradeResult', reqId: o.reqId, res: res.ok ? { ok: true } : { ok: false, utanRad, why: res.reason } });
+        if (utanRad) send(ws, { type: 'tradeUtanRad', lag: utanRad });
         break;
       }
 
@@ -1434,7 +1479,8 @@ wss.on('connection', ws => {
       // RUMS-FLÖDE: spelaren trycker STARTA i självspel → öppna 15 s join-fönster (fasen kvar i 'lobby').
       // Spelledarpulten startar via 'startGame' direkt → rör aldrig detta.
       case 'startWindow': { openStartWindow(lag); break; }
-      case 'rord': { if (startRedo) startWindowLeft = startWindowTotal; break; }   // någon är kvar vid stationen → fortsätt vänta på alla lag
+      case 'spelaIgen': { spelaIgen(ws); break; }
+      case 'rord': { forspelMs = 0; igenMs = 0; if (startRedo) startWindowLeft = startWindowTotal; break; }   // någon är kvar vid stationen → fortsätt vänta på alla lag
       // RUMS-FLÖDE: klienten säger att den gått in i solo-tutorialen → phase='tutorial' (bara i lobby, före start).
       case 'phaseTutorial': { if (!started && phase !== 'spel') phase = 'tutorial'; break; }
       case 'gmcmd': { try { handleGmCmd(m); } catch (e) { console.warn(`[gm] fel vid WS-kommando: ${e.message}`); } break; }
