@@ -480,12 +480,29 @@ def apply_handelse(payload):
     threading.Thread(target=_event_worker, args=(ljus, sidor, event_stopflag), daemon=True).start()
 
 # ---- INTRO (ecoloco/rigg/intro): "1" = musikbädd (intro_badd.mp3, tonar ut själv) + signaturen vid kronan ·
+# "rost:<id>" = Centralmakten-replik (assets/audio/rost/<id>_pa.mp3) ovanpå bädden utan att stoppa den ·
 # "0" = stoppa · "vanta" = låg mörk bädd medan man väntar på de andra lagen (stoppas av nedräkningen) ----
 intro_proc = None
+intro_rost_proc = None
 intro_timer = None
 intro_vantar = False
+def intro_rost_stop():
+    global intro_rost_proc
+    if intro_rost_proc and intro_rost_proc.poll() is None:
+        try: intro_rost_proc.terminate()
+        except Exception: pass
+    intro_rost_proc = None
+def intro_rost(rid):   # en röst i taget; musikbädden rullar vidare under
+    global intro_rost_proc
+    intro_rost_stop()
+    fname = os.path.join("..", "rost", os.path.basename(rid) + "_pa.mp3")
+    path = resolve(fname)
+    if not path: print(f"[hjarna]   (ljud saknas: {fname})"); return
+    cmd = _oneshot_cmd(path)
+    if cmd: intro_rost_proc = subprocess.Popen(cmd)
 def intro_stop():
     global intro_proc, intro_timer, intro_vantar
+    intro_rost_stop()
     if intro_timer: intro_timer.cancel(); intro_timer = None
     if intro_proc and intro_proc.poll() is None:
         try: intro_proc.terminate()
@@ -496,6 +513,7 @@ def intro_stop():
 def apply_intro(payload):
     global intro_proc, intro_timer, intro_vantar
     p = str(payload).strip()
+    if p.startswith("rost:"): intro_rost(p[5:]); return   # röst ovanpå bädden → stoppa INTE intro_proc
     intro_stop()
     if p == "1":
         stop_ambience()

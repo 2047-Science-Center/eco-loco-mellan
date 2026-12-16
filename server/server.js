@@ -309,7 +309,11 @@ let tutReady = new Set();            // lag som rapporterat "tutorial klar / red
 // Introts centralljud (ecoloco/rigg/intro): '1' när första skärmen börjar introt, '0' när sista är klar,
 // 'vanta' när någon är redo och väntar på de andra. Systemceremoni (riggSend, ej gatad).
 let introSkarmar = new Set(), introSpelat = false;
-function introRensa() { if (introSkarmar.size) riggSend('ecoloco/rigg/intro', '0'); introSkarmar = new Set(); introSpelat = false; }
+// Centralmaktens repliker i introt (skärmarna äger tidslinjen → de ber om varje replik). Vitlista + "sagd"-spärr
+// så repliken går EN gång till riggen fast flera bänkar ber om den; spärren nollas när introt rensas/nytt parti.
+const INTRO_ROSTER = new Set(['intro_meddelande', 'uppdrag_mellan', 'uppdrag_flash', 'roller_intro', 'roller_strateg', 'roller_operator', 'roller_forhandlare', 'roller_slut']);
+let introRosterSagda = new Set();
+function introRensa() { if (introSkarmar.size) riggSend('ecoloco/rigg/intro', '0'); introSkarmar = new Set(); introSpelat = false; introRosterSagda = new Set(); }
 let tutReadyFailsafe = null;         // lång failsafe: en död/seg bänk ska aldrig låsa rummet
 const TUT_READY_FAILSAFE_MS = 60000; // 60 s från första "redo" → tvinga gemensam countdown
 let startCountdownInt = null, startCountdownLeft = null;   // Gate 4: gemensam 10→0 (synkad på alla skärmar)
@@ -535,7 +539,7 @@ function beginGame() {
   cancelStartWindow(true);
   cancelStartCountdown(true);
   clearTimeout(tutReadyFailsafe); tutReadyFailsafe = null;
-  introSkarmar = new Set(); introSpelat = false;
+  introSkarmar = new Set(); introSpelat = false; introRosterSagda = new Set();
   stoppaKroning();
   stopTrailer(); trailerPlayedAuto = false;
   for (const id of TEAMS) if (!claims[id] || claims[id] === 'bot' || claims[id].readyState !== 1) claims[id] = claims[id] && claims[id] !== 'bot' && claims[id].readyState === 1 ? claims[id] : 'bot';
@@ -1352,6 +1356,14 @@ wss.on('connection', ws => {
           introSkarmar.add(lag);
           if (!introSpelat) { introSpelat = true; riggSend('ecoloco/rigg/intro', '1'); }
         } else if (introSkarmar.delete(lag) && !introSkarmar.size) riggSend('ecoloco/rigg/intro', '0');
+        break;
+      }
+      case 'introRost': {
+        // Centralmakten-replik i introt. Bara en skärm som kör introt får be om den, bara ett vitlistat id,
+        // bara före spelstart, och EN gång per replik (flera bänkar ber → servern skickar ändå bara en gång).
+        if (!lag || started || !introSkarmar.has(lag) || !INTRO_ROSTER.has(m.id) || introRosterSagda.has(m.id)) break;
+        introRosterSagda.add(m.id);
+        riggSend('ecoloco/rigg/intro', `rost:${m.id}`);
         break;
       }
       case 'tutReady': {
