@@ -503,6 +503,7 @@ game.on('crisis', p => run(async () => {
 // Händelse-popupen ligger kvar UPP TILL 15 s, men ett klick (efter 3 s klicklås, längre om bilden inte laddats) stänger den — och via
 // eventDismiss→servern→eventClosed stängs ALLA skärmar samtidigt + spelet resumas. 15,5 s failsafe.
 let _evCloseResolve = null, _evFailsafe = null;
+let _omstartNr = 0;   // räknas upp vid omstart → en händelse från det gamla partiet visas aldrig i lobbyn eller nästa parti
 game.on('eventClosed', () => { if (_evCloseResolve) _evCloseResolve(); });
 // Spelledaren tryckte "ladda om alla skärmar" (t.ex. efter variant-byte) → hård omladdning.
 game.on('reloadClients', () => { try { location.reload(); } catch {} });
@@ -526,7 +527,9 @@ function waitEventClose(el) {
 }
 // #ov-event (samma kort som vanliga händelser). warn styr röd/neutral ram.
 game.on('companyEvent', p => run(async () => {
+  const nr = _omstartNr;
   await vantaPaRiggCue();   // riggens ljud + ljus går först (3 s), sedan poppar rutan upp — samma upplägg som spelledarens beslut (Klara 2026-12-16)
+  if (nr !== _omstartNr) return;
   renderMe(); renderTeams(); renderRegs();
   // Bild per händelse-id (assets/event_<id>.png). Saknas den → generisk storm/gronafonden.
   const evFallback = p.warn ? 'assets/event_storm.png' : 'assets/event_naturenblomstrar.png';
@@ -543,6 +546,7 @@ game.on('companyEvent', p => run(async () => {
   $('ov-event').classList.toggle('warn', !!p.warn);
   $('ov-event').classList.add('open');
   await delay(300);
+  if (nr !== _omstartNr) return;
   await waitEventClose($('ov-event'));   // upp till 15 s / klick / eventClosed (synkat över alla skärmar)
   $('ov-event').classList.remove('open', 'clicklock');
   await delay(150);
@@ -555,6 +559,7 @@ let uiPaused = false;
 // innan den kan klickas bort — undviker att ett pågående klick i t.ex. bytesfönstret stänger den).
 // ignorePause=true → nedräkningen fryser INTE av uiPaused (används för händelserutan, vars egen korta
 // visningstid ska löpa i väggklockstid i takt med serverns korta händelse-frys, inte stanna av pausen).
+const _vantarPopup = new Set();   // popuper som väntar på tryck/tid → avslutas direkt vid omstart (annars fördröjer de nästa parti)
 function clickOrTimeout(el, ms, lockMs = 0, ignorePause = false) {
   return new Promise(res => {
     let remaining = ms;
@@ -568,7 +573,8 @@ function clickOrTimeout(el, ms, lockMs = 0, ignorePause = false) {
       if (remaining <= 0) done(); else t = setTimeout(tick, step);
     }
     function onDown() { if (!locked) done(); }
-    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock'); el.removeEventListener('pointerdown', onDown); res(); }
+    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock'); el.removeEventListener('pointerdown', onDown); _vantarPopup.delete(done); res(); }
+    _vantarPopup.add(done);
     el.addEventListener('pointerdown', onDown);
   });
 }
@@ -987,7 +993,9 @@ if (ONLINE) {
   game.on('tradeStang', m => {                                                                       // förfrågan gäller inte längre → säg varför
     if (m.offerId !== tradeinId || !$('ov-tradein').classList.contains('open')) return;
     $('ov-tradein').classList.remove('open');
-    visaBytesInfo(m.kod === 'avbruten' ? 'angrade' : m.kod === 'svar' ? 'forsent' : m.kod, m.from);
+    // Laget har inte tryckt på något → ingen stor ruta som dyker upp från ingenstans, bara en rad vid kartan (Klara 2026-12-16).
+    const N = teamName(m.from), rad = { avbruten: `${N} ångrade bytet`, svar: `Förfrågan från ${N} gick ut`, paus: `Bytet med ${N} avbröts`, kontakt: null }[m.kod];   // kontakt: servern skickar redan en rad
+    if (m.kod === 'tid') visaBytesInfo('tid'); else if (rad !== null) toast(`${ico('byt', 16)} ${rad || `Bytet med ${N} blev inte av`}`, true);
   });
   game.on('tradeInfo', m => (m.kod === 'bytt' ? showTradeResult(true, m.from, m) : visaBytesInfo(m.kod, m.from)));   // svar till den som sa JA
   game.on('notis', m => { audio.play('ui_notis'); toast(m.text); });
@@ -1143,7 +1151,7 @@ function renderRegs() {
 
 function renderHand() {
   if (!game.me) return;
-  const hand = handFor(game.me);
+  const hand = handFor(game.me, E().cfg);
   const S = E().getState();
   const banned = S.banDirtyThisRound;
   const banAll = S.banAllThisRound;                 // byggstopp (naturreservat): INGET bygge i år
@@ -1200,7 +1208,7 @@ function renderHandAfford() {
   const t = E().team(game.me);
   const otherCur = t.sektor === 'pengar' ? 'material' : 'pengar';
   let needOther = false;
-  handFor(game.me).forEach(c => {
+  handFor(game.me, E().cfg).forEach(c => {
     const el = document.querySelector(`#cards .card[data-tier="${c.tier}"]`);
     if (!el) return;
     const brist = [];
@@ -1386,7 +1394,6 @@ function visaBytesInfo(kod, lag) {
     svar: [`${N} SVARADE INTE`, 'Försök igen eller fråga ett annat lag.'],
     kontakt: [`${N} ÄR INTE ANSLUTEN`, 'Försök igen strax eller fråga ett annat lag.'],
     paus: ['BYTET AVBRÖTS', 'Något annat händer på ön. Försök igen sen.'],
-    angrade: [`${N} ÅNGRADE SIG`, 'Bytet blev inte av.'],
     forsent: ['FÖR SENT', 'Förfrågan gäller inte längre.'],
     egenkontakt: ['INGEN KONTAKT', 'Vänta lite och försök igen.'],
   })[kod] || ['BYTET GICK INTE', 'Försök igen.'];
@@ -1990,7 +1997,7 @@ function rebuildFromState(S) {
   $('ohgoal-lbl').textContent = `MÅL ${E().cfg.threshold}`;
   map.clearBuildings();
   for (const t of S.teams) t.slots.forEach((b, i) => {
-    const c = handFor(t.id).find(x => x.tier === b.tier);   // härled namn + öhälso-effekt för info-rutan
+    const c = handFor(t.id, E().cfg).find(x => x.tier === b.tier);   // härled namn + öhälso-effekt för info-rutan
     map.placeBuilding(t.id, i, b.asset, c ? { namn: c.namn, oh: c.oh, lagNamn: teamName(t.id) } : null);
   });
   updateOh({ value: S.oh, mode: ohMode(S.oh), delta: S.lastDelta });
@@ -2285,6 +2292,7 @@ function renderWaitDots(m) {
 }
 
 function resetToLobbyUI(orsak = 'spelledare') {
+  queue.length = 0; _omstartNr++; [..._vantarPopup].forEach(f => f()); _evCloseResolve?.();   // det gamla partiets kö (t.ex. en händelse som visas) får inte ligga kvar in i nästa
   coachClear(); flashCoach.phase = null; hjalpStang();
   stangKroning();
   fireTutAbort();                               // avbryt ev. pågående solo-tutorial rent
@@ -2975,7 +2983,7 @@ function tutAnchor(name) {
 function tutResolver(myLag) {
   const cfg = E().cfg;
   const a = AREAS.find(x => x.id === myLag) || {};
-  const built = handFor(myLag).find(c => c.tier === picked) || handFor(myLag)[0] || {};
+  const built = handFor(myLag, E().cfg).find(c => c.tier === picked) || handFor(myLag, E().cfg)[0] || {};
   const prodCur = mySector;
   const inc = prodCur === 'pengar' ? built.gp : built.gm;
   const SZ_OH = 24, SZ_CUR = 28;   // öhälso-ikoner / pengar-material-ikoner (större i texten)
@@ -3002,7 +3010,7 @@ function tutResolver(myLag) {
 // (I övningsåret finns bara ett bygge + inga händelser → värdet = bokslutets. Bokslutets ohalsa-event
 //  med samma värde suppas i ohalsa-handlern så baren aldrig faller två gånger.) Rör inte riktiga spelet.
 function tutRevealOh(myLag) {
-  const built = handFor(myLag).find(c => c.tier === picked) || handFor(myLag)[0];
+  const built = handFor(myLag, E().cfg).find(c => c.tier === picked) || handFor(myLag, E().cfg)[0];
   if (!built || typeof built.oh !== 'number') return;
   const target = (E().getState().oh || 0) + built.oh;
   tutOhShown = target;
@@ -3051,7 +3059,7 @@ function tutSetup(name, myLag) {
   if (name === 'nollaTimer') { $('timertxt').textContent = '–:––'; return; }
   if (name === 'markeraVagg') {
     const mig = E().team(myLag);
-    const vagg = handFor(myLag).find(c => c.tier !== picked && (mig.pengar < c.kp || mig.material < c.km));
+    const vagg = handFor(myLag, E().cfg).find(c => c.tier !== picked && (mig.pengar < c.kp || mig.material < c.km));
     if (vagg) {
       const el = document.querySelector(`#cards .card[data-tier="${vagg.tier}"]`);
       const brist = [];
@@ -3083,6 +3091,7 @@ async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona
   const ov = $('ov-intro');
   const a = AREAS.find(x => x.id === myLag) || AREAS[0];
   const rounds = E().cfg.rounds;
+  const uppdragRost = realGame?.net?.variant?.selected === 'flash' ? 'uppdrag_flash' : 'uppdrag_mellan';   // rösten säger rätt antal år (Flash 4 / Mellan 8)
   const sek = a.sektor === 'material' ? 'material' : 'pengar';
   const step = (n, ic, namn) => `<div class="ln step"><span class="num">${n}</span><span class="sicon">${ico(ic, 70)}</span><span class="sname">${namn}</span></div>`;
   ov.innerHTML =
@@ -3118,28 +3127,65 @@ async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona
   else ov.style.transition = '';
   realGame?.net?.intro?.(true);   // centralhögtalaren: musikbädd + myndighetssignatur (hjärnan tajmar)
   let klar; const slut = new Promise(res => { klar = res; });
-  // Tidslinje (ms): ~1,6 s helt svart → tomt rum → krona → meddelande (7 s) → rummet släcks → emblemvägg → "DU ÄR" → "ERT UPPDRAG"
+  // Tidslinje (ms): ~1,6 s helt svart → tomt rum → krona → meddelande (10 s, rösten hinner läsa klart) → rummet släcks → emblemvägg → "DU ÄR" → "ERT UPPDRAG"
   at(2400, () => { q('in-rw').style.opacity = 1; });
   at(5800, () => { q('in-crl').style.opacity = 1; });
   at(8600, () => on('in-r0'));
-  at(15600, () => off('in-r0'));
-  at(16400, () => q('in-rw').classList.add('dip'));
-  at(17400, () => { fade('in-wall', 2200); q('in-dim').style.opacity = 1; });
-  at(20600, () => fade('in-lit', 1400));
-  at(21900, () => { on('in-b2'); audio.play('relief'); });   // mjukt ljud i egna bänken vid "DU ÄR"
-  at(27700, () => off('in-b2'));
-  at(28700, () => on('in-s3'));
-  [1300, 2400, 3500].forEach((d, i) => at(28700 + d, () => { ov.querySelectorAll('#in-s3 .ln')[i]?.classList.add('on'); audio.play('ui_tick'); }));
-  at(36100, () => klar());
+  at(8900, () => audio.play('intro_meddelande'));   // Centralmakten läser "Ön behöver en ny borgmästare …" medan meddelandet står framme
+  at(18600, () => off('in-r0'));
+  at(19400, () => q('in-rw').classList.add('dip'));
+  at(20400, () => { fade('in-wall', 2200); q('in-dim').style.opacity = 1; });
+  at(23600, () => fade('in-lit', 1400));
+  at(24900, () => { on('in-b2'); audio.play('relief'); });   // mjukt ljud i egna bänken vid "DU ÄR"
+  at(30700, () => off('in-b2'));
+  at(31700, () => on('in-s3'));
+  at(32000, () => audio.play(uppdragRost));   // Centralmakten läser uppdraget ("Ni har X år på er. Bygg, handla, påverka ön.")
+  [1300, 2400, 3500].forEach((d, i) => at(31700 + d, () => { ov.querySelectorAll('#in-s3 .ln')[i]?.classList.add('on'); audio.play('ui_tick'); }));
+  at(39100, () => klar());
   // Tryck gör INGET här (Klara 2026-12-16): uppdraget ska inte gå att klicka förbi. Spelledaren/omstart bryter via tutAbort.
   await Promise.race([slut, tutAbortP()]);
   timers.forEach(clearTimeout);
+  if (!keepCover && !tutAbort) {   // ERT UPPDRAG tonas bort → ~1 s paus → rollrutan (Klara 2026-12-16)
+    off('in-s3');
+    await Promise.race([delay(1700), tutAbortP()]);   // 0,7 s uttoning + 1 s tomt
+  }
+  if (!keepCover && !tutAbort) await runRollerBeat(ov);   // ERA ROLLER (Mellan): rollklippet + Centralmakten-rösten efter ERT UPPDRAG
   realGame?.net?.intro?.(false);
   if (!keepCover && !tutAbort) audio.play('round_start');   // in i övningsåret
   if (keepCover) return;                      // Flash: behåll kontrollrummet som täckning → startCeremony korsar in i ÄR DU REDO
   ov.style.transition = ''; ov.style.opacity = 0;   // tonas ut mot ön (Mellan: övningsåret tar vid)
   await delay(950);
   ov.classList.remove('open'); ov.innerHTML = ''; ov.style.opacity = 1;
+}
+
+// ERA ROLLER (Mellan): efter ERT UPPDRAG spelas rollklippet (klipp 1) stort i kontrollrummet medan
+// Centralmakten-rösten ber varje lag fördela strateg/operatör/förhandlare. Går vidare på tryck (45 s failsafe).
+async function runRollerBeat(ov) {
+  const vard = ov.querySelector('#in-st') || ov;
+  const lager = document.createElement('div');
+  lager.className = 'in-roller';
+  lager.innerHTML =
+    `<div class="rl-head"><i class="dot"></i>ERA ROLLER</div>` +
+    `<video class="rl-film" src="assets/tutorial-3d/klipp-1-rollerna.mp4" muted loop playsinline></video>` +
+    `<div class="rl-sub">Fördela rollerna vid varje bänk:<br><b>strateg</b> · <b>operatör</b> · <b>förhandlare</b></div>` +
+    `<div class="rl-tap">▸ Tryck när ni fördelat rollerna</div>`;
+  vard.appendChild(lager);
+  void lager.offsetWidth; lager.classList.add('on');
+  const v = lager.querySelector('video'); try { v.currentTime = 0; } catch {} v.play?.().catch(() => {});
+  // Centralmakten berättar rollerna i takt med att klippet panorerar till respektive bänk.
+  // Rutan tonas in klart (0,6 s) innan rösten börjar.
+  // Tidskoderna följer klipp-1-rollerna.html: strateg ~6,5 s · operatör ~11 s · förhandlare ~16 s · avslut ~21,5 s.
+  const ROST = [[900, 'roller_intro'], [6500, 'roller_strateg'], [11000, 'roller_operator'], [16000, 'roller_forhandlare'], [21500, 'roller_slut']];
+  const rostTimers = ROST.map(([ms, id]) => setTimeout(() => audio.play(id), ms));
+  await new Promise(res => {
+    let done = false;
+    const fin = () => { if (done) return; done = true; clearTimeout(t); rostTimers.forEach(clearTimeout); ov.removeEventListener('click', fin); res(); };
+    const t = setTimeout(fin, 45000);                      // obemannad skärm fastnar inte
+    ov.addEventListener('click', fin);
+    tutAbortP().then(fin);
+  });
+  v.pause?.();
+  lager.classList.remove('on'); await delay(400); lager.remove();
 }
 
 // Kör ETT deklarativt steg.
