@@ -19,6 +19,9 @@ export function buildEngineConfig(manifestConfig = {}, variantId = null) {
   return { ...manifestConfig, ...loadVariant(variantId) };
 }
 
+// Spelledarläget följer versionen (Klara 2026-12-16): Mellan och Skola alltid med, Flash alltid utan.
+export function medSpelledare(variantId) { return !variantId || loadVariant(variantId).spelledare !== false; }
+
 // Fas-timers (sek) som servern använder. Variant anger cfg.phases → hämtas DÄRIFRÅN (inga hårdkodade
 // tider åsidosätter configen). Legacy (ingen cfg.phases) → nuvarande konstanter (legacy-arg) oförändrat.
 //   bygga         rundtimer (null → servern faller tillbaka på engine.timerSecFor).

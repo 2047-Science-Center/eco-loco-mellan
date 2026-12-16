@@ -34,7 +34,6 @@ async function kor(port, granskning) {
   await new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
   const send = o => ws.send(JSON.stringify(o));
   send({ type: 'hello', lag: 'aker' }); await delay(150);
-  send({ type: 'gmcmd', cmd: 'gm', on: true }); await delay(150);
   send({ type: 'gmcmd', cmd: 'tillrunda1' });
   await waitFor(() => msgs.some(m => m.type === 'timer' && m.left > 0));
   await delay(300);

@@ -231,7 +231,6 @@
           <button class="btn var" data-variant="skola">SKOLA</button>
         </div>
         <div class="varrad" id="varrad"></div>
-        <div class="vaxel" id="gm-switch"><div><b>Spelledarläge</b><span>På = du delar ut priser och gör val</span></div><div class="knopp"></div></div>
         <button class="btn guld xl vaxa" id="startspel-btn">▶ STARTA SPELET<small id="start-flode">film → övning → år 1</small></button>
         <div class="lbl">Genvägar <span>— behövs sällan</span></div>
         <div class="g2">
@@ -447,7 +446,7 @@ skala();
 render();
 
 function onEvent(ev, p) {
-  if (ev === 'lobby') { const g = p.gm ?? p.spelledare; if (typeof g === 'boolean') gmOn = g; }   // i lobbyn finns ingen motor-state än
+  if (ev === 'lobby') { const g = p.spelledare; if (typeof g === 'boolean') gmOn = g; }   // i lobbyn finns ingen motor-state än
   if (ev === 'klarUpdate') { roundKlar = new Set(p.klar || []); }
   else if (ev === 'tutReadyUpdate') { tutKlara = new Set(p.klara || []); }
   else if (ev === 'roundStart') { roundKlar = new Set(); }
@@ -502,7 +501,6 @@ function render() {
   $$('[data-variant]').forEach(b => { b.classList.toggle('kor', b.dataset.variant === kor); b.classList.toggle('nasta', b.dataset.variant === vi.selected); });
   $('#varrad').innerHTML = (kor ? `<span class="g">Körs nu: <b>${vNamn(kor)}</b></span>` : '')
     + `<span class="y">${kor ? 'Nästa parti' : 'Startar'}: <b>${vNamn(vi.selected)}</b></span>`;
-  $('#gm-switch').classList.toggle('on-state', gmOn);
   // Servern skickar bara startsignalen vidare till spelskärmarna. Med övning (Mellan) startar bara skärmar som
   // valt lag → utan någon sådan händer ingenting, så säg det i stället för att ha en knapp utan verkan.
   const ingaLag = !Object.values(net.claims || {}).includes('human');
@@ -622,12 +620,6 @@ function renderDist(p) {
 $('#award-btn').onclick = () => { net.gmcmd({ cmd: 'award_next' }); };
 $('#pausbtn').onclick   = () => { net.gmcmd({ cmd: 'pause', on: !paused }); };
 $('#pengbtn').onclick   = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'pengaslapp' }); toast('Pengasläpp (+10/+10 till alla)'); });
-$('#gm-switch').onclick = () => {
-  gmOn = !gmOn;                                        // spelledarläge = gm + spelledare ihop (riggen styrs manuellt)
-  net.gmcmd({ cmd: 'gm', on: gmOn });
-  net.gmcmd({ cmd: 'spelledare', on: gmOn });
-  toast('Spelledarläge ' + (gmOn ? 'PÅ' : 'AV')); render();
-};
 $$('[data-variant]').forEach(b => b.onclick = () => {
   const v = b.dataset.variant;
   net.gmcmd({ cmd: 'variant', val: v });
@@ -688,7 +680,7 @@ $('#wave-btn').onclick = e => { const on = e.currentTarget.classList.toggle('act
 const GUIDE = [
   ['#nu-rad', 'Börja här', 'Den gula raden säger alltid vad du ska göra just nu. Är du osäker, titta här.'],
   ['#lag-list', 'De fyra lagen', 'SPELARE betyder att någon sitter vid skärmen. BOT spelar datorn. TOM är ingen ansluten. Under spelet ser du vem som är redo.'],
-  ['#k-start', '1 · Starta', 'Välj version, bestäm om du vill ha spelledarläge och tryck STARTA SPELET.'],
+  ['#k-start', '1 · Starta', 'Välj version och tryck STARTA SPELET. Mellan och Skola leder du själv, Flash går av sig självt.'],
   ['#k-spel', '2 · Under bygget', 'Pausa när du vill prata med gruppen. Dina val är helt frivilliga: skapa en händelse, låt lagen rösta eller ge alla mer pengar och material.'],
   ['#k-pris', '3 · Prisutdelning', 'Här ser du vem som vann, så att du kan säga det högt. Tryck vidare när du är klar.'],
   ['#k-om', '4 · Börja om', 'Kommer ett nytt gäng: tryck Ny grupp. Vill samma grupp spela en gång till: tryck Spela igen.'],

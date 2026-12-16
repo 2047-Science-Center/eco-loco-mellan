@@ -480,7 +480,10 @@ def apply_handelse(payload):
     threading.Thread(target=_event_worker, args=(ljus, sidor, event_stopflag), daemon=True).start()
 
 # ---- INTRO (ecoloco/rigg/intro): "1" = musikbädd (intro_badd.mp3, tonar ut själv) + signaturen vid kronan ·
-# "0" = stoppa · "vanta" = låg mörk bädd medan man väntar på de andra lagen (stoppas av nedräkningen) ----
+# "0" = stoppa · "vanta" = låg mörk bädd medan man väntar på de andra lagen (stoppas av nedräkningen) ·
+# "ovning" = introt klart på alla skärmar: lugn bädd + ljus under övningsåret (stoppas av nedräkningen) ----
+INTRO_LOOK  = {"h": 42, "s": 80, "v": 28, "puls": 15}   # varmt guld, dovt
+OVNING_LOOK = {"h": 50, "s": 70, "v": 45, "puls": 20}   # samma guld, ljusare
 intro_proc = None
 intro_timer = None
 intro_vantar = False
@@ -499,11 +502,15 @@ def apply_intro(payload):
     intro_stop()
     if p == "1":
         stop_ambience()
+        if not crisis_active: set_fx("none"); spots_off(); set_all(INTRO_LOOK)   # efter filmen är riggen släckt → varmt dovt ljus när Centralmakten talar
         path = resolve("intro_badd.mp3"); cmd = _oneshot_cmd(path) if path else None
         if cmd: intro_proc = subprocess.Popen(cmd)
         intro_timer = threading.Timer(5.8, lambda: play("event_ident.mp3")); intro_timer.daemon = True; intro_timer.start()
     elif p == "vanta":
         intro_vantar = True; set_ambience("soundscape_1.mp3")
+    elif p == "ovning":
+        intro_vantar = True; set_ambience("soundscape_3.mp3")
+        if not crisis_active: set_fx("none"); spots_off(); set_all(OVNING_LOOK)
 
 # ---- KRÖNINGEN (ecoloco/rigg/kroning {steg, lag}) — tidslinjen ägs av spelet (spec/kroning.js) ----
 # Ljus + ljud per steg (specen Blocks sen implementerar). Håller sista looken tills nästa scen-cue.

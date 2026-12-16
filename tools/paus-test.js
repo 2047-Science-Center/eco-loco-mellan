@@ -88,7 +88,6 @@ try {
   ok(paused[paused.length - 1].paused === false, 'manuell fortsättning → paused=false (overlay stängs)');
 
   console.log('5) KÖ-COOLDOWN: dismiss första → cooldown → nästa köade händelse (staplas inte back-to-back)');
-  send({ type: 'gmcmd', cmd: 'gm', on: true }); await delay(200);
   const nc = cevents.length;
   send({ type: 'gmcmd', cmd: 'gmEvent', id: 'gm_marknadskrasch' }); await delay(150);
   send({ type: 'gmcmd', cmd: 'gmEvent', id: 'gm_ekonomisktstod' });
