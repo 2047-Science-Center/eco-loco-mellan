@@ -17,7 +17,7 @@ export default {
   // 100 s (Standard/legacy fortsatt 120 s, orört). Bekräfta om 100 är rätt för Mellan-varianten.
   timerSec: 100,             // = phases.bygga (intern konsekvens; motorns timerSecFor i lokalt läge)
   earlyRounds: 0,            // varianten har uniform byggtimer (phases.bygga) → ingen inlärnings-skillnad
-  phases: { bygga: 100, prisutdelning: 30, politik: 60 },   // ⚠ preliminära (ur schemat)
+  phases: { bygga: 100, prisutdelning: 30, politik: 60, forslag: 40, rostning: 20 },   // förslag/röstning: Klara 2026-12-16 (välja 40 s, rösta 20 s)
 
   // ── Beslutssystem: Ö-rådet kör POLITIK (förslag + ja/nej) ──
   // FAST KATEGORIFÖRDELNING (beslut 2026-11-19): ordföranden får 5 förslag, slumpade inom varje

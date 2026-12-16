@@ -24,18 +24,22 @@ export function buildEngineConfig(manifestConfig = {}, variantId = null) {
 //   bygga         rundtimer (null → servern faller tillbaka på engine.timerSecFor).
 //   propose/vote  Ö-rådets förslags-/röst-faser. politik delas på hälften (propose+vote); i dilemma-läge
 //                 går hela politik-budgeten till A/B-rösten (ingen förslagsfas).
+//                 p.forslag / p.rostning (sek) går före halveringen (Mellan: 40 + 20).
+//   dilemma       röst-tid för dilemman och spelledarens beslut mitt i året (påverkas inte av p.rostning).
 //   prisutdelning total ceremoni-tid i sek (null → per-steg legacy-takt).
 export function phaseTimers(cfg = {}, legacy = {}) {
   const L = { propose: 30, vote: 30, ...legacy };
   const p = cfg.phases;
-  if (!p) return { bygga: null, propose: L.propose, vote: L.vote, prisutdelning: null };
+  if (!p) return { bygga: null, propose: L.propose, vote: L.vote, dilemma: L.vote, prisutdelning: null };
   const politik = p.politik;
   const dilemma = cfg.decisionSystem === 'dilemma';
   const half = politik != null ? Math.max(1, Math.round(politik / 2)) : null;
+  const rost = politik != null ? (dilemma ? politik : half) : L.vote;
   return {
     bygga: p.bygga ?? null,
     prisutdelning: p.prisutdelning ?? null,
-    propose: half ?? L.propose,
-    vote: politik != null ? (dilemma ? politik : half) : L.vote,
+    propose: p.forslag ?? half ?? L.propose,
+    vote: p.rostning ?? rost,
+    dilemma: rost,
   };
 }

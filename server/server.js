@@ -755,7 +755,8 @@ function newEngine() {
 // tider åsidosätter en variants config.
 function phaseT() { return phaseTimers(engine.cfg, { propose: PROPOSE_SECS, vote: VOTE_SECS }); }
 function proposeSec() { return phaseT().propose; }
-function voteSec() { return phaseT().vote; }
+function voteSec() { return phaseT().vote; }          // rösta om ordförandens förslag
+function dilemmaSec() { return phaseT().dilemma; }   // dilemman + spelledarens beslut mitt i året
 function ceremonyStepMs(steps) {
   const tot = phaseT().prisutdelning;
   return tot != null && steps > 0 ? Math.max(1500, Math.round(tot * 1000 / steps)) : CEREMONY_STEP_MS;
@@ -1058,7 +1059,7 @@ function startDilemma() {
   if (!S || S.over) { startTimer(); return; }
   const choice = (S.decisionChoices || [])[0];       // { id, kind:'dilemma'|'event' }
   if (!choice) { if (S.finalOrad) avslutaSistaOradet(); else startTimer(); return; }   // inget beslut i år → gå direkt vidare
-  dilemma = { stage: 'vote', left: voteSec(), kind: choice.kind };
+  dilemma = { stage: 'vote', left: dilemmaSec(), kind: choice.kind };
   const res = engine.openOradDecision(choice);       // dilemma → 'dilemmaOpened' (A/B) · event → 'proposalOpened' type:event (ja/nej)
   if (!res || !res.ok) { dilemma = null; if (S.finalOrad) avslutaSistaOradet(); else startTimer(); return; }
   // Botar röstar efter en kort delay (skärmarna hinner visa dilemmat); människor röstar via UI (A/B).
@@ -1112,7 +1113,7 @@ function startGmDecision(choice) {
   const res = engine.gmOpenDecision(choice);         // dilemma → 'dilemmaOpened' (A/B) · event → 'proposalOpened' (ja/nej)
   if (!res || !res.ok) return false;
   // +RIGG_CUE_S: skärmarna visar beslutet först när riggens händelseljud spelat klart (ui.js) → röst-tiden förlängs lika mycket.
-  dilemma = { stage: 'vote', left: voteSec() + RIGG_CUE_S, kind: res.kind || choice.kind || 'dilemma', buildPhase: true };
+  dilemma = { stage: 'vote', left: dilemmaSec() + RIGG_CUE_S, kind: res.kind || choice.kind || 'dilemma', buildPhase: true };
   autoPaused = true;                                 // frys byggtimern + blockera bygge/handel
   broadcastPause();                                  // auto=true → dilemmarutan syns, ingen paus-overlay
   riggPublish(R_ + 'ljud', 'happening.mp3');         // samma händelseljud som företags-/öhälsohändelser (Klara 2026-12-09); ljuset = rigg.js 'val'-puls
