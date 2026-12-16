@@ -371,6 +371,10 @@ const INNER = {
     <rect x="11" y="80" width="78" height="6" fill="#8A8372"/>
     <rect x="11" y="80" width="78" height="2" fill="#B8AF9A"/>`,
 
+  // Centralmaktens emblem (huvudemblem, relief): bara de gyllene formerna — ingen mörk cirkel
+  // (sigillets bakgrund kommer från .seal-css:en). SVG redan i 0 0 100 100 → ingen skalning.
+  centralmakten: `<polygon fill="#C9A94F" points="17,49 29,43 29,69 17,74"/><polygon fill="#C9A94F" points="33,37 45,31 45,65 33,68"/><polygon fill="#C9A94F" points="49,24 61,18 61,65 49,65"/><polygon fill="#C9A94F" points="65,42 77,48 77,73 65,68"/><path fill="#C9A94F" fill-rule="evenodd" d="M 14,82 Q 50,57 86,82 Z"/>`,
+
   mal: `
     <circle cx="46" cy="54" r="30" fill="#F0564B"/>
     <circle cx="46" cy="54" r="30" fill="none" stroke="#B33A32" stroke-width="2"/>

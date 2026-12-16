@@ -39,7 +39,7 @@ export function visaKroning(d, opts = {}) {
       Object.entries(VAGG_X).map(([id, x]) => `<div class="emb" id="kr-e-${id}" style="left:${x}%"><b class="kap"></b><b class="plats"></b></div>`).join('') +
     `</div>` + lager('kr-win') +
     `<div id="kr-st">` +
-      `<div id="kr-cm"><div class="cbar"></div><div class="mhead"><span class="seal">${ico('orad', 62)}</span><div><div class="m1">CENTRALMAKTEN</div><div class="m2">OFFICIELLT MEDDELANDE</div></div>` +
+      `<div id="kr-cm"><div class="cbar"></div><div class="mhead"><span class="seal">${ico('centralmakten', 62)}</span><div><div class="m1">CENTRALMAKTEN</div><div class="m2">OFFICIELLT MEDDELANDE</div></div>` +
         `<div class="prio"><i></i>PRIORITET: HÖG</div></div><div class="rh">${AR_ORD[d.ar] || d.ar} år har gått</div><div class="rs">Nu avgörs öns framtid.</div></div>` +
       `<div id="kr-oh"><div id="kr-ohq">KLARADE SIG ÖN?</div><div class="h"><span>ÖNS HÄLSA</span><span id="kr-ohn">0</span></div><div class="bar"><div id="kr-ohf"></div><div class="mal" style="left:${d.mal}%"><span>MÅL ${d.mal}</span></div></div></div>` +
       `<div id="kr-ingen"><span class="cbar"></span><span class="ik">${ico('sabotor', 180)}</span><span class="tx">INGEN BLIR<br>BORGMÄSTARE</span></div>` +

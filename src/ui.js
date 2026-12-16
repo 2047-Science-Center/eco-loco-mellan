@@ -35,6 +35,9 @@ const ONLINE = !params.has('local');   // online är STANDARD; ?local=1 ger den 
 const manifest = await (await fetch('./spec/assets.json')).json();
 const slots = Object.fromEntries(Object.entries(manifest.slots).filter(([k]) => k !== '_readme'));
 const audio = new GameAudio(manifest.audio || {});
+// Första tryck var som helst låser upp ljudet (autoplay-policy). Behövs i kioskläge (?lag=) där
+// lagval-knappen aldrig klickas, och som säkerhetsnät om introt börjar innan någon rört lobbyn.
+document.addEventListener('pointerdown', () => audio.unlock(), { once: true, capture: true });
 
 const MODE_LABEL = {
   superdaligt: 'Superdåligt', daligt: 'Dåligt', neutralt: 'Neutralt',
@@ -468,10 +471,14 @@ game.on('event', p => run(async () => {
 //   on:true  → fyll #ov-event med kris-innehållet (röd .warn-ram) + visa kortet + tänd .krisglow.
 //              Kortet stängs som andra event (tryck/timeout) MEN glöden ligger kvar tills on:false.
 //   on:false → släck .krisglow (krisen löst).
+let krisVisad = false;   // stora rutan visas EN gång per parti (Klara 2026-12-16). Faller ön i kris igen: röd glöd, riggens larm och en liten rad.
+game.on('start', () => { krisVisad = false; });
 game.on('crisis', p => run(async () => {
   if (p.on) {
     $('krisglow').classList.add('on');
     renderMe(); renderTeams(); renderRegs();
+    if (krisVisad) { toast(`${ico('varning', 16)} Ön är i kris igen`, true); return; }
+    krisVisad = true;
     const reset = E().cfg.krisReset ?? 35;
     $('event-img').src = 'assets/kris.png';
     $('event-rubrik').textContent = 'Ön står inför kollaps';
@@ -516,9 +523,9 @@ function waitEventClose(el) {
     const img = el.querySelector('img');
     const bildKlar = () => !img || !img.getAttribute('src') || (img.complete && img.naturalWidth > 0);
     const t0 = Date.now();
-    const lasUpp = () => { locked = false; el.classList.remove('clicklock'); };
+    const lasUpp = () => { locked = false; el.classList.remove('clicklock'); el.classList.add('kan-klicka'); };
     let lockT = setTimeout(function koll() { if (bildKlar() || Date.now() - t0 >= 6000) lasUpp(); else lockT = setTimeout(koll, 250); }, 3000);
-    const finish = () => { clearTimeout(lockT); clearTimeout(_evFailsafe); el.removeEventListener('pointerdown', onDown); _evCloseResolve = null; res(); };
+    const finish = () => { el.classList.remove('kan-klicka'); clearTimeout(lockT); clearTimeout(_evFailsafe); el.removeEventListener('pointerdown', onDown); _evCloseResolve = null; res(); };
     const onDown = () => { if (!locked) { game.eventDismiss?.(); finish(); } };   // klick → be servern lösa + stäng
     el.addEventListener('pointerdown', onDown);
     _evCloseResolve = finish;                 // 'eventClosed' från servern (annan skärm klickade / 15 s) → stäng
@@ -566,14 +573,14 @@ function clickOrTimeout(el, ms, lockMs = 0, ignorePause = false) {
     let locked = lockMs > 0;
     const step = 100;
     let t = setTimeout(tick, step);
-    const lockT = locked ? setTimeout(() => { locked = false; el.classList.remove('clicklock'); }, lockMs) : null;
-    if (locked) el.classList.add('clicklock');
+    const lockT = locked ? setTimeout(() => { locked = false; el.classList.remove('clicklock'); el.classList.add('kan-klicka'); }, lockMs) : null;
+    el.classList.add(locked ? 'clicklock' : 'kan-klicka');
     function tick() {
       if (ignorePause || !uiPaused) remaining -= step;
       if (remaining <= 0) done(); else t = setTimeout(tick, step);
     }
     function onDown() { if (!locked) done(); }
-    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock'); el.removeEventListener('pointerdown', onDown); _vantarPopup.delete(done); res(); }
+    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock', 'kan-klicka'); el.removeEventListener('pointerdown', onDown); _vantarPopup.delete(done); res(); }
     _vantarPopup.add(done);
     el.addEventListener('pointerdown', onDown);
   });
@@ -1496,7 +1503,21 @@ function visibleProps() {
 }
 // POLITIK-knappen borttagen (händelseloggen ersatte den). Spelarna lägger inte längre egna förslag
 // via UI:t; bot-/server-lagda förslag visas fortfarande som omröstning (ov-vote) och loggas.
-$('btn-choose-inget').addEventListener('click', () => { audio.play('ui_close'); $('ov-choose').classList.remove('open'); game.politicsSkip?.(); });
+let valtForslag = null, lagtForslag = false, avstaT = null;
+function avstaArmad(pa) {   // INGET FÖRSLAG kräver två tryck
+  clearTimeout(avstaT); avstaT = pa ? setTimeout(() => avstaArmad(false), 4000) : null;
+  $('btn-choose-inget').textContent = pa ? 'SÄKER? TRYCK IGEN' : 'INGET FÖRSLAG';
+}
+$('btn-choose-ok').addEventListener('click', () => {
+  if (!valtForslag || lagtForslag) return;
+  audio.play('ui_tap'); lagtForslag = true; $('btn-choose-ok').disabled = true;
+  game.openProposal(valtForslag);
+});
+$('btn-choose-inget').addEventListener('click', () => {
+  if (lagtForslag) return;
+  if (!avstaT) { audio.play('ui_tap'); avstaArmad(true); return; }
+  avstaArmad(false); audio.play('ui_close'); $('ov-choose').classList.remove('open'); game.politicsSkip?.();
+});
 
 // ═══════════ ÖRÅD-politik (klient): ordförande-ruta → förslagsväljare (5 förslag) → röstning ═══════════
 game.on('politicsStart', p => run(async () => {
@@ -1574,14 +1595,22 @@ function openPolitikval(power) {
   const kanLagga = !!game.me && power === game.me;
   const farg = AREAS.find(a => a.id === power)?.farg || 'var(--gold)';
   $('choose-title').innerHTML = kanLagga ? `${ico('rosta', 24)} DU HAR ORDET — VÄLJ ETT FÖRSLAG` : `${ico('rosta', 24)} ${teamName(power).toUpperCase()} HAR ORDET`;
-  $('choose-sub').innerHTML = kanLagga ? 'Lägg ett förslag — sedan röstar alla (3 av 4 JA avgör).' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
+  $('choose-sub').innerHTML = kanLagga ? 'Välj ett kort och tryck LÄGG FÖRSLAGET. Sedan röstar alla (3 av 4 JA avgör).' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
   $('proplist').innerHTML = visibleProps().map(p => `<div class="propcard propchoice${kanLagga ? '' : ' readonly'}" data-type="${p.type}"${kanLagga ? '' : ' aria-disabled="true"'}>
       <div class="pic">${p.pic}</div>
       <div class="tx"><b style="color:var(--text)">${p.rubrik}</b><br>${p.tx}</div>
     </div>`).join('');
+  // Första trycket markerar, knappen LÄGG FÖRSLAGET skickar → ett felträffat tryck lägger aldrig ett beslut (Klara 2026-12-16).
+  valtForslag = null;
   if (kanLagga) document.querySelectorAll('#proplist .propchoice').forEach(el =>
-    el.addEventListener('click', () => { audio.play('ui_tap'); game.openProposal(el.dataset.type); }));
-  $('btn-choose-inget').style.display = kanLagga ? '' : 'none';   // bara ordföranden kan avstå
+    el.addEventListener('click', () => {
+      if (lagtForslag) return;                                    // redan lagt
+      audio.play('ui_tap'); valtForslag = el.dataset.type; avstaArmad(false);
+      document.querySelectorAll('#proplist .propchoice').forEach(x => x.classList.toggle('vald', x === el));
+      $('btn-choose-ok').disabled = false;
+    }));
+  lagtForslag = false; $('btn-choose-ok').disabled = true; avstaArmad(false);
+  $('btn-choose-ok').style.display = $('btn-choose-inget').style.display = kanLagga ? '' : 'none';   // bara ordföranden kan lägga eller avstå
   $('choose-timer').classList.remove('hot');
   audio.play('ui_open');
   $('ov-choose').classList.add('open');
@@ -3091,6 +3120,9 @@ function tutSetup(name, myLag) {
 // emblemvägg tänds → "DU ÄR [LAG]" → "ERT UPPDRAG" (Bygg/Handla/Påverka ön + antal år ur cfg.rounds).
 // Ersätter gamla ov-mission/ov-roll + årtals-/hälsa-pratbubblorna. Går inte att trycka förbi.
 const INTRO_TERR = { aker: 'Åkermark', skog: 'Skog', tundra: 'Tundra', stad: 'Stad' };
+// Centralmakten-rösten i introt hörs i FÖRSTÄRKNINGSRIGGEN, inte i bänkarna (Klara 2026-12-16). Alla skärmar ber om
+// repliken; servern släpper igenom den första. Utan server (lokalt läge) finns ingen rigg → då spelar skärmen själv.
+function introRost(id) { const n = realGame?.net; if (n?.introRost) n.introRost(id); else audio.play(id); if (n?.introRost) audio.play(id); /* TEMP dev-fallback (Klara 2026-12-16): spela ALLTID lokalt också så rösten hörs i webbläsaren utan rigg — TA BORT före drift */ }
 async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona INTE ut mot ön — lämna täckningen kvar så ceremonin kan korsa in
   const ov = $('ov-intro');
   const a = AREAS.find(x => x.id === myLag) || AREAS[0];
@@ -3106,7 +3138,7 @@ async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona
     `<div class="L im dimw" id="in-dim"></div>` +
     `<div id="in-st">` +
       `<div class="ban pnl" id="in-r0" style="--acc:#C9A94F"><div class="bar"></div>` +
-        `<div class="mhead"><span class="seal">${ico('orad', 62)}</span><div><div class="m1">CENTRALMAKTEN</div><div class="m2">OFFICIELLT MEDDELANDE</div></div>` +
+        `<div class="mhead"><span class="seal">${ico('centralmakten', 62)}</span><div><div class="m1">CENTRALMAKTEN</div><div class="m2">OFFICIELLT MEDDELANDE</div></div>` +
         `<div class="prio"><i class="dot"></i>PRIORITET: HÖG</div></div>` +
         `<div class="msub"><div class="rh">Ön behöver en ny borgmästare</div></div>` +
         `<div class="rs">Fyra företag tävlar om makten.<br>Rikaste företaget tar över styret.</div></div>` +
@@ -3135,7 +3167,7 @@ async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona
   at(2400, () => { q('in-rw').style.opacity = 1; });
   at(5800, () => { q('in-crl').style.opacity = 1; });
   at(8600, () => on('in-r0'));
-  at(8900, () => audio.play('intro_meddelande'));   // Centralmakten läser "Ön behöver en ny borgmästare …" medan meddelandet står framme
+  at(8900, () => introRost('intro_meddelande'));   // Centralmakten läser "Ön behöver en ny borgmästare …" medan meddelandet står framme
   at(18600, () => off('in-r0'));
   at(19400, () => q('in-rw').classList.add('dip'));
   at(20400, () => { fade('in-wall', 2200); q('in-dim').style.opacity = 1; });
@@ -3143,9 +3175,9 @@ async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona
   at(24900, () => { on('in-b2'); audio.play('relief'); });   // mjukt ljud i egna bänken vid "DU ÄR"
   at(30700, () => off('in-b2'));
   at(31700, () => on('in-s3'));
-  at(32000, () => audio.play(uppdragRost));   // Centralmakten läser uppdraget ("Ni har X år på er. Bygg, handla, påverka ön.")
+  at(32000, () => introRost(uppdragRost));   // Centralmakten läser uppdraget ("Ni har X år på er. Bygg, handla, påverka ön.")
   [1300, 2400, 3500].forEach((d, i) => at(31700 + d, () => { ov.querySelectorAll('#in-s3 .ln')[i]?.classList.add('on'); audio.play('ui_tick'); }));
-  at(39100, () => klar());
+  at(keepCover ? 40000 : 39100, () => klar());   // Flash-rösten är ~1 s längre — introt får inte sluta (= tysta riggen) mitt i den
   // Tryck gör INGET här (Klara 2026-12-16): uppdraget ska inte gå att klicka förbi. Spelledaren/omstart bryter via tutAbort.
   await Promise.race([slut, tutAbortP()]);
   timers.forEach(clearTimeout);
@@ -3172,7 +3204,7 @@ async function runRollerBeat(ov) {
     `<div class="rl-head"><i class="dot"></i>ERA ROLLER</div>` +
     `<video class="rl-film" src="assets/tutorial-3d/klipp-1-rollerna.mp4" muted loop playsinline></video>` +
     `<div class="rl-sub">Fördela rollerna vid varje bänk:<br><b>strateg</b> · <b>operatör</b> · <b>förhandlare</b></div>` +
-    `<div class="rl-tap">▸ Tryck när ni fördelat rollerna</div>`;
+    `<div class="rl-tap" style="opacity:0;transition:opacity .5s">▸ Tryck när ni är klara</div>`;
   vard.appendChild(lager);
   void lager.offsetWidth; lager.classList.add('on');
   const v = lager.querySelector('video'); try { v.currentTime = 0; } catch {} v.play?.().catch(() => {});
@@ -3180,12 +3212,16 @@ async function runRollerBeat(ov) {
   // Rutan tonas in klart (0,6 s) innan rösten börjar.
   // Tidskoderna följer klipp-1-rollerna.html: strateg ~6,5 s · operatör ~11 s · förhandlare ~16 s · avslut ~21,5 s.
   const ROST = [[900, 'roller_intro'], [6500, 'roller_strateg'], [11000, 'roller_operator'], [16000, 'roller_forhandlare'], [21500, 'roller_slut']];
-  const rostTimers = ROST.map(([ms, id]) => setTimeout(() => audio.play(id), ms));
+  const rostTimers = ROST.map(([ms, id]) => setTimeout(() => introRost(id), ms));
+  const PRAT_KLAR = 24500;   // roller_slut ("Bestäm nu — vem gör vad") har talat klart → FÖRST nu får man trycka vidare
+  const tapEl = lager.querySelector('.rl-tap');
   await new Promise(res => {
-    let done = false;
-    const fin = () => { if (done) return; done = true; clearTimeout(t); rostTimers.forEach(clearTimeout); ov.removeEventListener('click', fin); res(); };
+    let done = false, kanKlicka = false;
+    const fin = () => { if (done) return; done = true; clearTimeout(t); clearTimeout(tKlar); rostTimers.forEach(clearTimeout); ov.removeEventListener('click', onClick); res(); };
+    const onClick = () => { if (kanKlicka) fin(); };       // klick gör INGET förrän rösten pratat klart om alla tre roller
+    const tKlar = setTimeout(() => { kanKlicka = true; tapEl.style.opacity = 1; }, PRAT_KLAR);   // då tänds "Tryck när ni är klara" och klick blir aktivt
     const t = setTimeout(fin, 45000);                      // obemannad skärm fastnar inte
-    ov.addEventListener('click', fin);
+    ov.addEventListener('click', onClick);
     tutAbortP().then(fin);
   });
   v.pause?.();

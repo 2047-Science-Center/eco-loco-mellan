@@ -195,6 +195,7 @@
   .card.poor .saknas { display: block; }
   .card.banned { pointer-events: none; filter: grayscale(.6); }   /* förbjudet kort: ej klickbart, tydligt nedtonat */
   .card.banned::after { content: "🚫 FÖRBJUDEN DETTA ÅR"; position: absolute; inset: 0; z-index: 6; background: rgba(20,18,14,.78); color: #fff; text-align: center; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; letter-spacing: .5px; }
+  #ov-event .fortsatt { visibility: hidden; } #ov-event.kan-klicka .fortsatt { visibility: visible; }   /* texten kommer först när det går att trycka (Klara 2026-12-16) */
   .clicklock { cursor: wait; }                                        /* kort klick-lås när en HÄNDELSE-popup dyker upp (inte vid politik/dilemman) */
   .card.byggstopp { pointer-events: none; filter: grayscale(.6); }   /* byggstopp (naturreservat): INGET kort får byggas i år */
   .card.byggstopp::after { content: "🚫 BYGGSTOPP I ÅR"; position: absolute; inset: 0; z-index: 6; background: rgba(20,18,14,.78); color: #fff; text-align: center; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; letter-spacing: .5px; }
@@ -423,6 +424,15 @@
   @keyframes indip { 0%{filter:brightness(1)} 10%{filter:brightness(.3)} 20%{filter:brightness(.95)} 32%{filter:brightness(.25)} 42%{filter:brightness(.65)} 100%{filter:brightness(0)} }
   #ov-intro #in-st { position: absolute; left: var(--ex, 0px); top: var(--ey, 0px); width: 1920px; height: 1080px; }
   #ov-intro svg { display: block; }
+  /* ERA ROLLER: rollklippet (klipp 1) + Centralmakten-rösten efter ERT UPPDRAG (1920×1080-yta) */
+  #ov-intro .in-roller { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; background: rgba(6,5,4,.82); opacity: 0; transition: opacity .6s ease; }
+  #ov-intro .in-roller.on { opacity: 1; }
+  #ov-intro .rl-head { display: flex; align-items: center; gap: 14px; font-size: 40px; font-weight: 800; letter-spacing: 6px; color: var(--gold); }
+  #ov-intro .rl-head .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 14px var(--gold); }
+  #ov-intro .rl-film { width: 1170px; height: 663px; object-fit: cover; border: 5px solid var(--gold); border-radius: 18px; background: #000; box-shadow: 0 18px 70px rgba(0,0,0,.75), 0 0 40px 5px rgba(201,169,79,.4); }
+  #ov-intro .rl-sub { font-size: 34px; font-weight: 800; color: var(--text); text-align: center; line-height: 1.3; }
+  #ov-intro .rl-sub b { color: var(--gold); }
+  #ov-intro .rl-tap { font-size: 24px; font-weight: 800; letter-spacing: 1px; color: var(--text); opacity: .85; }
   #ov-intro .ban { position: absolute; left: 50%; width: 1100px; top: 545px; transform: translateX(-50%) translateY(40px); opacity: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 36px; padding: 26px 52px 26px 40px; border: 3px solid var(--acc); border-radius: 28px; background: linear-gradient(90deg, rgba(14,12,8,.97), rgba(24,21,15,.96) 60%, rgba(14,12,8,.97)); box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 50px color-mix(in srgb, var(--acc) 26%, transparent); transition: opacity .7s, transform .7s cubic-bezier(.2,.9,.25,1); color: var(--text); }
   #ov-intro .ban.on { opacity: 1; transform: translateX(-50%); }
   #ov-intro .ban .bar { position: absolute; left: 24px; right: 24px; top: -3px; height: 6px; border-radius: 0 0 6px 6px; background: var(--acc); box-shadow: 0 0 20px var(--acc); }
@@ -444,7 +454,7 @@
   #ov-intro #in-r0 { width: 1240px; top: 480px; padding: 26px 48px 30px; gap: 14px; text-align: left; }
   #ov-intro .mhead { display: flex; align-items: center; gap: 26px; padding-bottom: 16px; border-bottom: 2px solid rgba(201,169,79,.45); }
   #ov-intro .seal { flex: none; width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; border: 3px solid var(--gold); border-radius: 50%; background: rgba(201,169,79,.12); }
-  #ov-intro .seal svg { width: 62px; height: 62px; }
+  #ov-intro .seal svg { width: 80px; height: 80px; }
   #ov-intro .m1 { font-size: 46px; font-weight: 800; letter-spacing: 8px; color: var(--gold); line-height: 1; }
   #ov-intro .m2 { font-size: 22px; letter-spacing: 6px; color: var(--dim); margin-top: 6px; }
   #ov-intro .prio { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 24px; letter-spacing: 4px; font-weight: 700; color: #F0564B; border: 2px solid #F0564B; border-radius: 12px; padding: 8px 18px; }
@@ -580,6 +590,8 @@
   @keyframes vpop { 0% { transform: scale(.4); } 70% { transform: scale(1.35); } 100% { transform: scale(1); } }
   /* Förslagsväljaren: valt kort markeras (guldkant), de andra tonas ner innan omröstningen öppnas */
   #ov-choose .propcard { transition: all .45s ease; }
+  #ov-choose .propcard.vald { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold) inset, 0 0 24px rgba(201,169,79,.3); }   /* markerat, ännu inte lagt */
+  #btn-choose-ok:disabled { opacity: .3; filter: grayscale(.8); cursor: default; }
   #ov-choose .propcard.pick { border-color: var(--gold); box-shadow: 0 0 30px rgba(201,169,79,.35); transform: scale(1.02); opacity: 1; filter: none; }
   #ov-choose .propcard.fade { opacity: .25; filter: grayscale(.8); }
   /* "Ring och påverka!" i har-ordet-banderollen */
@@ -974,6 +986,7 @@
   #ov-kroning .cbar { position: absolute; left: 24px; right: 24px; top: -3px; height: 6px; border-radius: 0 0 6px 6px; background: var(--gold); box-shadow: 0 0 20px var(--gold); }
   #kr-cm .mhead { display: flex; align-items: center; gap: 26px; padding-bottom: 16px; border-bottom: 2px solid rgba(201,169,79,.45); }
   #kr-cm .seal { flex: none; width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; border: 3px solid var(--gold); border-radius: 50%; background: rgba(201,169,79,.12); }
+  #kr-cm .seal svg { width: 80px; height: 80px; }
   #kr-cm .m1 { font-size: 46px; font-weight: 800; letter-spacing: 8px; color: var(--gold); line-height: 1; }
   #kr-cm .m2 { font-size: 22px; letter-spacing: 6px; color: var(--dim); margin-top: 6px; }
   #kr-cm .prio { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 24px; letter-spacing: 4px; font-weight: 700; color: #F0564B; border: 2px solid #F0564B; border-radius: 12px; padding: 8px 18px; }
@@ -1186,7 +1199,7 @@
     <div class="sub" id="choose-sub">Ett förslag per år — alla lag röstar, 3 av 4 JA krävs</div>
     <div class="politimer" id="choose-timer"></div>
     <div id="proplist"></div>
-    <div class="votebtns"><button class="nej" id="btn-choose-inget">INGET FÖRSLAG</button></div>
+    <div class="votebtns"><button class="ja" id="btn-choose-ok" disabled>LÄGG FÖRSLAGET</button><button class="nej" id="btn-choose-inget">INGET FÖRSLAG</button></div>
   </div></div>
 
   <!-- Röstning -->
