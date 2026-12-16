@@ -12,7 +12,7 @@ export class ServerNet {
     this.me = null;
     this.reader = null;          // EcoLoco-instans vars S skrivs över av serverns state
     this._reqId = 0;
-    this._pending = new Map();   // reqId → resolve
+    this._tradeReq = new Set(); this._pending = new Map();   // reqId → resolve
     this.connected = false;
     this.phase = 'lobby';        // RUMS-FLÖDE: serverns senaste fas (bärs i varje meddelande)
     this.claims = {};            // lag → 'human'|'bot'|null (bärs i varje meddelande; spelledarpultens stations-lista)
@@ -34,6 +34,8 @@ export class ServerNet {
         if (ws._tappad) return; ws._tappad = true; clearInterval(vakt);
         if (this.ws !== ws) return;                       // en nyare anslutning har redan tagit över
         this.connected = false;
+        for (const id of this._tradeReq) { this._pending.get(id)?.({ ok: false, kod: 'egenkontakt', why: 'ingen kontakt' }); this._pending.delete(id); }   // väntande byte → säg till direkt
+        this._tradeReq.clear();
         this._emit('disconnected', {});
         setTimeout(() => this.connect(this.me).then(r => this._emit('reconnected', r)), 1500);
       };
@@ -111,7 +113,13 @@ export class ServerNet {
   skipIntro() { this._send({ type: 'gmcmd', cmd: 'skipintro' }); }      // SPELLEDARE: skippa introt/trailern
   pause() { this._send({ type: 'pause' }); }                             // paus: frys bara spelmotorn
   selectCard(tier) { return this._request({ type: 'selectCard', tier }); }
-  trade(to, give, giveCur, get, getCur) { return this._request({ type: 'tradeOffer', to, give, giveCur, get, getCur }, 30000); }
+  trade(to, give, giveCur, get, getCur) {
+    if (this.ws?.readyState !== 1) return Promise.resolve({ ok: false, kod: 'egenkontakt', why: 'ingen kontakt' });
+    const p = this._request({ type: 'tradeOffer', to, give, giveCur, get, getCur }, 35000);   // servern stänger själv efter 30 s; detta är säkerhetsnätet
+    const id = this._reqId; this._tradeReq.add(id);
+    return p.then(r => { this._tradeReq.delete(id); return r; });
+  }
+  tradeCancel() { this._send({ type: 'tradeCancel' }); }                 // AVBRYT medan man väntar på svar
   tradeAnswer(offerId, accept) { this._send({ type: 'tradeAnswer', offerId, accept }); }
   openProposal(ptype) { this._send({ type: 'openProposal', ptype }); }
   politicsSkip() { this._send({ type: 'politicsSkip' }); }   // ÖRÅD: ordföranden valde INGET FÖRSLAG

@@ -156,6 +156,7 @@ async function makeOnline() {
     skipTrailer: () => net.skipTrailer(),
     claim: lag => net.claim(lag),
     tradeAnswer: (id, a) => net.tradeAnswer(id, a),
+    tradeCancel: () => net.tradeCancel(),
     podiumAnswer: (q, o) => net.podiumAnswer(q, o),   // slutdelen
     _first: first,
   };
@@ -171,7 +172,7 @@ function makeProxy() {
                'dilemmaOpened', 'dilemmaResolved',
                'income', 'ohalsa', 'award', 'awardCeremony', 'awardStep', 'awardDone',
                'event', 'eventClosed', 'reloadClients', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
-               'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'notis',
+               'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'tradeInfo', 'notis',
                'botTakeover', 'disconnected', 'reconnected', 'paused',
                'politicsStart', 'politicsDone', 'politicsTimer',
                'trailer', 'trailerDone',
@@ -206,6 +207,7 @@ function makeProxy() {
     skipTrailer: (...a) => cur.skipTrailer?.(...a),
     claim: (...a) => cur.claim?.(...a),
     tradeAnswer: (...a) => cur.tradeAnswer?.(...a),
+    tradeCancel: () => cur.tradeCancel?.(),
     podiumAnswer: (...a) => cur.podiumAnswer?.(...a),   // slutdelen
     _emit: (ev, p) => em.emit(ev, p),   // test-krok: injicera events lokalt (slutdeltest)
   };
@@ -982,7 +984,12 @@ if (ONLINE) {
   });
   game.on('tradeIncoming', m => openTradeIncoming(m));
   game.on('tradeUtanRad', m => visaUtanRad(m.lag));                                                   // jag sa ja, men någon av oss saknar täckning
-  game.on('tradeStang', m => { if (m.offerId === tradeinId) $('ov-tradein').classList.remove('open'); });   // förfrågan gäller inte längre
+  game.on('tradeStang', m => {                                                                       // förfrågan gäller inte längre → säg varför
+    if (m.offerId !== tradeinId || !$('ov-tradein').classList.contains('open')) return;
+    $('ov-tradein').classList.remove('open');
+    visaBytesInfo(m.kod === 'avbruten' ? 'angrade' : m.kod === 'svar' ? 'forsent' : m.kod, m.from);
+  });
+  game.on('tradeInfo', m => (m.kod === 'bytt' ? showTradeResult(true, m.from, m) : visaBytesInfo(m.kod, m.from)));   // svar till den som sa JA
   game.on('notis', m => { audio.play('ui_notis'); toast(m.text); });
   game.on('disconnected', () => setConn(false));
   game.on('reconnected', r => {
@@ -1360,15 +1367,33 @@ function tradeWaitUI(on, partnerId) {
     $('trade-wait-txt').innerHTML = `VÄNTAR PÅ ${teamName(partnerId).toUpperCase()}<span class="dd"><i></i><i></i><i></i></span>`;
   }
 }
-$('btn-trade-cancel2').addEventListener('click', () => { audio.play('ui_close'); $('ov-trade').classList.remove('open'); });
+$('btn-trade-cancel2').addEventListener('click', () => { audio.play('ui_close'); game.tradeCancel(); $('ov-trade').classList.remove('open'); });
 // Stor resultatruta mitt på skärmen: grön BYTT! / röd NEJ TACK (ej under övningen — den har egna rutor).
-async function showTradeResult(ok, partnerId, why) {
+async function showTradeResult(ok, partnerId, b = { give: giveAmt, giveCur, get: getAmt, getCur }) {
   const c = $('traderes-card');
   c.className = 'modal res ' + (ok ? 'g' : 'r');
   c.innerHTML = `<span>${logoSVG(partnerId, 140)}</span><div>` + (ok
-    ? `<div class="rh">${ico('ja', 110)} BYTT!</div><div class="rn"><b style="color:${curCol(giveCur)}">−${giveAmt}</b>${ico(giveCur, 90)}<span class="ar">→</span><b style="color:${curCol(getCur)}">+${getAmt}</b>${ico(getCur, 90)}</div>`
-    : `<div class="rh">${ico('nej', 110)} NEJ TACK</div>${why ? `<div class="rn sm">${why}</div>` : ''}`) + `</div>`;
+    ? `<div class="rh">${ico('ja', 110)} BYTT!</div><div class="rn"><b style="color:${curCol(b.giveCur)}">−${b.give}</b>${ico(b.giveCur, 90)}<span class="ar">→</span><b style="color:${curCol(b.getCur)}">+${b.get}</b>${ico(b.getCur, 90)}</div>`
+    : `<div class="rh">${ico('nej', 110)} NEJ TACK</div>`) + `</div>`;
   await visaTradeRes(ok);
+}
+// Bytet blev inte av av något annat skäl än ett nej → samma stora ruta med orsaken. `lag` = det andra laget.
+function visaBytesInfo(kod, lag) {
+  const N = lag ? teamName(lag).toUpperCase() : 'LAGET';
+  if (kod === 'tid') { toast(`${ico('byt', 16)} Tiden tog slut, bytet hann inte med`, true); return; }   // örådet tar över skärmen → bara en rad
+  const [rubrik, rad] = ({
+    upptagen: [`${N} ÄR UPPTAGEN`, 'Ett annat lag byter med dem. Försök igen strax.'],
+    svar: [`${N} SVARADE INTE`, 'Försök igen eller fråga ett annat lag.'],
+    kontakt: [`${N} ÄR INTE ANSLUTEN`, 'Försök igen strax eller fråga ett annat lag.'],
+    paus: ['BYTET AVBRÖTS', 'Något annat händer på ön. Försök igen sen.'],
+    angrade: [`${N} ÅNGRADE SIG`, 'Bytet blev inte av.'],
+    forsent: ['FÖR SENT', 'Förfrågan gäller inte längre.'],
+    egenkontakt: ['INGEN KONTAKT', 'Vänta lite och försök igen.'],
+  })[kod] || ['BYTET GICK INTE', 'Försök igen.'];
+  const c = $('traderes-card');
+  c.className = 'modal res r rad info';
+  c.innerHTML = `${lag ? `<span>${logoSVG(lag, 140)}</span>` : ''}<div><div class="rh">${rubrik}</div><div class="rn sm">${rad}</div></div>`;
+  return visaTradeRes(false);
 }
 // Någon har inte råd → samma stora röda ruta på båda skärmarna, stängs själv.
 function visaUtanRad(lag) {
@@ -1377,11 +1402,13 @@ function visaUtanRad(lag) {
   c.innerHTML = `<span>${logoSVG(lag, 140)}</span><div><div class="rh">${ico('nej', 90)} ${lag === game.me ? 'DU' : teamName(lag).toUpperCase()} HAR INTE RÅD</div></div>`;
   return visaTradeRes(false);
 }
+let _resNr = 0;
 async function visaTradeRes(ok) {
+  const nr = ++_resNr;                                       // en ny ruta tar över en gammal utan att den gamlas timer stänger den
   $('ov-traderes').classList.add('open');
   audio.play(ok ? 'ui_confirm' : 'ui_close');
-  await new Promise(res => { const t = setTimeout(done, 2600); function done() { clearTimeout(t); $('ov-traderes').onclick = null; res(); } $('ov-traderes').onclick = done; });
-  $('ov-traderes').classList.remove('open');
+  await new Promise(res => { const t = setTimeout(done, $('traderes-card').classList.contains('info') ? 3600 : 2600); function done() { clearTimeout(t); res(); } $('ov-traderes').onclick = done; });
+  if (nr === _resNr) { $('ov-traderes').onclick = null; $('ov-traderes').classList.remove('open'); }
 }
 $('btn-trade-go').addEventListener('click', async () => {
   const go = $('btn-trade-go');
@@ -1389,24 +1416,22 @@ $('btn-trade-go').addEventListener('click', async () => {
   // Byte med ett MÄNSKLIGT lag → servern frågar dem, svaret kan dröja → väntrad med AVBRYT. (Botar svarar direkt.)
   const partnerHuman = ONLINE && lastLobby?.claims?.[tradePartner] === 'human';
   if (partnerHuman) tradeWaitUI(true, tradePartner);
-  const res = await game.trade(tradePartner, giveAmt, giveCur, getAmt, getCur);
+  const partner = tradePartner, b = { give: giveAmt, giveCur, get: getAmt, getCur };
+  const res = await game.trade(partner, giveAmt, giveCur, getAmt, getCur);
   go.disabled = false; tradeWaitUI(false);
-  if (!res.ok) {
-    // Motpartens nej (bot som inte har råd/tycker det är snålt, människa som tackar nej) → stor NEJ TACK-ruta + stäng.
-    // Systemfel (paus, ej ansluten) är inget "nej" från laget → vanlig textrad, rutan blir kvar.
-    const why = res.why || '';
-    if (/tiden är slut/.test(why)) { $('ov-trade').classList.remove('open'); return; }   // byggtiden tog slut → örådet tar över skärmen
-    const utanRad = res.utanRad || (/mottagaren/.test(why) ? tradePartner : /täckning/.test(why) ? game.me : null);
-    if (utanRad) { $('ov-trade').classList.remove('open'); await visaUtanRad(utanRad); return; }
-    if (/paus|ansluten/i.test(why)) { toast(`${ico('nej', 16)} ${why || 'bytet gick inte'}`, true); return; }
-    $('ov-trade').classList.remove('open');
-    await showTradeResult(false, tradePartner, /funderar|inget svar/i.test(why) ? 'inget svar' : '');   // bara NEJ TACK (ingen lång förklaring)
-    return;
-  }
-  flashRes(giveCur, -giveAmt); flashRes(getCur, getAmt);
+  if (!res.ok && res.kod === 'avbruten') return;              // laget tryckte själv AVBRYT → rutan är redan stängd
+  // ALLA andra utgångar: bytesrutan stängs och en stor ruta säger varför (Klara 2026-12-16).
   $('ov-trade').classList.remove('open');
+  if (!res.ok) {
+    const why = res.why || '';
+    const utanRad = res.utanRad || (/mottagaren/.test(why) ? partner : /täckning/.test(why) ? game.me : null);   // lokalt läge saknar kod
+    if (utanRad) return visaUtanRad(utanRad);
+    if (!res.kod || res.kod === 'nej') return showTradeResult(false, partner);
+    return visaBytesInfo(res.kod, res.kod === 'egenkontakt' ? null : partner);
+  }
+  flashRes(b.giveCur, -b.give); flashRes(b.getCur, b.get);
   renderMe(); renderTeams();
-  await showTradeResult(true, tradePartner);                    // även i övningen: den stora BYTT!-rutan ersätter den gamla "Bytt! +X"-rutan
+  await showTradeResult(true, partner, b);                    // även i övningen: den stora BYTT!-rutan ersätter den gamla "Bytt! +X"-rutan
 });
 
 // Inkommande bytesförfrågan (online, människa → människa)
