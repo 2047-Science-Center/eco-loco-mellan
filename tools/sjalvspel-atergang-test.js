@@ -18,7 +18,7 @@ let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
 const delay = ms => new Promise(r => setTimeout(r, ms));
 // RIGG_BROKER pekar på en stängd port så att testet aldrig kan nå den riktiga riggen.
-const srv = spawn('node', [join(ROT, 'server', 'server.js')], { env: { ...process.env, PORT: String(PORT), RIGG_BROKER: '127.0.0.1', RIGG_PORT: '1', SLUT_ATERGANG_SEK: '4', OVERGIVET_SEK: '4' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', [join(ROT, 'server', 'server.js')], { env: { ...process.env, PORT: String(PORT), RIGG_BROKER: '127.0.0.1', RIGG_PORT: '1', SLUT_ATERGANG_SEK: '4', OVERGIVET_SEK: '4', START_OVERGIVEN_SEK: '4' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let logg = ''; srv.stdout.on('data', d => logg += d); srv.stderr.on('data', d => logg += d);
 function klart(code) { srv.kill('SIGKILL'); if (fore) writeFileSync(LAGE, fore); else rmSync(LAGE, { force: true }); process.exit(code); }
 
@@ -102,6 +102,17 @@ try {
   for (const b of bs) b.send({ type: 'tutReady' });
   ok(await vanta(() => a.ev.includes('startCountdown'), 3000), 'nästa grupps nedräkning startar');
   a.send({ type: 'gmcmd', cmd: 'tilllobby' }); await delay(300);
+
+  console.log('— Flash: alla lag måste trycka STARTA');
+  for (const b of bs.slice(0, 3)) b.send({ type: 'startWindow' });
+  for (let i = 0; i < 4; i++) { await delay(2000); a.send({ type: 'rord' }); }   // någon är kvar och rör skärmen
+  ok(!a.ev.includes('startGo') && LAG.every(l => a.sista.claims[l] === 'human'), '3 av 4 har tryckt → spelet väntar, ingen blir bot');
+  bs[3].send({ type: 'startWindow' });
+  ok(await vanta(() => bs.every(b => b.ev.includes('startGo')), 1500), 'fjärde trycker → startar direkt');
+  a.send({ type: 'gmcmd', cmd: 'tilllobby' }); await delay(300); rensa(bs);
+  a.send({ type: 'startWindow' });
+  ok(await vanta(() => bs.every(b => b.ev.includes('tillattract')), 7000) && !a.ev.includes('startGo'), 'gruppen gick → startskärmen, inget spel startar');
+  await delay(300); rensa(bs);
 
   console.log('— Flash: inaktiv bänk → bot före byggårets 60 s');
   a.send({ type: 'startGame' }); await vanta(() => a.sista?.type === 'timer' && a.sista.state?.round === 1, 9000);

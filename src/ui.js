@@ -1900,7 +1900,7 @@ function renderLobby(m) {
   // RUMS-FLÖDE: 15 s join-fönster öppet → visa nedräkningen, fler kan claima under tiden.
   if (phase !== 'pagar' && startWindowLeft != null && startKlara && !m.spelledare) {   // Flash: den här bänken har inte tryckt än
     $('startnote').style.display = 'block';
-    $('startnote').textContent = `${startKlara.klara.length}/${startKlara.humans} lag är redo. Tryck STARTA för att vara med! (${startWindowLeft} s)`;
+    $('startnote').textContent = `${startKlara.klara.length}/${startKlara.humans} lag är redo. Tryck STARTA för att vara med!`;
   } else if (phase !== 'pagar' && startWindowLeft != null) {
     btn.style.display = '';
     btn.disabled = true;
@@ -2283,9 +2283,10 @@ if (ONLINE) {
     if (startKlara) {
       $('attract-video').pause?.(); $('ov-attract').classList.remove('open');   // någon har startat → alla bänkar visar lobbyn med STARTA
       if (startKlara.klara.includes(game.me)) {
-        $('cd-lbl').textContent = 'VÄNTAR PÅ DE ANDRA LAGEN';
+        $('cd-lbl').textContent = startKlara.humans === 4 ? 'ALLA FYRA LAG BEHÖVS' : 'ALLA LAG BEHÖVS';
         renderWaitDots(startKlara);
-        $('cd-sub').textContent += ` · startar senast om ${m.left} s`;
+        const saknas = Object.keys(realGame.net.claims).filter(id => realGame.net.claims[id] === 'human' && !startKlara.klara.includes(id)).map(teamName);
+        $('cd-sub').innerHTML = `Hämta dina kompisar och tryck STARTA på varje skärm!<br>${startKlara.klara.length}/${startKlara.humans} lag redo${saknas.length ? ` · väntar på ${saknas.join(', ')}` : ''}`;
         $('ov-countdown').classList.remove('hot'); $('ov-countdown').classList.add('open');
       }
     }

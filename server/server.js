@@ -451,22 +451,23 @@ function maybeAutoTrailer() {
 // Första STARTA-trycket från en SPELARE öppnar ett join-fönster: fasen står kvar i 'lobby',
 // servern broadcastar en synlig nedräkning, och fler kan claima sina lag. Vid 0 → 'startGo' →
 // klienterna kör det BEFINTLIGA flödet (trailer → tutorial → runda 1). Avbryts vid omstart.
-// Variant med startVantaSek (Flash): varje bänk måste trycka STARTA. Fönstret stängs så fort alla anslutna lag har
-// tryckt, annars när tiden gått — då blir bänkarna som inte tryckt botar (de kan tas över med ett tryck).
+// Variant med startVantaAlla (Flash): varje bänk måste trycka STARTA. Filmen startar först när alla anslutna bänkar har
+// tryckt — ingen blir bot under väntan. Rör ingen någon skärm på START_OVERGIVEN_SEK har gruppen gått → startskärmen.
+const START_OVERGIVEN_SEK = parseFloat(process.env.START_OVERGIVEN_SEK) || 120;
 let startRedo = null;   // Set med lag som tryckt STARTA, eller null = vanligt 15 s-fönster
 function openStartWindow(byLag) {
   if (riggSilent) { console.log(`[spel] STARTA från ${byLag || 'bänk utan lag'} ignorerad — MED spelledare (spelledaren startar)`); broadcast(lobbyMsg()); return; }
   if (startWindowInt) {                                         // redan öppet: räkna in laget (eller ignorera dubbeltryck)
-    if (startRedo && byLag && !startRedo.has(byLag)) { startRedo.add(byLag); startWindowSteg(0); }
+    if (startRedo && byLag && !startRedo.has(byLag)) { startRedo.add(byLag); startWindowLeft = startWindowTotal; startWindowSteg(0); }
     return;
   }
   if (phase !== 'lobby' && !started) return;                    // film/uppdrag rullar redan
   if (started && engine && !engine.getState().over) return;     // pågår redan
   if (started) resetToLobby('spelare');                         // avslutat parti ligger kvar → städa bort det först, annars nekar skärmarna startGo
-  const vantaSek = lobbyCfg().startVantaSek;
-  startRedo = vantaSek ? new Set(byLag ? [byLag] : []) : null;
-  startWindowLeft = startWindowTotal = vantaSek || START_WINDOW_SEC;
-  console.log(`[spel] start-fönster (${startWindowTotal} s) öppnat av ${byLag || 'bänk utan lag'}`);
+  const vantaAlla = !!lobbyCfg().startVantaAlla;
+  startRedo = vantaAlla ? new Set(byLag ? [byLag] : []) : null;
+  startWindowLeft = startWindowTotal = vantaAlla ? START_OVERGIVEN_SEK : START_WINDOW_SEC;
+  console.log(`[spel] start-fönster (${vantaAlla ? 'väntar på alla lag' : startWindowTotal + ' s'}) öppnat av ${byLag || 'bänk utan lag'}`);
   startWindowInt = setInterval(() => startWindowSteg(1), 1000);
   startWindowSteg(0);
 }
@@ -479,8 +480,8 @@ function startWindowSteg(sek) {
     broadcast({ type: 'startWindow', left: startWindowLeft, total: startWindowTotal, ...(startRedo ? { klara: humans.filter(id => startRedo.has(id)), humans: humans.length } : {}) });
     return;
   }
+  if (startRedo && !allaRedo) { console.log('[spel] alla lag tryckte aldrig STARTA och ingen rör skärmarna → attract'); tillAttract('auto'); return; }
   clearInterval(startWindowInt); startWindowInt = null; startWindowLeft = null;
-  if (startRedo?.size) for (const id of humans) if (!startRedo.has(id)) claims[id] = 'bot';   // ingen där → bot
   startRedo = null;
   console.log(`[spel] start-fönster klart${allaRedo ? ' (alla lag redo)' : ''} → startGo (kör det riktiga flödet)`);
   broadcast(lobbyMsg());
@@ -1433,6 +1434,7 @@ wss.on('connection', ws => {
       // RUMS-FLÖDE: spelaren trycker STARTA i självspel → öppna 15 s join-fönster (fasen kvar i 'lobby').
       // Spelledarpulten startar via 'startGame' direkt → rör aldrig detta.
       case 'startWindow': { openStartWindow(lag); break; }
+      case 'rord': { if (startRedo) startWindowLeft = startWindowTotal; break; }   // någon är kvar vid stationen → fortsätt vänta på alla lag
       // RUMS-FLÖDE: klienten säger att den gått in i solo-tutorialen → phase='tutorial' (bara i lobby, före start).
       case 'phaseTutorial': { if (!started && phase !== 'spel') phase = 'tutorial'; break; }
       case 'gmcmd': { try { handleGmCmd(m); } catch (e) { console.warn(`[gm] fel vid WS-kommando: ${e.message}`); } break; }

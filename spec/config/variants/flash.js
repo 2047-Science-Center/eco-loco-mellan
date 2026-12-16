@@ -24,9 +24,9 @@ export default {
   // UTAN SPELLEDARE (Klara 2026-12-15): obemannad bänk → bot efter så här många sek utan beröring.
   // Måste vara under byggårets 60 s. Saknas värdet: 180 s.
   inaktivTillBotSek: 45,
-  // START: varje bänk trycker STARTA → väntskärm direkt ("X/4 lag redo"). När alla tryckt rullar film → uppdrag →
-  // nedräkning → år 1 av sig självt. Bänkar som inte tryckt inom den här tiden (från första trycket) blir botar.
-  startVantaSek: 45,
+  // START: varje bänk trycker STARTA → väntskärm direkt ("ALLA FYRA LAG BEHÖVS"). När alla tryckt rullar film → uppdrag →
+  // nedräkning → år 1 av sig självt. Ingen blir bot medan man väntar (Klara 2026-12-16): gruppen hämtar sina kompisar.
+  startVantaAlla: true,
 
   // Fas-längder i sek. Beslut 2026-11-19: bygge 60 s, dilemma-röst 30 s (politik → vote i dilemma-läge).
   phases: { bygga: 60, prisutdelning: 20, politik: 30 },

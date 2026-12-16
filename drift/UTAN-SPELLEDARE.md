@@ -5,9 +5,9 @@ Gäller när pulten står på UTAN spelledare. Med spelledare styr pulten start,
 | Steg | Flash | Mellan |
 |---|---|---|
 | Lobbyn, ingen rör skärmen | startskärmen efter 2 min | samma |
-| STARTA | varje bänk trycker STARTA. Väntskärm direkt: "X/4 lag redo" | första trycket räcker: 15 s nedräkning |
+| STARTA | varje bänk trycker STARTA. Väntskärm direkt: "ALLA FYRA LAG BEHÖVS", X/4 redo | första trycket räcker: 15 s nedräkning |
 | Alla har tryckt | film → uppdrag → nedräkning → år 1 utan fler tryck | film → uppdrag → övningsår → nedräkning → år 1 |
-| En bänk trycker inte | startar ändå efter 45 s, den bänken blir bot | räknas som spelare, blir bot efter 90 s i övningsåret |
+| En bänk trycker inte | spelet väntar, ingen blir bot. Rör ingen någon skärm på 2 min: startskärmen | räknas som spelare, blir bot efter 90 s i övningsåret |
 | Introfilm | 69 s, kan inte hoppas över | samma |
 | Nedräkning | 10 s, gemensam | samma |
 | Byggtid per år | högst 60 s, 4 år | högst 100 s, 8 år |
@@ -21,6 +21,6 @@ Gäller när pulten står på UTAN spelledare. Med spelledare styr pulten start,
 - Botar bygger när byggtiden är slut eller alla människor är klara.
 - SPELA IGEN på slutrutan, efter vinst eller förlust: alla skärmar går rakt in i år 1, utan film och uppdrag.
 
-Tiderna finns i `spec/config/variants/flash.js` (`inaktivTillBotSek`, `startVantaSek`, `phases`) och överst i
+Tiderna finns i `spec/config/variants/flash.js` (`inaktivTillBotSek`, `startVantaAlla`, `phases`) och överst i
 `server/server.js` (`SLUT_ATERGANG_MS`, `OVERGIVET_MS`, `IDLE_TAKEOVER_MS`).
 Test: `node tools/sjalvspel-atergang-test.js`.
