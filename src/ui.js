@@ -471,10 +471,12 @@ game.on('event', p => run(async () => {
 //   on:true  → fyll #ov-event med kris-innehållet (röd .warn-ram) + visa kortet + tänd .krisglow.
 //              Kortet stängs som andra event (tryck/timeout) MEN glöden ligger kvar tills on:false.
 //   on:false → släck .krisglow (krisen löst).
-game.on('crisis', p => run(async () => {
+//   Kortet visas bara partiets FÖRSTA kris (Klara 2026-12-16); blir det kris igen tänds bara glöden (+ riggens larm).
+game.on('crisis', p => { const igen = (E()?.getState()?.krisAntal || 1) > 1; run(async () => {
   if (p.on) {
     $('krisglow').classList.add('on');
     renderMe(); renderTeams(); renderRegs();
+    if (igen) return;
     const reset = E().cfg.krisReset ?? 35;
     $('event-img').src = 'assets/kris.png';
     $('event-rubrik').textContent = 'Ön står inför kollaps';
@@ -500,7 +502,7 @@ game.on('crisis', p => run(async () => {
     $('krisglow').classList.remove('on');
     toast(`${ico('ja', 16)} Krisen avvärjd — ön andas ut`);
   }
-}));
+}); });
 
 // Företagshändelse (companyEvent): miljökriser (warn) + prestationshändelser (belöning). Visas i
 // Händelse-popupen ligger kvar UPP TILL 15 s, men ett klick (efter 3 s klicklås, längre om bilden inte laddats) stänger den — och via

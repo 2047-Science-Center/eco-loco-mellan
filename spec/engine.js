@@ -640,6 +640,7 @@ export class EcoLoco {
       // Ingen aktiv kris → starta om öh föll till/under krisZon vid detta bokslut.
       if (this.S.oh <= c.krisZon) {
         this.S.inCrisis = true;
+        this.S.krisAntal = (this.S.krisAntal || 0) + 1;   // skärmarna visar rutan bara för partiets första kris (överlever omladdning)
         this.S.krisReplaysLeft = c.krisMaxReplay;   // färskt omspels-tak per kris (en senare, separat kris får egna 2)
         this._emit('crisis', { on: true, oh: this.S.oh, replaysLeft: this.S.krisReplaysLeft });
       }
