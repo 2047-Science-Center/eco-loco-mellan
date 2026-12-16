@@ -536,7 +536,7 @@ function beginGame() {
 // Stoppar allt (fönster/trailer/timer), nollställer started + motorn, sätter phase='lobby' och
 // broadcastar 'tilllobby' så varje klient river ner det den håller på med (overlays, solo-tutorial,
 // trailer) och visar lobbyn. Motorn = null → samma tillstånd som vid serverstart innan första partiet.
-// orsak: 'spelledare' | 'spelare' (knappen på slutrutan) | 'auto' (ingen kvar) → skärmarna väljer text efter den.
+// orsak: 'spelledare' | 'spelare' (STARTA på ett avslutat parti) | 'auto' (ingen kvar) → skärmarna väljer text efter den.
 function resetToLobby(orsak = 'spelledare') {
   cancelStartWindow(true);
   cancelStartCountdown(true);
@@ -1418,13 +1418,6 @@ wss.on('connection', ws => {
       // RUMS-FLÖDE: spelaren trycker STARTA i självspel → öppna 15 s join-fönster (fasen kvar i 'lobby').
       // Spelledarpulten startar via 'startGame' direkt → rör aldrig detta.
       case 'startWindow': { openStartWindow(lag); break; }
-      // Slutrutans TILLBAKA TILL LOBBYN. Godtas BARA när partiet är slut och ingen spelledare är på → alla skärmar
-      // till lobbyn samtidigt. Trycker två bänkar samtidigt är det andra trycket ofarligt (motorn är redan borta).
-      case 'tillbakaTillLobbyn': {
-        if (riggSilent || gmMode || phase === 'slutdel' || !engine?.getState().over) break;
-        resetToLobby('spelare');
-        break;
-      }
       // RUMS-FLÖDE: klienten säger att den gått in i solo-tutorialen → phase='tutorial' (bara i lobby, före start).
       case 'phaseTutorial': { if (!started && phase !== 'spel') phase = 'tutorial'; break; }
       case 'gmcmd': { try { handleGmCmd(m); } catch (e) { console.warn(`[gm] fel vid WS-kommando: ${e.message}`); } break; }

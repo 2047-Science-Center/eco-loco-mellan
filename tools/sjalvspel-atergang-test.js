@@ -1,6 +1,6 @@
 // tools/sjalvspel-atergang-test.js — REGRESSIONSTEST: stationen klarar sig UTAN spelledare.
 // Kör riktiga servern på en testport (korta väntetider via env) och spelar Mellan och Flash till förlust.
-//   · slutrutans knapp → servern nollställs, ALLA skärmar till lobbyn, STARTA fungerar igen
+//   · SPELA IGEN → år 1 på alla skärmar, utan film · STARTA från lobbyn fungerar efteråt
 //   · ingen trycker → automatiskt till attract · alla går mitt i → attract, och bänkarna har kvar sina lag
 //   · mitt i ett parti eller MED spelledare gör knappen/automatiken ingenting
 // Sparar och återställer data/spelledare-lage.json.   node tools/sjalvspel-atergang-test.js
@@ -62,16 +62,16 @@ try {
     a.send({ type: 'startGame' });
     ok(await vanta(() => fas(a) === 'spel' && a.sista.state?.round === 1, 4000), 'partiet startar');
     rensa(bs);
-    a.send({ type: 'tillbakaTillLobbyn' }); await delay(400);
-    ok(fas(a) === 'spel' && !a.ev.includes('tilllobby'), 'knappens meddelande gör inget mitt i ett parti');
+    a.send({ type: 'startGame' }); await delay(400);
+    ok(fas(a) === 'spel' && !a.ev.includes('start'), 'SPELA IGEN gör inget mitt i ett parti');
 
     ok(await spelaTillForlust(bs), `partiet slut (år ${a.sista.state?.round}, öh ${a.sista.state?.oh})`);
     rensa(bs);
-    bs[1].send({ type: 'tillbakaTillLobbyn' }); bs[2].send({ type: 'tillbakaTillLobbyn' });   // två bänkar samtidigt
-    ok(await vanta(() => bs.every(b => b.ev.includes('tilllobby') && fas(b) === 'lobby'), 3000), 'ALLA fyra skärmar till lobbyn');
+    bs[1].send({ type: 'startGame' }); bs[2].send({ type: 'startGame' });   // SPELA IGEN på två bänkar samtidigt
+    ok(await vanta(() => bs.every(b => b.ev.includes('start') && fas(b) === 'spel' && b.sista.state?.round === 1 && !over(b)), 3000), 'SPELA IGEN: ALLA fyra skärmar i år 1');
     await delay(300);
-    ok(bs.every(b => b.ev.filter(e => e === 'tilllobby').length === 1 && b.orsak === 'spelare'), 'bara en omstart, rätt orsak');
-    ok(a.sista.state === null, 'det avslutade partiet är borta');
+    ok(bs.every(b => b.ev.filter(e => e === 'start').length === 1 && !b.ev.includes('trailer')), 'bara en omstart, ingen film');
+    a.send({ type: 'gmcmd', cmd: 'tilllobby' }); await delay(300);
     rensa(bs);
     bs.forEach(b => b.send({ type: 'startWindow' }));
     ok(await vanta(() => bs.every(b => b.ev.includes('startGo')), variant === 'flash' ? 3000 : 18000), 'STARTA fungerar igen (startGo på alla)');
@@ -118,9 +118,8 @@ try {
   a.send({ type: 'startGame' }); await vanta(() => fas(a) === 'spel', 3000);
   await spelaTillForlust(bs);
   a.send({ type: 'gmcmd', cmd: 'spelledare', on: true }); await delay(200); rensa(bs);
-  a.send({ type: 'tillbakaTillLobbyn' });
   await delay(7000);
-  ok(!a.ev.includes('tilllobby') && over(a), 'varken knapp eller automatik rör partiet — spelledaren bestämmer');
+  ok(!a.ev.includes('tilllobby') && over(a), 'automatiken rör inte partiet — spelledaren bestämmer');
 } catch (e) { console.error('✗', e.message); fails++; }
 console.log(fails ? `\n✗ ${fails} fel` : '\n✓ Alla tester gick igenom');
 klart(fails ? 1 : 0);

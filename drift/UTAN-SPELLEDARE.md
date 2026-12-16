@@ -19,8 +19,7 @@ Gäller när pulten står på UTAN spelledare. Med spelledare styr pulten start,
 - När någon trycker STARTA i Flash lämnar alla bänkar startskärmen och visar lobbyn med STARTA-knappen.
 - En bot kan när som helst bytas ut: tryck KLICKA FÖR ATT TA ÖVER på bänken.
 - Botar bygger när byggtiden är slut eller alla människor är klara.
-- Förlust: TILLBAKA TILL LOBBYN tar med alla skärmar till lobbyn.
-- Vinst: STARTA NYTT SPEL går direkt till år 1 på alla skärmar.
+- SPELA IGEN på slutrutan, efter vinst eller förlust: alla skärmar går rakt in i år 1, utan film och uppdrag.
 
 Tiderna finns i `spec/config/variants/flash.js` (`inaktivTillBotSek`, `startVantaSek`, `phases`) och överst i
 `server/server.js` (`SLUT_ATERGANG_MS`, `OVERGIVET_MS`, `IDLE_TAKEOVER_MS`).

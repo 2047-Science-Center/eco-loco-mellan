@@ -818,15 +818,14 @@ function startaKroning(data, forbi = 0) {
   ['ov-award', 'ov-power', 'ov-choose', 'ov-vote', 'ov-dilemma', 'ov-result', 'ov-year', 'ov-event', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-bot', 'ov-slut']
     .forEach(id => $(id)?.classList.remove('open'));
   pendingSlut = null; clearTimeout(slutFailsafe); slutFailsafe = null;
-  slutForlust = !data.vunnet;
   const gmNu = !!E()?.getState()?.gmMode;          // spelledarläge: spelledaren leder avslutningen (ingen knapp)
   visaKroning(data, {
     forbi,
-    knapp: gmNu ? null : (data.vunnet ? 'STARTA NYTT SPEL' : 'TILLBAKA TILL LOBBYN'),
+    knapp: gmNu ? null : 'SPELA IGEN',
     onKort: () => { oradAktivt = false; rivRummet(); },
-    // Online + förlust: låt slutrutan stå tills servern svarat ('tilllobby' stänger den på ALLA skärmar). Uteblir svaret
+    // Online: slutrutan står kvar tills servern startat partiet ('start' stänger den på ALLA skärmar). Uteblir svaret
     // (wifi-avbrott) finns knappen kvar att trycka på igen.
-    onKnapp: () => { if (!(ONLINE && slutForlust)) stangKroning(); $('btn-again').click(); },
+    onKnapp: () => { if (!ONLINE) stangKroning(); $('btn-again').click(); },
   });
 }
 game.on('kroning', p => run(async () => startaKroning(p.data, p.forbi || 0)));
@@ -1749,28 +1748,21 @@ function showSlut(p) {
     (p.won ? `<div class="award"><div class="em">${ico('trofe', 58)}</div><h4>Vinnare — rikast</h4><div class="who">${logoSVG(p.winner.teamId, 64)}<span style="color:${vfarg}">${p.winner.namn}</span>${p.winner.teamId === game.me ? ' (du!)' : ''}<span class="val">${p.winner.kapital} kapital</span></div></div>` : '') +
     (p.klimatbov ? `<div class="award" style="border-color:var(--edge2)"><div class="em">${ico('industri', 58)}</div><h4>Klimatbov</h4><div class="who">${logoSVG(p.klimatbov.teamId, 64)}${p.klimatbov.namn}${p.klimatbov.teamId === game.me ? ' (du…)' : ''}<span class="val ohminus">${p.klimatbov.skada} öhälsa</span></div></div>` : '');
   $('slut-efter').innerHTML = EFTERSNACK[Math.floor(Math.random() * EFTERSNACK.length)];
-  slutForlust = !p.won;                              // förlust → knappen tar tillbaka till lobbyn (spelet är avslutat)
-  $('btn-again').textContent = p.won ? 'STARTA NYTT SPEL' : 'TILLBAKA TILL LOBBYN';
+  $('btn-again').textContent = 'SPELA IGEN';
   // Spelledarläge: spelarna ska INTE kunna starta om — spelledaren leder avslutningen (slutdel + TILL LOBBYN/ATTRACT).
   const gmNu = !!E()?.getState()?.gmMode;
   $('btn-again').style.display = gmNu ? 'none' : '';
   $('ov-slut').classList.add('open');
 }
-let slutForlust = false;
+// SPELA IGEN (vinst som förlust, Klara 2026-12-16): samma grupp spelar igen → rakt in i år 1, utan film och uppdrag.
+// Trycker ingen inom 30 s tar servern alla skärmar till startskärmen (SLUT_ATERGANG_MS).
 $('btn-again').addEventListener('click', () => {
-  if (slutForlust && ONLINE) { realGame.net.tillbakaTillLobbyn(); return; }   // servern äger omstarten → 'tilllobby' → resetToLobbyUI på alla skärmar
-  if (slutForlust) {                                 // FÖRLUST: tillbaka till lobbyn (inte direkt omstart)
-    $('ov-slut').classList.remove('open');
-    $('ov-start').classList.add('open');
-    if (lastLobby) renderLobby(lastLobby);
-  } else {
-    game.playAgain();
-    // ROBUST OMSTART (online): normalt river realGame.on('start') slut-vyn och bygger om. Skulle
-    // klienten ha fastnat i slut-/slutdelssekvensen (kön hänger) → ladda om sidan efter 2,5 s;
-    // den återansluter till den nu omstartade servern och hoppar in i runda 1. "Starta nytt spel"
-    // gör alltid NÅGOT synligt. Lyckas den normala vägen är ov-slut redan stängd → ingen omladdning.
-    if (ONLINE) setTimeout(() => { if ($('ov-slut').classList.contains('open')) location.reload(); }, 2500);
-  }
+  game.playAgain();
+  // ROBUST OMSTART (online): normalt river realGame.on('start') slut-vyn och bygger om. Skulle
+  // klienten ha fastnat i slut-/slutdelssekvensen (kön hänger) → ladda om sidan efter 2,5 s;
+  // den återansluter till den nu omstartade servern och hoppar in i runda 1. "Starta nytt spel"
+  // gör alltid NÅGOT synligt. Lyckas den normala vägen är ov-slut redan stängd → ingen omladdning.
+  if (ONLINE) setTimeout(() => { if ($('ov-slut').classList.contains('open')) location.reload(); }, 2500);
 });
 
 // ═══════════════ Toasts & banner ═══════════════
@@ -2314,7 +2306,7 @@ if (ONLINE) {
     // och bygg vyn på nytt DIREKT (denna lyssnare går inte via den seriella kön → funkar även om kön
     // fastnat i slut-/finalsekvensen, vilket var varför "spela igen" inte gjorde något).
     if (game.backend === realGame) {
-      fireTutAbort();
+      fireTutAbort(); stangKroning();
       ['ov-slut', 'ov-award', 'ov-choose', 'ov-vote', 'ov-power', 'ov-result', 'ov-year', 'ov-bot', 'ov-event', 'ov-register'].forEach(id => $(id)?.classList.remove('open'));
       pendingSlut = null; clearTimeout(slutFailsafe); slutFailsafe = null; cerNastaRunda = null;
       map.clearBuildings(); loggClear();
@@ -3233,7 +3225,7 @@ if (params.has('kroningtest')) {
     vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar: 8,
     placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
     bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
-  }, { knapp: vinst ? 'STARTA NYTT SPEL' : 'TILLBAKA TILL LOBBYN', onKnapp: () => location.reload() }), 300);
+  }, { knapp: 'SPELA IGEN', onKnapp: () => location.reload() }), 300);
 }
 
 // ═══ TEST: öppna slutdelen direkt för genomklickning — spel.html?slutdeltest=1 ═══
