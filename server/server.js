@@ -26,7 +26,7 @@ import { newSession } from './persist.js';
 import { buildSlutdel } from '../spec/slutdel.js';
 import { kroningData, kroningSteg, kroningLangd } from '../spec/kroning.js';
 import { buildEngineConfig, isValidVariant, VARIANT_IDS, phaseTimers } from './variant-config.js';
-import { DILEMMAS } from '../spec/content/dilemmas.js';
+import { DILEMMAS, dilemmaById } from '../spec/content/dilemmas.js';
 import { GM_EVENTS } from '../spec/content/gm-events.js';
 import { execFile, spawn } from 'node:child_process';
 
@@ -331,9 +331,18 @@ function claimKinds() { return Object.fromEntries(TEAMS.map(id => [id, claims[id
 const GRANSKNING_TEST = process.env.ECO_GRANSKNING ? (process.env.ECO_GRANSKNING === 'only' ? 'only' : true) : false;
 if (GRANSKNING_TEST) console.log(`⚠ GRANSKNINGSLÄGE (${GRANSKNING_TEST}): dolda dilemman/erbjudanden är PÅ — endast för lokalt test`);
 const synlig = x => !x.granskning || GRANSKNING_TEST;
-const DILEMMA_KATALOG = DILEMMAS.filter(d => !d.flashOnly && synlig(d)).map(d => ({ id: d.id, namn: d.namn }));
+const LEGACY_DILEMMA_KATALOG = DILEMMAS.filter(d => !d.flashOnly && synlig(d)).map(d => ({ id: d.id, namn: d.namn }));
 const GM_KATALOG = GM_EVENTS.map(e => ({ id: e.id, namn: e.namn }));                              // 4 direkta GM-händelser
-const ROST_KATALOG = EVENTS.filter(e => e.typ === 'rost' && synlig(e)).map(e => ({ id: e.id, namn: e.rubrik })); // ja/nej-omröstningar (sponsrat m.fl.)
+const LEGACY_ROST_KATALOG = EVENTS.filter(e => e.typ === 'rost' && synlig(e)).map(e => ({ id: e.id, namn: e.rubrik })); // ja/nej-omröstningar (sponsrat m.fl.)
+// SPELLEDARPANELENS KATALOGER (Klara 2026-12-16): har varianten cfg.gmPanel (spec/config/gm-panel.js) byggs BÅDA katalogerna ur den listan
+// (exakt åtta, i listans ordning) — annars (Flash) gäller de gamla filtren ovan. Beräknas per meddelande: följer vald/pågående variant.
+function panelKataloger(cfg) {
+  const p = cfg && cfg.gmPanel;
+  if (!p) return { dilemma: LEGACY_DILEMMA_KATALOG, rost: LEGACY_ROST_KATALOG };
+  const namn = (kind, id) => kind === 'event' ? EVENTS.find(e => e.id === id)?.rubrik : dilemmaById(id)?.namn;
+  const lista = kind => p.filter(x => x.kind === kind && namn(kind, x.id)).map(x => ({ id: x.id, namn: namn(kind, x.id) }));
+  return { dilemma: lista('dilemma'), rost: lista('event') };
+}
 // Motor-config + granskningsflaggan (bara när servern startats i testläge).
 const engineCfg = () => ({ ...buildEngineConfig(manifest.config || {}, selectedVariant), ...(GRANSKNING_TEST ? { granskningTest: GRANSKNING_TEST } : {}) });
 // DOLD omröstning (erbjudande med dold:true): skicka bara ATT ett lag röstat (null), inte VAD, tills
@@ -351,7 +360,7 @@ function variantInfo() { return { selected: selectedVariant, running: runningVar
 // Lobby-config: även utan igångsatt parti ska varje send() bära en GILTIG config (vald variants),
 // annars blir reader.cfg = undefined i klienten och init-koden (E().cfg.rounds) kastar → döda knappar.
 function lobbyCfg() { return engineCfg(); }
-function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
+function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: panelKataloger(engine.cfg).dilemma, gmKatalog: GM_KATALOG, rostKatalog: panelKataloger(engine.cfg).rost } : null })); }
 function broadcast(obj) { for (const ws of wss.clients) send(ws, obj); }
 function lobbyMsg() {
   return { type: 'lobby', started, spelledare: riggSilent, gm: gmMode,   // spelledare på → klienterna gömmer STARTA (spelledaren styr starten) · gm → pultens reglage i lobbyn

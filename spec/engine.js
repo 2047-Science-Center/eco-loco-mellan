@@ -966,7 +966,9 @@ export class EcoLoco {
     if (_gr && _gr.granskning && !this.cfg.granskningTest) return { ok: false, reason: 'under granskning (ej aktiverad)' };
     const cur = this.S.proposal;
     if (cur && !cur.resolved) return { ok: false, reason: 'ett beslut i taget' };
-    const kind = choice.kind || (this._decisionPool().find(p => p.id === choice.id)?._kind) || 'dilemma';
+    const panel = this.cfg.gmPanel;       // spelledarpanelens urval (spec/config/gm-panel.js): utanför listan kan inget aktiveras från panelen
+    if (panel && !this.cfg.granskningTest && !panel.some(p => p.id === choice.id)) return { ok: false, reason: 'inte i spelledarpanelen' };   // (granskningTest = lokalt testläge, aldrig i drift)
+    const kind = choice.kind || panel?.find(p => p.id === choice.id)?.kind || (this._decisionPool().find(p => p.id === choice.id)?._kind) || 'dilemma';
     const res = this.openOradDecision({ id: choice.id, kind });
     if (res && res.ok) this.S.gmDecisionsUsed.push(choice.id);
     return res;
@@ -974,7 +976,8 @@ export class EcoLoco {
   // Välj (utan att öppna) ett ej-använt beslut ur de befintliga bankerna. Servern använder detta för
   // att slumpa och sedan sätta upp sitt röst-/pausflöde. SLUMPEN SKER BARA på GM:s aktiva handling.
   gmPickRandomDecision(rng = Math.random) {
-    const pool = this._decisionPool().filter(p => !this.S.gmDecisionsUsed.includes(p.id));
+    const alla = this.cfg.gmPanel ? this.cfg.gmPanel.map(p => ({ id: p.id, _kind: p.kind })) : this._decisionPool();   // panelens urval styr även slumpen
+    const pool = alla.filter(p => !this.S.gmDecisionsUsed.includes(p.id));
     if (!pool.length) return null;
     const pick = pool[Math.floor(rng() * pool.length)];
     return { id: pick.id, kind: pick._kind };

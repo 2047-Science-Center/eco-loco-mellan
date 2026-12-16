@@ -350,6 +350,7 @@ import { logoSVG } from './src/logos.js';
 import { ico } from './src/icons.js';
 import { EVENTS } from './spec/engine.js';
 import { DILEMMAS } from './spec/content/dilemmas.js';
+import { GM_PANEL } from './spec/config/gm-panel.js';
 import { GM_EVENTS } from './spec/content/gm-events.js';
 import { proposalEligible } from './spec/systems/proposal-selector.js';
 
@@ -404,15 +405,16 @@ const LAG = [
 // ——— "Dina val": en knapp per val, ur samma innehållsfiler som servern bygger sina kataloger av ———
 const KORT_NAMN = {
   gm_marknadskrasch: '📉 Marknadskrasch', gm_leveransstopp: '🚚 Leveransstopp', gm_braskord: '🌾 Bra skörd', gm_ekonomisktstod: '💰 Ekonomiskt stöd',
-  koncernerbjudande: 'Koncern&shy;erbjudandet', algblomning: 'Algblomningen', oljefynd: 'Olja under tundran', markkonflikt: 'Sista marken',
+  algblomning: 'Algblomningen', oljefynd: 'Olja under tundran', markkonflikt: 'Sista marken',
   sponsrat: 'Sponsrat erbjudande',
   turistboom: 'Turistboomen', stormflod: 'Stormfloden', fororenaren_betalar: 'Förorenaren betalar', jarnvag: 'Nya järnvägen',
   vattenbrist: 'Vattenbristen', overgiven_industri: 'Övergivna industrin', miljofond: 'Miljöfonden', klimatavtal: 'Klimatavtalet',
 };
-const BESLUT = [
-  ...DILEMMAS.filter(d => !d.flashOnly).map(d => ({ id: d.id, namn: d.namn, kind: 'dilemma', tagg: 'A / B', eligibility: d.eligibility, granskning: !!d.granskning })),
-  ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, namn: e.rubrik, kind: 'event', tagg: 'JA / NEJ', granskning: !!e.granskning })),
-];
+// Panelens urval = spec/config/gm-panel.js (exakt åtta, i den ordningen) — samma lista som servern och motorn använder.
+const BESLUT = GM_PANEL.map(p => {
+  const d = p.kind === 'dilemma' ? DILEMMAS.find(x => x.id === p.id) : EVENTS.find(x => x.id === p.id);
+  return d && { id: p.id, namn: p.kind === 'dilemma' ? d.namn : d.rubrik, kind: p.kind, tagg: p.kind === 'dilemma' ? 'A / B' : 'JA / NEJ', eligibility: d.eligibility, granskning: !!d.granskning };
+}).filter(Boolean);
 $('#gm-event-grid').innerHTML = GM_EVENTS.map(e => `<button class="btn safe liten" data-gmev="${e.id}">${KORT_NAMN[e.id] || e.namn}</button>`).join('');
 $('#beslut-grid').innerHTML = BESLUT.map(b => `<button class="btn safe liten rost" data-beslut="${b.id}" data-kind="${b.kind}" title="${b.namn}"${b.granskning ? ' hidden' : ''}><em>${b.tagg}</em>${KORT_NAMN[b.id] || b.namn}</button>`).join('');
 $$('[data-gmev]').forEach(b => b.onclick = () => confirmAct(b, () => {

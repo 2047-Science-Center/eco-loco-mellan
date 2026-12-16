@@ -1,5 +1,5 @@
 // tools/flash-dilemma-test.js — RIKTAT test för Flashs omarbetade beslutspool (8 beslut, 2026-11-19).
-// Verifierar pool-storlek, borttaget koncernerbjudande, de nya dilemmans effekter, urvalshistorik
+// Verifierar pool-storlek (16), spelledarpanelens åtta, borttaget koncernerbjudande, de nya dilemmans effekter, urvalshistorik
 // per parti, naturreservat_flashs år-villkor + byggförbud, samt att GM-katalogen (Mellan/Skola) är
 // oförändrad. Rör INTE Flashs röstningsregler. Assertions → exit 1 vid fel.
 //
@@ -8,6 +8,8 @@
 import { EcoLoco } from '../spec/engine.js';
 import { VARIANTS } from '../spec/config/variants/index.js';
 import { DILEMMAS, dilemmaById } from '../spec/content/dilemmas.js';
+import { EVENTS } from '../spec/content/events.js';
+import { GM_PANEL } from '../spec/config/gm-panel.js';
 
 let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
@@ -21,7 +23,8 @@ console.log('1) Flashs aktiva pool = exakt 16 beslut; koncernerbjudande UTE, öv
   const e = flashEngine(1); e.start();
   const pool = e._decisionPool().map(p => p.id).sort();
   ok(pool.length === 16, `16 beslut i Flash-poolen (nu ${pool.length})`);
-  ok(!pool.includes('koncernerbjudande'), 'koncernerbjudande är UTE ur Flash');
+  ok(!pool.includes('koncernerbjudande') && !dilemmaById('koncernerbjudande'), 'koncernerbjudande är borttaget ur banken och Flash');
+  ok(e._decisionPool().filter(p => p._kind === 'dilemma').length === 13 && e._decisionPool().filter(p => p._kind === 'event').length === 3, '13 kollektiva A/B-dilemman + 3 individuella JA/NEJ');
   const want = ['algblomning', 'bra_skord_flash', 'leveransstopp_flash', 'markkonflikt',
                 'naturreservat_flash', 'oljefynd', 'sponsrat', 'urskog',
                 // godkända för Flash 2026-12-16
@@ -45,9 +48,11 @@ console.log('2) De fyra nya dilemmans effekter');
   ok(nat.alternativ.B.effects.length === 0, 'naturreservat_flash B: ingen effekt');
 
   const lev = dilemmaById('leveransstopp_flash');
-  ok(lev.alternativ.A.effects.some(f => f.target === 'sectorMaterial' && f.currency === 'material' && f.amount === 10), 'leveransstopp A: Oxen+Björnen +10 material');
-  ok(lev.alternativ.B.effects.some(f => f.target === 'sectorPengar' && f.currency === 'pengar' && f.amount === 10), 'leveransstopp B: Räven+Örnen +10 pengar');
-  ok(lev.alternativ.A.effects.some(f => f.type === 'ohalsa' && f.value === -5) && lev.alternativ.B.effects.some(f => f.type === 'ohalsa' && f.value === -5), 'leveransstopp: båda vägar −5 öhälsa (samma miljökostnad)');
+  ok(lev.alternativ.A.effects.some(f => f.target === 'sectorMaterial' && f.currency === 'material' && f.amount === 10 && f.op === 'sub' && f.floor === 0), 'leveransstopp A: Oxen+Björnen −10 material (golv 0)');
+  ok(lev.alternativ.B.effects.some(f => f.target === 'sectorPengar' && f.currency === 'pengar' && f.amount === 10 && f.op === 'sub' && f.floor === 0), 'leveransstopp B: Räven+Örnen −10 pengar (golv 0)');
+  ok(![...lev.alternativ.A.effects, ...lev.alternativ.B.effects].some(f => f.type === 'ohalsa'), 'leveransstopp: ingen direkt öhälsoeffekt');
+  const storm = dilemmaById('stormflod');
+  ok([storm.alternativ.A, storm.alternativ.B].every(a => a.effects.some(f => f.type === 'ohalsa' && f.value === 6)), 'stormflod: öhälsa +6 i båda alternativen');
 
   const skord = dilemmaById('bra_skord_flash');
   ok(skord.alternativ.A.effects.some(f => f.target === 'all' && f.currency === 'pengar' && f.amount === 8), 'bra_skord A: alla +8 pengar');
@@ -116,12 +121,21 @@ console.log('6) sponsrat: individuell JA/NEJ oförändrad (varje JA-lag +15, ön
   ok(S.oh === before - 6, 'ön −6 öhälsa (minst ett JA)');
 }
 
-console.log('7) GM-katalog (Mellan/Skola) oförändrad: flashOnly uteslutna, koncernerbjudande kvar');
+console.log('7) Spelledarpanelen (Mellan/Skola) = exakt de åtta i gm-panel.js, konfigurationsstyrt');
 {
-  const gm = DILEMMAS.filter(d => !d.flashOnly && !d.granskning).map(d => d.id).sort();   // granskningsposter dolda (2026-12-07)
-  ok(JSON.stringify(gm) === JSON.stringify(['algblomning', 'koncernerbjudande', 'markkonflikt', 'oljefynd'].sort()), 'GM-katalogen = de fyra bank-gemensamma (inkl. koncernerbjudande)');
-  ok(['urskog', 'naturreservat_flash', 'leveransstopp_flash', 'bra_skord_flash'].every(id => dilemmaById(id).flashOnly === true), 'de fyra nya är flashOnly');
-  ok(!!dilemmaById('koncernerbjudande'), 'koncernerbjudande finns kvar i banken (GM kan fortfarande öppna det)');
+  const want = ['sponsrat', 'turistboom', 'vattenbrist', 'stormflod', 'leveransstopp_flash', 'markkonflikt', 'algblomning', 'urskog'];
+  ok(JSON.stringify(GM_PANEL.map(p => p.id)) === JSON.stringify(want), 'gm-panel.js = de åtta i Klaras ordning');
+  ok(GM_PANEL.filter(p => p.kind === 'dilemma').length === 7 && GM_PANEL.filter(p => p.kind === 'event').length === 1, 'sju A/B + ett JA/NEJ');
+  ok(GM_PANEL.every(p => (p.kind === 'dilemma' ? !!dilemmaById(p.id) : EVENTS.some(e => e.id === p.id && e.typ === 'rost'))), 'alla paneler pekar på existerande poster av rätt slag');
+  ok(VARIANTS.mellan.gmPanel === GM_PANEL && VARIANTS.skola.gmPanel === GM_PANEL, 'Mellan och Skola delar EN lista (ingen dubblerad definition)');
+  ok(VARIANTS.flash.gmPanel === undefined, 'Flash har ingen panellista (egen pool)');
+  const m = new EcoLoco({ ...VARIANTS.mellan, seed: 5 }); m.start();
+  ok(!m.gmOpenDecision({ id: 'oljefynd', kind: 'dilemma' }).ok, 'oljefynd (Flash-only) kan inte aktiveras från panelen');
+  ok(!m.gmOpenDecision({ id: 'miljofond', kind: 'event' }).ok, 'miljöfonden kan inte aktiveras från panelen');
+  ok(!m.gmOpenDecision({ id: 'koncernerbjudande', kind: 'dilemma' }).ok, 'koncernerbjudande kan inte aktiveras');
+  ok(m.gmOpenDecision({ id: 'turistboom', kind: 'dilemma' }).ok, 'turistboom (i panelen) kan aktiveras');
+  const seen = new Set(); for (let i = 0; i < 60; i++) { const g = new EcoLoco({ ...VARIANTS.mellan, seed: i }); g.start(); const pk = g.gmPickRandomDecision(); if (pk) seen.add(pk.id); }
+  ok([...seen].every(id => want.includes(id)) && seen.size >= 6, `slumpen väljer bara bland de åtta (${seen.size} olika sedda)`);
 }
 
 console.log('8) Röstregler (Flash dilemmaStrict): uteblivna räknas inte, oavgjort = inget beslut');
@@ -178,7 +192,7 @@ console.log('8) Röstregler (Flash dilemmaStrict): uteblivna räknas inte, oavgj
 console.log('9) Mellan/Skola GM-dilemman OFÖRÄNDRADE (ingen dilemmaStrict → oavgjort ger A)');
 {
   const m = new EcoLoco({ ...VARIANTS.mellan, seed: 5 }); m.start();
-  m.openDilemma('koncernerbjudande');
+  m.openDilemma('turistboom');
   m.vote('aker', 'A'); m.vote('skog', 'A'); m.vote('tundra', 'B'); m.vote('stad', 'B');   // 2–2
   ok(m.getState().proposal.outcome === 'A', 'Mellan: 2–2 → A (legacy, oförändrat)');
   ok(m.cfg.dilemmaStrict === undefined, 'Mellan saknar dilemmaStrict-flaggan');

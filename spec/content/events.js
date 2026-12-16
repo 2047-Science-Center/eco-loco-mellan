@@ -29,8 +29,8 @@
 export const EVENTS = [
   { id:'sponsrat', typ:'rost', category:'mojlighet', pengarTillJa:15, oh:-6, rostFraga:'Ska ön anta koncernens erbjudande?', rubrik:'Ett erbjudande ni knappast kan tacka nej till', text:'En vänligt sinnad koncern vill investera i ön — mot att vi blundar för lite smuts. Rösta nu: tar ni pengarna?', ljud:'assets/audio/rigg/event_sponsrat.mp3' },
 
-  // ── UNDER GRANSKNING (2026-12-07): dolda i aktivt spel tills godkända. Balansvärden preliminära. ──
-  { id:'miljofond', typ:'rost', erbjudande:'fond', dold:true, granskning:true, preliminary:true,
+  // ── GODKÄNDA 2026-12-16 (Klara): flyttade ur granskning. Flash använder dem; spelledarpanelen bara om de står i spec/config/gm-panel.js. Balansvärden preliminära. ──
+  { id:'miljofond', typ:'rost', erbjudande:'fond', dold:true, preliminary:true,
     category:'mojlighet', tags:['environment'], eligibility:{},
     rubrik:'Den gemensamma miljöfonden',
     text:'Centralmakten har startat en fond för att återställa öns natur. Ju fler företag som bidrar, desto mer kan räddas.',
@@ -39,7 +39,7 @@ export const EVENTS = [
     utfall:[ { type:'ohalsa', value:4, perYes:true, when:'immediate' } ],
     texter:{ ja:'BIDRA', nej:'BEHÅLL PENGARNA', nejKons:'Ingen egen kostnad',
              utfallJa:'{n} BIDROG', utfallNej:'Ingen bidrog · ön fick ingen hjälp' } },
-  { id:'klimatavtal', typ:'rost', erbjudande:'avtal', dold:true, granskning:true, preliminary:true,
+  { id:'klimatavtal', typ:'rost', erbjudande:'avtal', dold:true, preliminary:true,
     category:'mojlighet', tags:['environment'], eligibility:{},
     rubrik:'Öns klimatavtal',
     text:'Centralmakten föreslår ett gemensamt klimatavtal. Avtalet kan bara genomföras om alla fyra företag skriver under.',

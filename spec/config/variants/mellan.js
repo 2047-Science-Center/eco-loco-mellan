@@ -6,6 +6,8 @@
 // INTE kopplad till live-servern än — live-Mellan kör fortfarande legacy (grund-3 + extra) tills vi
 // aktiverar i Etapp 3b. Inga balansvärden ändrade (de ligger i motorns DEFAULT_CONFIG).
 
+import { GM_PANEL } from '../gm-panel.js';
+
 export default {
   id: 'mellan',
   namn: 'Mellan',
@@ -48,6 +50,9 @@ export default {
     proposals: 'all',
     dilemmas: 'gm',                   // dilemman återanvänds som spelledarstyrda händelser
   },
+
+  // Spelledarpanelens urval av dilemman/erbjudanden (exakt åtta) — se spec/config/gm-panel.js.
+  gmPanel: GM_PANEL,
 
   // ── Onboarding-standard ──
   mode: 'tutorial',          // dagens Mellan-standard

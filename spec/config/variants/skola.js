@@ -3,6 +3,8 @@
 // (modules deklareras men motorn kör dem inte än). Skickas som `new EcoLoco(skolaConfig)`.
 // Inga balansvärden ändrade (de ligger i motorns DEFAULT_CONFIG).
 
+import { GM_PANEL } from '../gm-panel.js';
+
 export default {
   id: 'skola',
   namn: 'Skola',
@@ -39,6 +41,9 @@ export default {
     proposals: 'all',
     dilemmas: 'gm',
   },
+
+  // Spelledarpanelens urval av dilemman/erbjudanden (exakt åtta) — se spec/config/gm-panel.js.
+  gmPanel: GM_PANEL,
 
   // ── Onboarding-standard ──
   mode: 'tutorial',

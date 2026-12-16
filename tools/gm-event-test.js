@@ -96,11 +96,11 @@ console.log('7) Ingen resurs blir negativ');
 console.log('8) GM kan aktivera befintligt dilemma (A/B) + en gång/spel');
 {
   const e = eng(); e.start();
-  ok(e.gmOpenDecision({ id: 'oljefynd', kind: 'dilemma' }).ok, 'dilemma öppnat');
+  ok(e.gmOpenDecision({ id: 'markkonflikt', kind: 'dilemma' }).ok, 'dilemma öppnat');
   mockOpponentsVote(e, []);
   ok(['A', 'B'].includes(e.getState().proposal.outcome), 'A/B-utfall');
-  ok(e.getState().gmDecisionsUsed.includes('oljefynd'), 'registrerat som använt');
-  ok(!e.gmOpenDecision({ id: 'oljefynd', kind: 'dilemma' }).ok, 'kan inte aktiveras igen');
+  ok(e.getState().gmDecisionsUsed.includes('markkonflikt'), 'registrerat som använt');
+  ok(!e.gmOpenDecision({ id: 'markkonflikt', kind: 'dilemma' }).ok, 'kan inte aktiveras igen');
 }
 
 console.log('9) GM kan aktivera SPONSRAT (individuell ja/nej-omröstning)');

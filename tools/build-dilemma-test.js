@@ -15,7 +15,7 @@ console.log('1) Mitt i byggfasen (runda igång, inget beslut öppet) → openDil
 {
   const e = new EcoLoco(); e.start();                 // round 1, byggfas, inget Ö-råd → proposal null
   ok(e.getState().proposal === null, 'byggfas: inget beslut öppet');
-  const res = e.openDilemma('koncernerbjudande');
+  const res = e.openDilemma('turistboom');
   ok(res.ok, 'openDilemma mitt i byggfasen funkar');
   ok(e.getState().proposal.kind === 'dilemma', 'ett A/B-dilemma är öppet');
 }
@@ -23,12 +23,12 @@ console.log('1) Mitt i byggfasen (runda igång, inget beslut öppet) → openDil
 console.log('2) A/B-röstning avgör + verkställer rätt effekter mitt i rundan');
 {
   const e = new EcoLoco(); e.start();
-  const ohFore = e.getState().oh, pFore = e.team('aker').pengar;
-  e.openDilemma('koncernerbjudande');                 // A: alla +15, ön −6
+  const ohFore = e.getState().oh, pFore = e.team('aker').pengar, tFore = e.team('tundra').pengar;
+  e.openDilemma('turistboom');                        // A: pengar-sektorn (Tundra+Stad) +10, ön −6
   e.vote('aker', 'A'); e.vote('skog', 'A'); e.vote('tundra', 'A'); e.vote('stad', 'B');   // 3 A → A
   const S = e.getState();
   ok(S.proposal.resolved && S.proposal.outcome === 'A', 'utfall A');
-  ok(e.team('aker').pengar === pFore + 15, 'A-effekt: alla +15 pengar');
+  ok(e.team('tundra').pengar === tFore + 10 && e.team('aker').pengar === pFore, 'A-effekt: Tundra +10 pengar, Åker oförändrad');
   ok(S.oh === ohFore - 6, 'A-effekt: ön −6 öhälsa');
 }
 
@@ -48,7 +48,7 @@ console.log('3) Året fortsätter normalt efter dilemmat (bygge + bokslut)');
 console.log('4) Ett beslut i taget: inget nytt dilemma medan ett pågår');
 {
   const e = new EcoLoco(); e.start();
-  ok(e.openDilemma('koncernerbjudande').ok === true, 'första dilemmat öppnas');
+  ok(e.openDilemma('turistboom').ok === true, 'första dilemmat öppnas');
   ok(e.openDilemma('oljefynd').ok === false, 'andra avvisas medan ett pågår (skyddar ev. Ö-råd/omröstning)');
 }
 
