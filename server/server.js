@@ -1574,7 +1574,7 @@ function handleGmCmd(m) {
       beginGame();
       break;
     case 'pengaslapp':   // +10 pengar & +10 material till alla lag — bara under en pågående runda
-      if (!started || !engine || engine.getState().over || resolvingNow) break;
+      if (!started || !engine || engine.getState().over || resolvingNow || !timerInt) break;   // inte under prisutdelning/öråd (byggtimern står)
       engine.pengaslapp();
       break;
     case 'dilemma':      // {id} → bakåtkompat: aktivera ett A/B-dilemma i byggfasen

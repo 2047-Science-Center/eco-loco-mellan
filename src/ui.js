@@ -1320,6 +1320,9 @@ function renderTradeModal() {
     </button>`).join('');
   document.querySelectorAll('#partners [data-p]').forEach(b =>
     b.addEventListener('click', () => { tradePartner = b.dataset.p; renderTradeModal(); }));
+  renderTradeAmts();
+}
+function renderTradeAmts() {
   $('give-amt').textContent = '−' + giveAmt; $('give-amt').style.color = curCol(giveCur);
   $('get-amt').textContent = '+' + getAmt;   $('get-amt').style.color = curCol(getCur);
 }
@@ -1333,10 +1336,21 @@ $('btn-trade').addEventListener('click', () => { audio.play('ui_tap'); openTrade
 $('btn-trade-cancel').addEventListener('click', () => { audio.play('ui_close'); $('ov-trade').classList.remove('open'); });
 // Ta tillbaka laget efter bot-övertagande → claim (servern låter en människa återta en bot mitt i spel).
 $('btn-bot-tillbaka').addEventListener('click', () => { audio.play('ui_tap'); const lag = game.me || params.get('lag'); if (lag) game.claim(lag); });
-$('give-minus').addEventListener('click', () => { giveAmt = Math.max(1, giveAmt - 1); renderTradeModal(); });
-$('give-plus').addEventListener('click', () => { giveAmt = Math.min(E().team(game.me)[giveCur], giveAmt + 1); renderTradeModal(); });
-$('get-minus').addEventListener('click', () => { getAmt = Math.max(1, getAmt - 1); renderTradeModal(); });
-$('get-plus').addEventListener('click', () => { getAmt = getAmt + 1; renderTradeModal(); });
+// − / + : ett tryck = 1. Håll in → räknar upp/ner allt snabbare tills man släpper (Klara 2026-12-16).
+function stegKnapp(id, steg) {
+  const b = $(id); let t = null, holl = false;
+  const gor = () => { steg(); renderTradeAmts(); };
+  const stopp = () => { clearTimeout(t); t = null; };
+  const rulla = ms => { if (!$('ov-trade').classList.contains('open')) return stopp(); holl = true; gor(); t = setTimeout(() => rulla(Math.max(30, ms * 0.9)), ms); };
+  b.addEventListener('pointerdown', () => { stopp(); holl = false; t = setTimeout(() => rulla(140), 400); });
+  ['pointerup', 'pointercancel', 'blur'].forEach(ev => window.addEventListener(ev, stopp));
+  b.addEventListener('contextmenu', e => e.preventDefault());                    // långtryck på pekskärm öppnar annars en meny
+  b.addEventListener('click', () => { if (holl) { holl = false; return; } gor(); });   // klicket efter ett långtryck räknas inte
+}
+stegKnapp('give-minus', () => { giveAmt = Math.max(1, giveAmt - 1); });
+stegKnapp('give-plus', () => { giveAmt = Math.min(E().team(game.me)[giveCur], giveAmt + 1); });
+stegKnapp('get-minus', () => { getAmt = Math.max(1, getAmt - 1); });
+stegKnapp('get-plus', () => { getAmt = getAmt + 1; });
 // Väntläge efter förslag till MÄNSKLIGT lag: knapparna byts mot "VÄNTAR PÅ X" + pulserande prickar + AVBRYT.
 function tradeWaitUI(on, partnerId) {
   $('trade-btns').style.display = on ? 'none' : 'flex';

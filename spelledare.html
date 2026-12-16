@@ -536,7 +536,7 @@ function render() {
   const flash = (kor || vi.selected) === 'flash';       // Flash körs helt utan spelledarval
   $('#val').classList.toggle('ejflash', flash);
   if (flash) $$('#val button').forEach(b => b.disabled = true);
-  else $('#pengbtn').disabled = !inSpel;
+  else $('#pengbtn').disabled = !(inSpel && ph === 'spel' && !orad);   // släckt under prisutdelning och öråd (Klara 2026-12-16)
 
   // 3 · prisutdelning
   const visat = award && award.i >= 0 ? award : null;
