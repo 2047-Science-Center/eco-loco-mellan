@@ -3124,7 +3124,10 @@ function tutSetup(name, myLag) {
 const INTRO_TERR = { aker: 'Åkermark', skog: 'Skog', tundra: 'Tundra', stad: 'Stad' };
 // Centralmakten-rösten i introt hörs i FÖRSTÄRKNINGSRIGGEN, inte i bänkarna (Klara 2026-12-16). Alla skärmar ber om
 // repliken; servern släpper igenom den första. Utan server (lokalt läge) finns ingen rigg → då spelar skärmen själv.
-function introRost(id) { const n = realGame?.net; if (n?.introRost) n.introRost(id); else audio.play(id); if (n?.introRost) audio.play(id); /* TEMP dev-fallback (Klara 2026-12-16): spela ALLTID lokalt också så rösten hörs i webbläsaren utan rigg — TA BORT före drift */ }
+// Centralmaktens röster spelas på EN plats: ansluten → servern/centralhögtalaren (riggen), aldrig på bänken.
+// Lokalt läge utan server (ingen net) spelar på skärmen så prototypen hörs. Servern släpper bara igenom
+// introröster (skärmen äger introts tidslinje); kröning/pris/öråd driver servern själv efter spelstart.
+function introRost(id) { const n = realGame?.net; if (n?.introRost) n.introRost(id); else audio.play(id); }
 async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona INTE ut mot ön — lämna täckningen kvar så ceremonin kan korsa in
   const ov = $('ov-intro');
   const a = AREAS.find(x => x.id === myLag) || AREAS[0];

@@ -314,6 +314,48 @@ let introSkarmar = new Set(), introSpelat = false;
 const INTRO_ROSTER = new Set(['intro_meddelande', 'uppdrag_mellan', 'uppdrag_flash', 'roller_intro', 'roller_strateg', 'roller_operator', 'roller_forhandlare', 'roller_slut']);
 let introRosterSagda = new Set();
 function introRensa() { if (introSkarmar.size) riggSend('ecoloco/rigg/intro', '0'); introSkarmar = new Set(); introSpelat = false; introRosterSagda = new Set(); }
+
+// ——— Centralmaktens röster EFTER spelstart (kröning, pris, öråd, kris) ———
+// Servern äger dessa händelser (kröningens filmklocka, prisstegningen, örådet) → den skickar repliken
+// EN gång per tillfälle till riggens centralhögtalare, så en omladdad skärm eller flera bänkar aldrig
+// kan ge dubbletter. Går på intro-kanalen (rost:<id>, ovanpå ev. bädd) via riggSend — ej gatad av
+// riggSilent: röst-av/på är ett SEPARAT reglage (rostAuto) skilt från övrig riggstyrning.
+//   rostAuto: PÅ i Flash (ingen spelledare), AV i Mellan/Skola (spelledaren slår på vid behov).
+//   Nyckeln är TILLFÄLLET (pris:1:led, orad:3 …), inte bara id:t, så en replik som ska höras igen ett
+//   senare år inte tystas av dubblettspärren.
+// Introrösterna går en EGEN väg (case 'introRost', skärmdrivet) och spelas alltid — inte via detta reglage.
+const ROST_SLUT = new Set([
+  'ar_gatt_mellan', 'ar_gatt_flash', 'orad_samlas',
+  'namn_oxen', 'namn_bjornen', 'namn_raven', 'namn_ornen',
+  'sab_intro', 'eld_intro', 'led_intro',
+  'sab_komm_1', 'sab_komm_2', 'sab_komm_3', 'sab_komm_4', 'sab_komm_5',
+  'eld_komm_1', 'eld_komm_2', 'eld_komm_3', 'eld_komm_4', 'eld_komm_5',
+  'led_komm_1', 'led_komm_2', 'led_komm_3', 'led_komm_4', 'led_komm_5',
+  'kroning_oxen', 'kroning_bjornen', 'kroning_raven', 'kroning_ornen', 'kroning_ingen', 'kris',
+]);
+const ROST_LAGKEY = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };   // lag-id → djurnyckel i ljudfilerna
+let rostAuto = false;          // sätts när partiet låses (runningVariant === 'flash'); spelledar-toggel vid integration
+let rostSagda = new Set();     // tillfällen som redan spelats detta parti (nollas vid nytt parti/lobby)
+let rostTimers = [];           // schemalagda delrepliker (pris-sekvens, kröningssteg) — rensas vid paus/omstart/lobby
+function centralRost(id, tillfalle) {
+  if (!rostAuto) return;                            // automatiska röster avstängda (Mellan/Skola default)
+  if (!ROST_SLUT.has(id)) return;                   // bara vitlistade slutnycklar
+  if (rostSagda.has(tillfalle)) return;             // en gång per tillfälle
+  rostSagda.add(tillfalle);
+  riggSend('ecoloco/rigg/intro', 'rost:' + id);     // centralhögtalaren, ovanpå ev. bädd (hjärnan stoppar INTE musiken)
+}
+function rostTystna() { rostTimers.forEach(clearTimeout); rostTimers = []; }   // avbryt schemalagda delrepliker
+// Priset talas som en sekvens: "Årets X" → lagets namn → en slumpad kommentar, med paus emellan så de inte
+// överlappar. Hjärnan stoppar ändå en pågående röst när nästa börjar → aldrig dubbelt vid snabb stegning.
+function rostPris(typ, w, i) {
+  const bas = `pris:${i}:${typ}`;
+  centralRost(`${typ}_intro`, `${bas}:intro`);                               // "Årets ledande företag/eldsjäl/sabotör"
+  const harLag = !!(w && w.teamId);
+  if (harLag) rostTimers.push(setTimeout(() => centralRost(`namn_${ROST_LAGKEY[w.teamId] || w.teamId}`, `${bas}:namn`), 1800));
+  const k = 1 + Math.floor(Math.random() * 5);                              // kommentarerna passar alla företag → fritt slumpval
+  rostTimers.push(setTimeout(() => centralRost(`${typ}_komm_${k}`, `${bas}:komm`), harLag ? 3400 : 1800));
+}
+
 let tutReadyFailsafe = null;         // lång failsafe: en död/seg bänk ska aldrig låsa rummet
 const TUT_READY_FAILSAFE_MS = 60000; // 60 s från första "redo" → tvinga gemensam countdown
 let startCountdownInt = null, startCountdownLeft = null;   // Gate 4: gemensam 10→0 (synkad på alla skärmar)
@@ -355,10 +397,10 @@ function variantInfo() { return { selected: selectedVariant, running: runningVar
 // Lobby-config: även utan igångsatt parti ska varje send() bära en GILTIG config (vald variants),
 // annars blir reader.cfg = undefined i klienten och init-koden (E().cfg.rounds) kastar → döda knappar.
 function lobbyCfg() { return engineCfg(); }
-function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
+function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, rostAuto, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
 function broadcast(obj) { for (const ws of wss.clients) send(ws, obj); }
 function lobbyMsg() {
-  return { type: 'lobby', started, spelledare: riggSilent, gm: gmMode,   // spelledare på → klienterna gömmer STARTA (spelledaren styr starten) · gm → pultens reglage i lobbyn
+  return { type: 'lobby', started, spelledare: riggSilent, gm: gmMode, rostAuto: selectedVariant === 'flash',   // rostAuto = default-för-nästa-parti (Flash på) så panelen kan spegla reglaget redan i lobbyn · spelledare på → klienterna gömmer STARTA (spelledaren styr starten) · gm → pultens reglage i lobbyn
     claims: claimKinds() };
 }
 
@@ -565,6 +607,7 @@ function resetToLobby(orsak = 'spelledare') {
   clearTimeout(tutReadyFailsafe); tutReadyFailsafe = null;
   introRensa();
   stoppaKroning();
+  riggSend('ecoloco/rigg/intro', '0'); rostSagda = new Set();   // tysta ev. kvarvarande Centralmakt-röst + nollställ tillfällen vid återgång till lobbyn
   stopTrailer();
   broadcast({ type: 'event', event: 'trailerDone' });   // stäng ev. trailer-overlay på skärmarna
   stopTimer();
@@ -645,10 +688,12 @@ setInterval(() => sjalvspelTick(1000), 1000);
 
 function newEngine() {
   runningVariant = selectedVariant;   // lås partiets version NU → senare variantbyte rör inte detta parti
+  rostAuto = (runningVariant === 'flash');   // automatiska Centralmakt-röster: på i Flash, av i Mellan/Skola (spelledar-toggel vid integration)
   engine = new EcoLoco(engineCfg());
   engine.setGm(gmMode);   // spegla serverns GM-läge in i den nya motorn
   engine.cfg.autoEventAtStart = false;   // händelsen körs INTE vid årsstart (i örådet) → servern kör den ~30 s in i året
   lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  rostSagda = new Set(); rostTystna();   // nytt parti → nollställ röst-tillfällen och avbryt ev. schemalagda delrepliker
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null;
   clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;
   // Persistens: ny session (sessionId = tidsstämpel) med metadata-startrad. Fire-and-forget, data/ gitignorerad.
@@ -661,7 +706,7 @@ function newEngine() {
   // KRIS → riggen via EN semantisk cue. Dirigenten (hjarna-stubb.py) översätter: blandare + röd puls + 15s-timer.
   // Gatas automatiskt av riggPublish i spelledarläge (ecoloco/rigg/kris är ej en AMBIENT_TOPIC) → spelledaren
   // äger då blandaren manuellt. 15s-timern och LED-looken ligger i DIRIGENTEN, inte här.
-  engine.on('crisis', p => riggPublish('ecoloco/rigg/kris', p.on ? '1' : '0'));
+  engine.on('crisis', p => { riggPublish('ecoloco/rigg/kris', p.on ? '1' : '0'); if (p.on) centralRost('kris', 'kris:' + engine.getState().round); });   // öhälsokris → Centralmakten varnar (en gång per runda)
   // Företagshändelser (kriser + prestationer): pausa byggfasen ~10 s, visa händelsen, sedan resolve
   // (motorns kö processar nästa om fler ligger och väntar).
   // Företagshändelse (kris/prestation/öhälsohändelse): FRYS spelet kort (EVENT_PAUSE_MS), visa rutan, sen
@@ -717,6 +762,7 @@ function newEngine() {
     const steps = buildCeremonySteps(lastAwards);
     if (!steps.length) { cer = null; return; }   // ingen förändring → HOPPA prisutdelningen helt (ingen scen, inga cues)
     cer = { steps, i: -1 };
+    centralRost('orad_samlas', 'orad:' + engine.getState().round);   // "Örådet samlas. Hur har det gått i år?" vid RÅDET SAMLAS-skylten (serverdrivet → en gång, ej vid återanslutning)
     if (gmMode) {
       rigg.beginAwards();                                               // riggen går till award-scenen, väntar
       broadcast({ type: 'event', event: 'awardCeremony', payload: { total: cer.steps.length } });
@@ -859,6 +905,7 @@ function setPaused(on) {
   on = !!on;
   if (on === paused || !started) return;
   paused = on;
+  if (paused) rostTystna();   // frys schemalagda delrepliker (pris/kröning) under paus → ingen röst mitt i en frys
   broadcastPause();
   riggSend('ecoloco/rigg/paus', paused ? 1 : 0);
   console.log(`[spel] paus = ${paused}`);
@@ -896,11 +943,13 @@ function pauseForAwards() {
 // är slut. Delas av GM (award_next, ett klick per pris) och selfplay (auto-stegaren nedan).
 function advanceCeremony() {
   if (!cer) return true;
+  rostTystna();                                                        // nästa pris → avbryt förra prisets ev. kvarvarande delrepliker (snabb GM-stegning)
   cer.i++;
   if (cer.i < cer.steps.length) {
     const s = cer.steps[cer.i];
     rigg?.showAward(s.typ, s.w);                                        // riggen tänder priset
     broadcast({ type: 'event', event: 'awardStep', payload: { typ: s.typ, w: s.w, i: cer.i, total: cer.steps.length } });
+    rostPris(s.typ, s.w, cer.i);                                        // Centralmakten talar priset (intro → namn → slumpad kommentar)
     return false;
   }
   const over = engine.getState().over;
@@ -917,7 +966,7 @@ function advanceCeremony() {
 // ljus + fanfar (vinnarsidan tänds för VINST, dystert rött för FÖRLUST). Final är SYSTEMCEREMONI (ungated).
 // KRÖNINGSCEREMONIN: skärmarna får datan (tidslinjen ligger i spec/kroning.js) och riggen får samma steg
 // på samma klocka (ecoloco/rigg/kroning). Systemceremoni (riggSend, ej gatad). Körs en gång per parti.
-function stoppaKroning() { kronTimers.forEach(clearTimeout); kronTimers = []; kron = null; }
+function stoppaKroning() { kronTimers.forEach(clearTimeout); kronTimers = []; kron = null; rostTystna(); }
 function startKroning() {
   if (kron || finaleSent || !lastGameEnd || !engine) return;
   finaleSent = true;
@@ -925,7 +974,18 @@ function startKroning() {
   const data = kroningData(engine.getState(), lastGameEnd);
   kron = { data, start: Date.now() };
   riggSend('ecoloco/rigg/scen', 'slut');                 // släck ambiens + sidor innan ceremonin
-  kronTimers = kroningSteg(data).map(x => setTimeout(() => riggSend('ecoloco/rigg/kroning', JSON.stringify({ steg: x.steg, lag: x.lag ?? null, vunnet: data.vunnet })), 300 + x.t * 1000));
+  const steg = kroningSteg(data);
+  kronTimers = steg.map(x => setTimeout(() => riggSend('ecoloco/rigg/kroning', JSON.stringify({ steg: x.steg, lag: x.lag ?? null, vunnet: data.vunnet })), 300 + x.t * 1000));
+  // Centralmaktens kröningsröster på SAMMA filmklocka (serverdrivet → en gång, aldrig från bänkarna):
+  //   meddelande = "X år har gått" (rätt antal per variant) · krona = "Centralmakten utser <lag>" · ingen = ingen borgmästare.
+  const argatt = runningVariant === 'flash' ? 'ar_gatt_flash' : 'ar_gatt_mellan';
+  for (const x of steg) {
+    let rid = null;
+    if (x.steg === 'meddelande') rid = argatt;
+    else if (x.steg === 'krona') { const lg = Array.isArray(x.lag) ? x.lag[0] : x.lag; rid = 'kroning_' + (ROST_LAGKEY[lg] || lg); }
+    else if (x.steg === 'ingen') rid = 'kroning_ingen';
+    if (rid) rostTimers.push(setTimeout(() => centralRost(rid, 'kroning:' + x.steg), 300 + x.t * 1000));
+  }
   broadcast({ type: 'event', event: 'kroning', payload: { data, forbi: 0 } });
 }
 // Sista årets öråd är klart (förslag/dilemma avgjort eller inget att besluta) → motorn fäller domen.
