@@ -325,9 +325,24 @@ function claimKinds() { return Object.fromEntries(TEAMS.map(id => [id, claims[id
 // Dilemma-katalog (id + namn) → spelledarpanelen kan erbjuda AKTIVERA DILEMMA under byggfasen (Slice 5).
 // GM-katalog (spelledarpult, Mellan/Skola): ENDAST bank-gemensamma dilemman. Flash-only-dilemman
 // (flashOnly, 2026-11-19) hålls ute så Mellan/Skola-pulten är oförändrad.
-const DILEMMA_KATALOG = DILEMMAS.filter(d => !d.flashOnly).map(d => ({ id: d.id, namn: d.namn }));
+// GRANSKNING (Klara 2026-12-07): nya dilemman/erbjudanden med `granskning: true` är DOLDA i aktivt spel
+// tills de godkänts. Lokalt test: starta servern med ECO_GRANSKNING=1 (läggs till i Flash-poolen + syns i
+// spelledarpanelen) eller ECO_GRANSKNING=only (Flash-poolen = BARA granskningsposterna). Sätts aldrig i drift.
+const GRANSKNING_TEST = process.env.ECO_GRANSKNING ? (process.env.ECO_GRANSKNING === 'only' ? 'only' : true) : false;
+if (GRANSKNING_TEST) console.log(`⚠ GRANSKNINGSLÄGE (${GRANSKNING_TEST}): dolda dilemman/erbjudanden är PÅ — endast för lokalt test`);
+const synlig = x => !x.granskning || GRANSKNING_TEST;
+const DILEMMA_KATALOG = DILEMMAS.filter(d => !d.flashOnly && synlig(d)).map(d => ({ id: d.id, namn: d.namn }));
 const GM_KATALOG = GM_EVENTS.map(e => ({ id: e.id, namn: e.namn }));                              // 4 direkta GM-händelser
-const ROST_KATALOG = EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, namn: e.rubrik })); // ja/nej-omröstningar (sponsrat)
+const ROST_KATALOG = EVENTS.filter(e => e.typ === 'rost' && synlig(e)).map(e => ({ id: e.id, namn: e.rubrik })); // ja/nej-omröstningar (sponsrat m.fl.)
+// Motor-config + granskningsflaggan (bara när servern startats i testläge).
+const engineCfg = () => ({ ...buildEngineConfig(manifest.config || {}, selectedVariant), ...(GRANSKNING_TEST ? { granskningTest: GRANSKNING_TEST } : {}) });
+// DOLD omröstning (erbjudande med dold:true): skicka bara ATT ett lag röstat (null), inte VAD, tills
+// beslutet avgjorts → ingen klient kan se rösterna i förväg. Resultatet avslöjas samtidigt för alla.
+function maskeraRoster(S) {
+  const p = S?.proposal;   // S kan vara null (motor skapad men parti ej startat)
+  if (!p || p.resolved || !p.event?.dold) return S;
+  return { ...S, proposal: { ...p, votes: Object.fromEntries(Object.keys(p.votes).map(k => [k, null])) } };
+}
 // variant: valet för nästa parti (selected) + vad pågående parti faktiskt kör (running) + alternativen.
 // Följer med i VARJE meddelande så spelledarpanelen alltid kan visa aktuell version (Slice 1).
 // mode = valda variantens onboarding-läge (flash=selfplay/mellan=tutorial) → klienten vet redan i lobbyn
@@ -335,8 +350,8 @@ const ROST_KATALOG = EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, 
 function variantInfo() { return { selected: selectedVariant, running: runningVariant, options: VARIANT_IDS, mode: buildEngineConfig(manifest.config || {}, selectedVariant).mode }; }
 // Lobby-config: även utan igångsatt parti ska varje send() bära en GILTIG config (vald variants),
 // annars blir reader.cfg = undefined i klienten och init-koden (E().cfg.rounds) kastar → döda knappar.
-function lobbyCfg() { return buildEngineConfig(manifest.config || {}, selectedVariant); }
-function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...engine.getState(), gmMode, riggSilent, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
+function lobbyCfg() { return engineCfg(); }
+function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
 function broadcast(obj) { for (const ws of wss.clients) send(ws, obj); }
 function lobbyMsg() {
   return { type: 'lobby', started, spelledare: riggSilent, gm: gmMode,   // spelledare på → klienterna gömmer STARTA (spelledaren styr starten) · gm → pultens reglage i lobbyn
@@ -594,7 +609,7 @@ setInterval(() => sjalvspelTick(1000), 1000);
 
 function newEngine() {
   runningVariant = selectedVariant;   // lås partiets version NU → senare variantbyte rör inte detta parti
-  engine = new EcoLoco(buildEngineConfig(manifest.config || {}, selectedVariant));
+  engine = new EcoLoco(engineCfg());
   engine.setGm(gmMode);   // spegla serverns GM-läge in i den nya motorn
   engine.cfg.autoEventAtStart = false;   // händelsen körs INTE vid årsstart (i örådet) → servern kör den ~30 s in i året
   lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;

@@ -6,6 +6,7 @@
 // Ren modul: tar emot `engine` + rena värden, muterar inget. Ändrar inga balansvärden/regler.
 
 import { proposalById } from './content/proposals.js';
+import { resolveSelector } from './effects.js';
 
 // Summan av ett effektpakets öhälso-förändring (politik: cfgKey; dilemma: literal value).
 function ohDelta(effects, cfg) {
@@ -27,6 +28,8 @@ function selectorHasTeam(engine, sel, team, votedYes) {
     case 'twoPoorest': return engine.leaderboards().bors.slice(-2).some(r => r.id === team.id);
     case 'sectorPengar': return team.sektor === 'pengar';
     case 'sectorMaterial': return team.sektor === 'material';
+    case 'richestShared': case 'worstPolluterShared':
+      return resolveSelector(engine, sel, { votes: {} }).some(t => t.id === team.id);
     default:
       if (typeof sel === 'string' && sel.startsWith('omrade:')) return team.id === sel.slice('omrade:'.length);
       return false;
@@ -68,6 +71,17 @@ export function botVoteProposal(engine, def, team, cfg, rng = Math.random) {
   if (gain < 0) return rng() < 0.3;             // laget är nettobetalare → oftast nej
   if (dOh > 0 || gain > 0) return rng() < 0.7;  // bra för ön eller för laget → oftast ja
   return rng() < 0.45;
+}
+
+// ── RÖSTNING (JA/NEJ) på ett GENERELLT ERBJUDANDE (fond/avtal, 2026-12-07) ──
+// ⚠ PRELIMINÄRT: botarnas villighet påverkar balansen (t.ex. hur ofta Klimatavtalet går igenom med
+// botar: 0,75³ ≈ 42 % med tre botar) och ska gås igenom i balansgenomgången. Kris → mer villiga.
+export const BOT_OFFER_JA = { fond: { normal: 0.5, kris: 0.8 }, avtal: { normal: 0.75, kris: 0.9 } };
+export function botVoteOffer(engine, ev, team, rng = Math.random) {
+  const p = BOT_OFFER_JA[ev?.erbjudande];
+  if (!p) return rng() < 0.6;
+  const kris = engine.getState().oh < 45;
+  return rng() < (kris ? p.kris : p.normal);
 }
 
 // ── RÖSTNING (A/B) på ett dilemma ── väljer alternativet med bäst utfall; kris → ön först.

@@ -116,7 +116,7 @@ console.log('6) sponsrat: individuell JA/NEJ oförändrad (varje JA-lag +15, ön
 
 console.log('7) GM-katalog (Mellan/Skola) oförändrad: flashOnly uteslutna, koncernerbjudande kvar');
 {
-  const gm = DILEMMAS.filter(d => !d.flashOnly).map(d => d.id).sort();
+  const gm = DILEMMAS.filter(d => !d.flashOnly && !d.granskning).map(d => d.id).sort();   // granskningsposter dolda (2026-12-07)
   ok(JSON.stringify(gm) === JSON.stringify(['algblomning', 'koncernerbjudande', 'markkonflikt', 'oljefynd'].sort()), 'GM-katalogen = de fyra bank-gemensamma (inkl. koncernerbjudande)');
   ok(['urskog', 'naturreservat_flash', 'leveransstopp_flash', 'bra_skord_flash'].every(id => dilemmaById(id).flashOnly === true), 'de fyra nya är flashOnly');
   ok(!!dilemmaById('koncernerbjudande'), 'koncernerbjudande finns kvar i banken (GM kan fortfarande öppna det)');

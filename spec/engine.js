@@ -18,7 +18,7 @@ import { COMPANY_CRISES } from './content/company-crises.js';
 import { COMPANY_EVENTS, COMPANY_EVENT_IDS, companyEventById } from './content/company-events.js';
 import { OHALSA_EVENTS, ohalsaEventById } from './content/ohalsa-events.js';
 import { GM_EVENTS, gmEventById } from './content/gm-events.js';
-import { applyProposalEffects } from './effects.js';
+import { applyProposalEffects, conditionsMet } from './effects.js';
 import { selectProposals, proposalEligible, makeRng } from './systems/proposal-selector.js';
 
 export const DEFAULT_CONFIG = {
@@ -283,13 +283,19 @@ export class EcoLoco {
   // id:n). Varje innehållsobjekt stannar i sin bank; vi bygger bara en urvals-vy med `_kind`.
   // cfg.dilemma.pool (variant) FILTRERAR poolen till en EXPLICIT id-lista (Flash = exakt 8 beslut);
   // utelämnad → hela banken. Urvalet respekterar eligibility/taggar (cfg.dilemma.selection). Lagras {id, kind}.
+  // GRANSKNING (Klara 2026-12-07): poster med `granskning: true` är DOLDA i aktivt spel (varken pool eller
+  // GM) tills de godkänts. cfg.granskningTest (servern: env ECO_GRANSKNING) slår på dem för lokalt test:
+  //   true   → läggs TILL i poolen (Flash: de 8 aktiva + granskningsposterna)
+  //   'only' → poolen = BARA granskningsposterna (snabbt att testa dem i tur och ordning)
   _decisionPool() {
     const poolIds = this.cfg.dilemma && Array.isArray(this.cfg.dilemma.pool) ? this.cfg.dilemma.pool : null;
+    const test = this.cfg.granskningTest;
     const all = [
-      ...DILEMMAS.map(d => ({ id: d.id, category: d.category, tags: d.tags, eligibility: d.eligibility, _kind: 'dilemma' })),
-      ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, category: e.category, tags: e.tags, eligibility: e.eligibility, _kind: 'event' })),
-    ];
-    return poolIds ? all.filter(p => poolIds.includes(p.id)) : all;
+      ...DILEMMAS.map(d => ({ id: d.id, category: d.category, tags: d.tags, eligibility: d.eligibility, granskning: !!d.granskning, _kind: 'dilemma' })),
+      ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, category: e.category, tags: e.tags, eligibility: e.eligibility, granskning: !!e.granskning, _kind: 'event' })),
+    ].filter(p => !p.granskning || test);
+    if (test === 'only') return all.filter(p => p.granskning);
+    return poolIds ? all.filter(p => poolIds.includes(p.id) || p.granskning) : all;
   }
   _rollRoundDecisions() {
     if (!this.S) return;
@@ -297,7 +303,7 @@ export class EcoLoco {
     const selection = { proposalCount: dcfg.perRound ?? 1, ...(dcfg.selection || {}) };
     const rng = this.cfg.seed != null ? makeRng((this.cfg.seed >>> 0) + this.S.round + 0x5d1) : Math.random;
     // eligibility-ctx bär round + rounds → notLastRound-villkoret (t.ex. naturreservat_flash år 1–3).
-    const isEligible = item => proposalEligible(item, { oh: this.S.oh, cfg: this.cfg, round: this.S.round, rounds: this.cfg.rounds });
+    const isEligible = item => proposalEligible(item, { oh: this.S.oh, cfg: this.cfg, round: this.S.round, rounds: this.cfg.rounds, teams: this.S.teams });
     const pool = this._decisionPool();
     const need = selection.proposalCount ?? 1;
     const tagF = (selection.tags && selection.tags.length) ? selection.tags : null;
@@ -413,7 +419,7 @@ export class EcoLoco {
     if (!this.S) return { ok: false };
     const d = dilemmaById(id);
     if (!d) return { ok: false, reason: 'okänt dilemma' };
-    if (!proposalEligible(d, { oh: this.S.oh, cfg: this.cfg })) return { ok: false, reason: 'ej eligible' };
+    if (!proposalEligible(d, { oh: this.S.oh, cfg: this.cfg, teams: this.S.teams })) return { ok: false, reason: 'ej eligible' };
     const cur = this.S.proposal;
     if (cur && !cur.resolved) return { ok: false, reason: 'ett beslut i taget' };
     this.S.proposal = { kind: 'dilemma', dilemmaId: id, by: byTeamId, votes: {}, resolved: false, outcome: null };
@@ -455,6 +461,7 @@ export class EcoLoco {
     p.resolved = true;
     // Händelse-omröstning (typ:'rost', t.ex. sponsrat): INDIVIDUELL frestelse — varje ja-lag
     // får belöningen, och hela ön tar öhälso-smällen om minst ett lag nappar. Ingen 3/4-grind.
+    if (p.type === 'event' && p.event.utfall) return this._resolveOffer(p, yesCount);   // generella erbjudanden (fond/avtal)
     if (p.type === 'event') {
       const ev = p.event;
       this.S.teams.forEach(t => { if (p.votes[t.id]) t.pengar = Math.max(0, t.pengar + (ev.pengarTillJa || 0)); });
@@ -478,6 +485,23 @@ export class EcoLoco {
     // ÖRÅD: beslutet hör till örådet (före nästa år) → applicera öhälso-konsekvensen DIREKT (svansen).
     this._applyQueuedOhalsa();
     this._emit('proposalResolved', { type: p.type, votes: { ...p.votes }, passed: p.passed, yesCount });
+  }
+  // GENERELLA ERBJUDANDEN (Klara 2026-12-07): individuell JA/NEJ som Sponsrat, men utfallet beskrivs
+  // deklarativt i events.js med samma effektspråk som dilemman:
+  //   jaEffekter  verkställs ALLTID för JA-lagen (t.ex. fondens −5 pengar, target 'yesVoters')
+  //   utfall      verkställs om villkor (conditions) uppfylls (t.ex. ohalsa perYes, eller allYes för avtal)
+  // Sponsrat saknar `utfall` och går den gamla vägen ovan, oförändrad.
+  // passed = villkoret uppfyllt OCH minst ett JA (fond utan bidrag = inget hände).
+  _resolveOffer(p, yesCount) {
+    const ev = p.event, ctx = { votes: p.votes, yesCount, by: null };
+    applyProposalEffects(this, { effects: ev.jaEffekter || [] }, ctx);
+    const met = conditionsMet(this, { conditions: ev.villkor || [] }, ctx);
+    if (met) applyProposalEffects(this, { effects: ev.utfall || [] }, ctx);
+    p.passed = met && yesCount >= 1;
+    const ohFore = this.S.oh;
+    this._applyQueuedOhalsa();
+    this._emit('proposalResolved', { type: 'event', event: { id: ev.id, rubrik: ev.rubrik, erbjudande: ev.erbjudande || null },
+      votes: { ...p.votes }, passed: p.passed, yesCount, ohDelta: this.S.oh - ohFore });
   }
 
   worstPolluter() { return [...this.S.teams].sort((a, b) => a.impactNeg - b.impactNeg)[0]; }
@@ -658,7 +682,10 @@ export class EcoLoco {
     if (!ev || ev.typ !== 'rost') return;
     this.S.proposal = { type: 'event', event: ev, by: null, votes: {}, resolved: false, passed: false };
     this._emit('proposalOpened', { type: 'event', by: null,
-      event: { id: ev.id, rubrik: ev.rubrik, text: ev.text, rostFraga: ev.rostFraga, ja: ev.pengarTillJa, oh: ev.oh, ljud: ev.ljud, bild: 'assets/event_' + ev.id + '.png' } });
+      event: { id: ev.id, rubrik: ev.rubrik, text: ev.text, rostFraga: ev.rostFraga, ja: ev.pengarTillJa, oh: ev.oh, ljud: ev.ljud, bild: 'assets/event_' + ev.id + '.png',
+        // Generella erbjudanden (fond/avtal) bär sin beskrivning till skärmen. Sponsrat får inga extra fält (eventström oförändrad).
+        ...(ev.utfall ? { erbjudande: ev.erbjudande, jaEffekter: ev.jaEffekter || [], utfall: ev.utfall, villkor: ev.villkor || [],
+                          texter: ev.texter || {}, dold: !!ev.dold, dzBild: ev.bild || null } : {}) } });
   }
 
   // Grönast = högst impactNeg (minst negativ). Tie-break: lägst totalt kapital, sedan AREAS-ordning.
@@ -934,6 +961,8 @@ export class EcoLoco {
     if (!this.S || this.S.over) return { ok: false, reason: 'inget aktivt parti' };
     if (!choice || !choice.id) return { ok: false, reason: 'inget val' };
     if (this.S.gmDecisionsUsed.includes(choice.id)) return { ok: false, reason: 'redan använd denna spelomgång' };
+    const _gr = DILEMMAS.find(d => d.id === choice.id) || EVENTS.find(e => e.id === choice.id);
+    if (_gr && _gr.granskning && !this.cfg.granskningTest) return { ok: false, reason: 'under granskning (ej aktiverad)' };
     const cur = this.S.proposal;
     if (cur && !cur.resolved) return { ok: false, reason: 'ett beslut i taget' };
     const kind = choice.kind || (this._decisionPool().find(p => p.id === choice.id)?._kind) || 'dilemma';

@@ -10,7 +10,7 @@
 import { handFor } from './engine.js';
 import { proposalById } from './content/proposals.js';
 import { dilemmaById } from './content/dilemmas.js';
-import { botVoteProposal, botChooseDilemma } from './bot-policy.js';
+import { botVoteProposal, botChooseDilemma, botVoteOffer } from './bot-policy.js';
 
 // humans: ett lag-id (mock på en skärm) ELLER en array av lag-id (multiplayer:
 // alla lag som styrs av människor hoppas över — botarna fyller resten).
@@ -77,7 +77,9 @@ export function mockOpponentsVote(engine, humans) {
       engine.vote(t.id, botChooseDilemma(engine, dilemmaById(p.dilemmaId), t, cfg));   // A/B
     } else {
       // politik: ja/nej utifrån förslagets effekter (p.type 'event' = runtime-händelse → def saknas → nappar oftast)
-      engine.vote(t.id, botVoteProposal(engine, proposalById(p.type), t, cfg));
+      engine.vote(t.id, p.type === 'event' && p.event?.utfall
+        ? botVoteOffer(engine, p.event, t)                                   // generellt erbjudande (fond/avtal)
+        : botVoteProposal(engine, proposalById(p.type), t, cfg));
     }
   });
 }

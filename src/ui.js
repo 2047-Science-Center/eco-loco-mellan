@@ -852,6 +852,23 @@ game.on('proposalResolved', p => run(async () => {
     const ev = sponsratVote?.event || {};
     const noCount = Object.values(p.votes || {}).filter(v => v === false).length;
     $('dz-timer').className = 'dz-timer done'; $('dz-timer').textContent = '';
+    if (ev.utfall) {   // GENERELLT ERBJUDANDE: avslöja alla röster SAMTIDIGT + utfallet (fond: × antal JA)
+      const T = ev.texter || {}, n = p.yesCount, txt = t => (t || '').replace('{n}', n);
+      if (p.passed) {
+        const verkligt = ev.utfall.map(e => e.perYes ? { ...e, value: e.value * n, perYes: false } : e);
+        const kons = dilemmaKons([...(ev.jaEffekter || []), ...verkligt], { yesVoters: 'Varje företag som sa JA' });
+        $('dz-choices').innerHTML = `<div class="resultcard win ja"><div class="rtop"><span class="won lang">${txt(T.utfallJa)}</span></div><div class="kons">${kons}</div></div>`;
+      } else {
+        $('dz-choices').innerHTML = `<div class="resultcard none">${txt(T.utfallNej)}</div>`;
+      }
+      const S = E()?.getState();
+      const dots = (S?.teams || []).map(t => { const v = (p.votes || {})[t.id]; const c = v === true ? 'ja' : v === false ? 'nej' : '';
+        return `<div class="v"><div class="d ${c} pop"></div>${t.namn}${t.id === game.me ? ' (du)' : ''}</div>`; }).join('');
+      $('dz-foot').innerHTML = `<div class="dz-votes">${dots}</div><div class="dz-tally"><span class="jav">${n} JA</span> · <span class="nejv">${4 - n} NEJ</span></div>`;
+      sponsratVote = null; sponsratPicked = null; dzResolved = true;
+      setTimeout(() => { $('ov-dilemma').classList.remove('open'); rivRummet(); voteOpenFor = null; renderMe(); renderTeams(); renderRegs(); }, 5000);   // = serverns håll-tid för erbjudanden i bygget (5 s)
+      return;
+    }
     if (p.passed) {
       let kons = `<div class="r">${ico('pengar', 34)}<span class="who">Varje ja-företag</span><b>+${ev.ja ?? 0}</b></div>`;
       if (ev.oh) { const up = ev.oh >= 0; kons += `<div class="r">${ico(up ? 'tillvaxt' : 'industri', 34)}<span class="who">Öns hälsa</span><b class="${up ? 'up' : 'down'}">${up ? '+' : '−'}${Math.abs(ev.oh)}</b></div>`; }
@@ -1569,14 +1586,33 @@ let dilemmaVote = null;   // det öppna dilemmats payload (null = ingen dilemma-
 //    resultat där vinnarkortet täcker båda. Separat overlay → Mellans politik-röstning (#ov-vote) orörd. ──
 let dilemmaPicked = null;   // vilket alternativ DU röstat på i det öppna dilemmat ('A'/'B')
 let dzResolved = false;     // true efter avgörandet → voteUpdate skriver INTE över resultatet med pluttar
-const _DTL = { richest: 'Rikaste laget', greenest: 'Grönaste laget', all: 'Alla företag', sectorMaterial: 'Material-lagen', sectorPengar: 'Pengar-lagen' };
-function dilemmaKons(effects) {   // effekt-lista → konsekvens-rader med spelets riktiga ikoner
+const _DTL = { richest: 'Rikaste laget', greenest: 'Grönaste laget', all: 'Alla företag', sectorMaterial: 'Material-lagen', sectorPengar: 'Pengar-lagen', yesVoters: 'Ditt företag' };
+// Etikett för en effekts mål. Sektorer visas med lagnamn ("Räven och Örnen"); rikaste/största förorenaren
+// visar VEM det är just nu (alla som delar förstaplatsen — samma regel som motorns …Shared-selektorer).
+function _dtlNamn(target, over) {
+  if (over && over[target]) return over[target];
+  const T = E()?.getState()?.teams || [], namn = arr => arr.map(t => t.namn).join(' och ');
+  if ((target === 'sectorPengar' || target === 'sectorMaterial') && T.length) {
+    const n = namn(T.filter(t => t.sektor === (target === 'sectorPengar' ? 'pengar' : 'material')));
+    if (n) return n;
+  }
+  if (target === 'richestShared' && T.length) {
+    const v = t => (t.pengar || 0) + (t.material || 0), m = Math.max(...T.map(v)), w = T.filter(t => v(t) === m);
+    return `Rikaste företaget (${namn(w)})`;
+  }
+  if (target === 'worstPolluterShared') {
+    const m = Math.min(...T.map(t => t.impactNeg || 0)), w = m < 0 ? T.filter(t => (t.impactNeg || 0) === m) : [];
+    return w.length ? `Största förorenaren (${namn(w)})` : 'Största förorenaren';
+  }
+  return _DTL[target] || target;
+}
+function dilemmaKons(effects, over) {   // effekt-lista → konsekvens-rader med spelets riktiga ikoner (over = etikett-överskrivningar)
   if (!effects || !effects.length) return `<div class="r none">Ingen direkt effekt</div>`;
   return effects.map(e => {
     if (e.type === 'resource') { const sign = e.op === 'sub' ? '−' : '+';
-      return `<div class="r">${ico(e.currency === 'material' ? 'material' : 'pengar', 34)}<span class="who">${_DTL[e.target] || e.target}</span><b class="${e.op === 'sub' ? 'down' : 'up'}">${sign}${e.amount}</b></div>`; }
+      return `<div class="r">${ico(e.currency === 'material' ? 'material' : 'pengar', 34)}<span class="who">${_dtlNamn(e.target, over)}</span><b class="${e.op === 'sub' ? 'down' : 'up'}">${sign}${e.amount}</b></div>`; }
     if (e.type === 'ohalsa') { const up = e.value >= 0;
-      return `<div class="r">${ico(up ? 'tillvaxt' : 'industri', 34)}<span class="who">Öns hälsa</span><b class="${up ? 'up' : 'down'}">${up ? '+' : '−'}${Math.abs(e.value)}</b></div>`; }
+      return `<div class="r">${ico(up ? 'tillvaxt' : 'industri', 34)}<span class="who">${e.perYes ? 'Öns hälsa per företag som säger JA' : 'Öns hälsa'}</span><b class="${up ? 'up' : 'down'}">${up ? '+' : '−'}${Math.abs(e.value)}</b></div>`; }
     if (e.type === 'buildRestriction') return `<div class="r">${ico('varning', 34)}<span class="who">Inga smutsiga byggen nästa år</span></div>`;
     return '';
   }).join('');
@@ -1641,6 +1677,10 @@ function openDilemmaModal(p) {
 // ── Sponsrat (rost): samma v3-vy, men individuellt JA/NEJ i grönt/rött. ──
 let sponsratVote = null, sponsratPicked = null;
 function sponsratKons(ev, which) {
+  if (ev.utfall) {   // generellt erbjudande (fond/avtal): konsekvenser ur erbjudandets egna effekter
+    if (which !== 'JA') return `<div class="r none">${ev.texter?.nejKons || 'Ingen egen kostnad'}</div>`;
+    return dilemmaKons([...(ev.jaEffekter || []), ...ev.utfall]);
+  }
   if (which !== 'JA') return `<div class="r none">Ingen förändring för ditt företag</div>`;
   let rows = `<div class="r">${ico('pengar', 34)}<span class="who">Ditt företag</span><b>+${ev.ja ?? 0}</b></div>`;
   if (ev.oh) { const up = ev.oh >= 0; rows += `<div class="r">${ico(up ? 'tillvaxt' : 'industri', 34)}<span class="who">Öns hälsa om någon tar emot</span><b class="${up ? 'up' : 'down'}">${up ? '+' : '−'}${Math.abs(ev.oh)}</b></div>`; }
@@ -1653,17 +1693,19 @@ function renderSponsratChoices() {
     const c = 'dchoice ' + cls + (sponsratPicked === which ? ' picked' : '') + (sponsratPicked && sponsratPicked !== which ? ' dim' : '');
     return `<div class="${c}" data-ja="${which === 'JA' ? '1' : '0'}"><div class="toprow"><div class="ab">${which}</div><div class="nm">${label}</div></div><div class="kons">${sponsratKons(ev, which)}</div></div>`;
   };
-  $('dz-choices').innerHTML = card('JA', 'TA EMOT', 'ja') + card('NEJ', 'AVSTÅ', 'nej');
+  $('dz-choices').innerHTML = card('JA', ev.texter?.ja || 'TA EMOT', 'ja') + card('NEJ', ev.texter?.nej || 'AVSTÅ', 'nej');
   if (p.by !== game.me && sponsratPicked === null) $('dz-choices').querySelectorAll('.dchoice').forEach(el => el.onclick = () => sponsratVoteClick(el.dataset.ja === '1'));
 }
 function renderSponsratVotes() {
   const S = E()?.getState(); if (!S?.teams) return;
   const votes = S.proposal?.votes || {};
+  // DOLD omröstning (fond/avtal): servern skickar bara ATT ett lag röstat (null) → neutral guldplutt.
+  const dold = !!sponsratVote?.event?.dold;
   const dots = S.teams.map(t => {
-    const v = votes[t.id]; const c = v === true ? 'ja' : v === false ? 'nej' : '';
+    const v = votes[t.id]; const c = dold ? (v !== undefined ? 'rostat' : '') : (v === true ? 'ja' : v === false ? 'nej' : '');
     return `<div class="v"><div class="d ${c}"></div>${t.namn}${t.id === game.me ? ' (du)' : ''}</div>`;
   }).join('');
-  $('dz-foot').innerHTML = `<div class="dz-votes">${dots}</div>${sponsratPicked !== null ? '' : `<div class="dz-hint">Varje lag väljer själv</div>`}`;
+  $('dz-foot').innerHTML = `<div class="dz-votes">${dots}</div>${sponsratPicked !== null ? '' : `<div class="dz-hint">${dold ? 'Hemlig röst · varje lag väljer själv' : 'Varje lag väljer själv'}</div>`}`;
 }
 function sponsratVoteClick(yes) {
   if (Date.now() < erbjudandeLastTill || sponsratPicked !== null) return;
@@ -1680,9 +1722,11 @@ function openSponsratModal(p) {
   const ev = p.event || {};
   const img = $('dz-img'), fallback = 'assets/event_stad_major.png';
   img.onerror = () => { img.onerror = null; img.src = fallback; };
-  img.src = 'assets/dilemma/koncernerbjudande.png';   // tematiskt: koncernens erbjudande (fallback om saknas)
+  img.src = ev.dzBild || 'assets/dilemma/koncernerbjudande.png';   // eget motiv (fond/avtal) · sponsrat: koncernens erbjudande
   $('dz-q').textContent = ev.rubrik || 'Ett erbjudande';
-  $('dz-lead').textContent = ev.rostFraga || ev.text || '';
+  if (ev.utfall) {   // generellt erbjudande: situationen + ev. villkor ("Gäller bara om ALLA 4 skriver under")
+    $('dz-lead').innerHTML = (ev.text || ev.rostFraga || '') + (ev.texter?.villkor ? `<div class="dz-villkor">${ev.texter.villkor}</div>` : '');
+  } else $('dz-lead').textContent = ev.rostFraga || ev.text || '';
   $('dz-timer').className = 'dz-timer politimer'; $('dz-timer').textContent = '';
   renderSponsratChoices(); renderSponsratVotes();
   audio.play('ui_open');

@@ -72,6 +72,7 @@
   .lbl{font-size:12px;color:var(--text);font-weight:700;margin-top:2px}
   .lbl span{color:var(--dim);font-weight:500}
 
+  [hidden]{display:none!important}   /* granskningsposter (dolda tills godkända) */
   .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:46px;padding:5px 8px;
     background:var(--panel2);color:var(--text);border:2px solid var(--edge2);border-radius:11px;font:800 15px var(--font-disp);
     cursor:pointer;text-align:center;line-height:1.15;text-decoration:none}
@@ -409,11 +410,11 @@ const KORT_NAMN = {
   vattenbrist: 'Vattenbristen', overgiven_industri: 'Övergivna industrin', miljofond: 'Miljöfonden', klimatavtal: 'Klimatavtalet',
 };
 const BESLUT = [
-  ...DILEMMAS.filter(d => !d.flashOnly).map(d => ({ id: d.id, namn: d.namn, kind: 'dilemma', tagg: 'A / B', eligibility: d.eligibility })),
-  ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, namn: e.rubrik, kind: 'event', tagg: 'JA / NEJ' })),
+  ...DILEMMAS.filter(d => !d.flashOnly).map(d => ({ id: d.id, namn: d.namn, kind: 'dilemma', tagg: 'A / B', eligibility: d.eligibility, granskning: !!d.granskning })),
+  ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, namn: e.rubrik, kind: 'event', tagg: 'JA / NEJ', granskning: !!e.granskning })),
 ];
 $('#gm-event-grid').innerHTML = GM_EVENTS.map(e => `<button class="btn safe liten" data-gmev="${e.id}">${KORT_NAMN[e.id] || e.namn}</button>`).join('');
-$('#beslut-grid').innerHTML = BESLUT.map(b => `<button class="btn safe liten rost" data-beslut="${b.id}" data-kind="${b.kind}" title="${b.namn}"><em>${b.tagg}</em>${KORT_NAMN[b.id] || b.namn}</button>`).join('');
+$('#beslut-grid').innerHTML = BESLUT.map(b => `<button class="btn safe liten rost" data-beslut="${b.id}" data-kind="${b.kind}" title="${b.namn}"${b.granskning ? ' hidden' : ''}><em>${b.tagg}</em>${KORT_NAMN[b.id] || b.namn}</button>`).join('');
 $$('[data-gmev]').forEach(b => b.onclick = () => confirmAct(b, () => {
   net.gmcmd({ cmd: 'gmEvent', id: b.dataset.gmev }); toast('Händelse: ' + b.textContent.trim());
 }));
@@ -525,6 +526,8 @@ function render() {
     markera(b, !foreSpel && beslutAnvanda.includes(b.dataset.beslut));
     // Vissa dilemman går bara vid låg öhälsa (motorn nekar annars) → grå + villkoret i etiketten.
     const d = BESLUT.find(x => x.id === b.dataset.beslut), grans = d.eligibility?.ohBelow;
+    // Under granskning (2026-12-07): dold tills godkänd — syns bara när servern körs med ECO_GRANSKNING.
+    b.hidden = d.granskning && !net.reader?.cfg?.granskningTest;
     const lim = grans && typeof grans === 'object' ? net.reader?.cfg?.[grans.cfgKey] : grans;
     const tagg = b.querySelector('em');
     if (tagg) tagg.textContent = lim != null && !(inSpel && s.oh < lim) ? `ÖN < ${lim}` : d.tagg;

@@ -13,7 +13,7 @@ import { mockOpponentsVote } from '../spec/mock-opponents.js';
 let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
 const playYear = e => { e.getState().teams.forEach(t => e.selectCard(t.id, 'standard')); e.endRound(); };
-const rostIds = EVENTS.filter(e => e.typ === 'rost').map(e => e.id);
+const rostIds = EVENTS.filter(e => e.typ === 'rost' && !e.granskning).map(e => e.id);   // granskningsposter dolda i aktivt spel (2026-12-07)
 
 console.log('1) Kombinerad pool: både dilemman OCH rost-händelser kan dras');
 {

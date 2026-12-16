@@ -23,6 +23,7 @@
 //   tags        beskrivande etiketter (flera möjliga).
 //   eligibility presentationsvillkor (samma schema som politik: {} / {always} / {ohBelow} / {notLastRound}).
 //   flashOnly   true → beslutet hör BARA till Flash (hålls ur GM-katalogen i Mellan/Skola). Utelämnat = bankgemensamt.
+//   granskning  true → DOLT i aktivt spel (Flash-pool + GM) tills godkänt. Lokalt test: ECO_GRANSKNING=1|only.
 //   bild        valfri bild-nyckel.
 //   alternativ  { A:{namn, effects}, B:{namn, effects} } — effekter per väg (se spec/effects.js).
 
@@ -148,6 +149,105 @@ export const DILEMMAS = [
       ] },
       B: { namn: 'Låt naturen återhämta sig', effects: [
         { type: 'ohalsa', value: 10, when: 'immediate' },
+      ] },
+    },
+  },
+
+  // ── UNDER GRANSKNING (2026-12-07, Klara): sex nya kollektiva dilemman. `granskning: true` → DOLDA i
+  // aktivt spel (Flash-pool + spelledarpanel) tills godkända; lokalt test via ECO_GRANSKNING=1|only.
+  // Balansvärden preliminära — justeras bara efter genomgång med Klara. Kostnader: golv 0 (man betalar
+  // det man har). Rikast = totalt kapital. Lika förstaplats → kostnaden delas (…Shared + shared:true). ──
+  { preliminary: true, granskning: true,
+    id: 'turistboom', namn: 'Turistboomen',
+    text: 'Turisterna strömmar till ön! Ska ni bygga stora lyxhotell eller satsa på naturvänlig turism?',
+    category: 'mojlighet', tags: ['economy'], eligibility: {}, bild: 'assets/dilemma/turistboom.png',
+    alternativ: {
+      A: { namn: 'Satsa på lyxturism', effects: [
+        { type: 'resource', target: 'sectorPengar', currency: 'pengar', amount: 10, op: 'add' },
+        { type: 'ohalsa', value: -6, when: 'immediate' },
+      ] },
+      B: { namn: 'Satsa på ekoturism', effects: [
+        { type: 'resource', target: 'all', currency: 'pengar', amount: 4, op: 'add' },
+        { type: 'ohalsa', value: 2, when: 'immediate' },
+      ] },
+    },
+  },
+  { preliminary: true, granskning: true,
+    id: 'stormflod', namn: 'Stormfloden',
+    text: 'En kraftig storm har översvämmat öns kust. Skyddsvallar måste byggas – men vem ska betala?',
+    // Samma totalkostnad (16) och miljönytta (+12) i A och B — dilemmat handlar om rättvis fördelning.
+    category: 'kris', tags: ['environment', 'crisis'], eligibility: { ohBelow: 45 }, bild: 'assets/dilemma/stormflod.png',
+    alternativ: {
+      A: { namn: 'Låt det rikaste företaget betala', effects: [
+        { type: 'resource', target: 'richestShared', currency: 'pengar', amount: 16, op: 'sub', floor: 0, shared: true },
+        { type: 'ohalsa', value: 12, when: 'immediate' },
+      ] },
+      B: { namn: 'Dela på kostnaden', effects: [
+        { type: 'resource', target: 'all', currency: 'pengar', amount: 4, op: 'sub', floor: 0 },
+        { type: 'ohalsa', value: 12, when: 'immediate' },
+      ] },
+    },
+  },
+  { preliminary: true, granskning: true,
+    id: 'fororenaren_betalar', namn: 'Förorenaren betalar',
+    text: 'Föroreningar har upptäckts i öns vattendrag. Ska den största förorenaren betala för saneringen eller ska alla bidra?',
+    // Samma totalkostnad (12) och miljönytta (+8). Visas bara om något företag har förorenat (anyPolluted).
+    category: 'konflikt', tags: ['environment'], eligibility: { anyPolluted: true }, bild: 'assets/dilemma/fororenaren_betalar.png',
+    alternativ: {
+      A: { namn: 'Förorenaren betalar', effects: [
+        { type: 'resource', target: 'worstPolluterShared', currency: 'pengar', amount: 12, op: 'sub', floor: 0, shared: true },
+        { type: 'ohalsa', value: 8, when: 'immediate' },
+      ] },
+      B: { namn: 'Dela på kostnaden', effects: [
+        { type: 'resource', target: 'all', currency: 'pengar', amount: 3, op: 'sub', floor: 0 },
+        { type: 'ohalsa', value: 8, when: 'immediate' },
+      ] },
+    },
+  },
+  { preliminary: true, granskning: true,
+    id: 'jarnvag', namn: 'Den nya järnvägen',
+    text: 'En ny järnväg ska förbättra öns transporter. Den billigaste vägen går genom ett värdefullt naturområde.',
+    category: 'konflikt', tags: ['economy', 'environment'], eligibility: {}, bild: 'assets/dilemma/jarnvag.png',
+    alternativ: {
+      A: { namn: 'Bygg genom naturområdet', effects: [
+        { type: 'resource', target: 'all', currency: 'pengar', amount: 8, op: 'add' },
+        { type: 'ohalsa', value: -6, when: 'immediate' },
+      ] },
+      B: { namn: 'Bygg runt naturområdet', effects: [
+        { type: 'resource', target: 'all', currency: 'pengar', amount: 4, op: 'sub', floor: 0 },
+        { type: 'ohalsa', value: 6, when: 'immediate' },
+      ] },
+    },
+  },
+  { preliminary: true, granskning: true,
+    id: 'vattenbrist', namn: 'Vattenbristen',
+    text: 'Efter en lång torka håller öns vatten på att ta slut. Vilka verksamheter ska prioriteras?',
+    // Sektorkonflikt: samma miljökostnad (−4) i båda vägarna. Visas oavsett öhälsa (Klara 2026-12-07).
+    category: 'kris', tags: ['economy'], eligibility: {}, bild: 'assets/dilemma/vattenbrist.png',
+    alternativ: {
+      A: { namn: 'Prioritera jord- och skogsbruket', effects: [
+        { type: 'resource', target: 'sectorMaterial', currency: 'material', amount: 10, op: 'add' },
+        { type: 'ohalsa', value: -4, when: 'immediate' },
+      ] },
+      B: { namn: 'Prioritera industrin och staden', effects: [
+        { type: 'resource', target: 'sectorPengar', currency: 'pengar', amount: 10, op: 'add' },
+        { type: 'ohalsa', value: -4, when: 'immediate' },
+      ] },
+    },
+  },
+  { preliminary: true, granskning: true,
+    id: 'overgiven_industri', namn: 'Den övergivna industrin',
+    text: 'Ett gammalt industriområde står övergivet. Ska ni återvinna byggnadsmaterialet eller återställa området till natur?',
+    // Båda vägarna är positiva för miljön — målkonflikt cirkulär ekonomi vs naturrestaurering.
+    category: 'mojlighet', tags: ['economy', 'environment'], eligibility: {}, bild: 'assets/dilemma/overgiven_industri.png',
+    alternativ: {
+      A: { namn: 'Återvinn materialet', effects: [
+        { type: 'resource', target: 'all', currency: 'material', amount: 8, op: 'add' },
+        { type: 'ohalsa', value: 2, when: 'immediate' },
+      ] },
+      B: { namn: 'Återställ naturen', effects: [
+        { type: 'resource', target: 'all', currency: 'pengar', amount: 4, op: 'sub', floor: 0 },
+        { type: 'ohalsa', value: 12, when: 'immediate' },
       ] },
     },
   },
