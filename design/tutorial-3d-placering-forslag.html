@@ -1,0 +1,46 @@
+<!doctype html><html lang="sv"><head><meta charset="utf-8"><title>3D-klipp i tutorialen — placeringsförslag</title><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../assets/fonts/fonts.css"><style>
+:root{--gold:#C9A94F;--text:#F2ECDD;--dim:#B8AF9A;--edge:#4A443A;--fd:"Oxanium",system-ui,sans-serif;--fn:"Chakra Petch",monospace}
+*{box-sizing:border-box}body{margin:0;background:#0E0D0A;color:var(--text);font-family:var(--fd);padding:0 0 60px}
+header{padding:20px 28px;border-bottom:2px solid var(--edge)}h1{margin:0 0 8px;font-size:24px}header p{margin:0 0 6px;color:var(--dim);font-size:15px;max-width:1100px;line-height:1.55}header b{color:var(--gold)}
+.sc{margin:22px 28px 0}.sc h2{font-size:18px;margin:0 0 10px}
+.vw{width:1152px;height:648px;position:relative;overflow:hidden;border-radius:10px;border:1px solid var(--edge);background:#000}
+.stage{width:1920px;height:1080px;transform:scale(.6);transform-origin:0 0;position:absolute;left:0;top:0;overflow:hidden}
+.L{position:absolute;inset:0;background:center/cover no-repeat}
+.nt{margin:8px 2px 0;color:var(--dim);font-size:14px;max-width:1152px;line-height:1.5}.nt b{color:var(--gold)}
+/* Pop-up-rutan — exakt som tutorial-rutor-forslag.html */
+.tb{position:absolute;display:block;max-width:620px;padding:20px 24px 16px;border:4px solid var(--gold);border-radius:18px;background:#2E2A1F;box-shadow:0 10px 50px rgba(0,0,0,.7),0 0 26px 3px rgba(201,169,79,.5)}
+.row{display:flex;align-items:center;gap:20px}.ft{display:flex;align-items:center;justify-content:space-between;margin-top:14px;gap:24px}
+.dots{display:flex;gap:10px}.dots i{width:14px;height:14px;border-radius:50%;background:#1D1A13;border:2px solid #6B5F3C}.dots i.on{background:var(--gold);border-color:var(--gold);box-shadow:0 0 8px rgba(201,169,79,.7)}
+.ichip{flex:none;width:76px;height:76px;border-radius:16px;background:rgba(201,169,79,.2);display:flex;align-items:center;justify-content:center}.ichip svg{width:64px;height:64px}
+.tx{display:flex;flex-direction:column;gap:6px}
+.big{display:flex;align-items:center;gap:12px;font-size:36px;font-weight:800;line-height:1.2;white-space:nowrap}
+.nx{flex:none;color:var(--gold);font-size:54px;font-weight:800;line-height:1;letter-spacing:-4px;animation:yapil 1.2s ease-in-out infinite}@keyframes yapil{50%{transform:translateX(6px)}}
+/* 3D-klippets "TV" — guldram i samma stil, ligger ovanför rutan */
+.tv{position:absolute;width:480px;height:270px;border:4px solid var(--gold);border-radius:16px;overflow:hidden;background:#000;box-shadow:0 10px 50px rgba(0,0,0,.7),0 0 26px 3px rgba(201,169,79,.45)}
+.tv video{width:100%;height:100%;object-fit:cover;display:block}
+.tv .cap{position:absolute;left:0;right:0;bottom:0;padding:5px 12px;font-size:17px;font-weight:800;letter-spacing:2px;color:var(--gold);background:linear-gradient(0deg,rgba(0,0,0,.72),transparent);text-transform:uppercase}
+</style></head><body>
+<header><h1>3D-klipp i tutorialen — placeringsförslag</h1>
+<p>Förslag: klippet visas som en liten <b>guldinramad "TV"</b> (tyst, loopande) <b>ovanför</b> den vanliga pop-up-rutan, samma stil som rutan. Här över en riktig skärmbakgrund (tutorial-bg-5), skalad 60 %. <b>Säg om du vill ha den större/mindre, på annan sida, eller under rutan i stället.</b></p></header>
+
+<section class="sc">
+<h2>1 · Telefon-steget — "Ring de andra lagen" (klipp 3)</h2>
+<div class="vw"><div class="stage">
+  <div class="L" style="background-image:url(tutorial-bg-5.jpg)"></div>
+  <div class="tv" style="left:1130px;top:120px"><video src="../assets/tutorial-3d/klipp-3-telefonen.mp4" autoplay muted loop playsinline></video><span class="cap">Förhandla · telefonen</span></div>
+  <div class="tb" style="left:1130px;top:410px"><div class="row"><span class="ichip"><svg width="64" height="64" viewBox="0 0 100 100"><rect x="14" y="52" width="72" height="34" rx="8" fill="#6E7884"/><rect x="14" y="52" width="72" height="8" rx="4" fill="#8A94A0"/><path d="M12,44 Q12,26 50,26 Q88,26 88,44 L76,48 Q70,40 50,40 Q30,40 24,48 Z" fill="#F0B33C"/><circle cx="50" cy="70" r="12" fill="#2A2F36"/><circle cx="50" cy="70" r="4" fill="#8A94A0"/></svg></span><div class="tx"><div class="big">Ring de andra lagen</div></div></div><div class="ft"><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="nx">››</span></div></div>
+</div></div>
+<p class="nt">Klippet sitter uppe till höger (där telefonen är), rutan direkt under. Klippet = <b>klipp 3 (telefonen)</b>, 18 s loop.</p>
+</section>
+
+<section class="sc">
+<h2>2 · Coach-steget — "Fråga coachen" (klipp 2)</h2>
+<div class="vw"><div class="stage">
+  <div class="L" style="background-image:url(tutorial-bg-5.jpg)"></div>
+  <div class="tv" style="left:1180px;top:118px"><video src="../assets/tutorial-3d/klipp-2-strategicoach.mp4" autoplay muted loop playsinline></video><span class="cap">Strategicoachen</span></div>
+  <div class="tb" style="left:1180px;top:408px"><div class="row"><span class="ichip"><svg width="64" height="64" viewBox="0 0 100 100"><path d="M14,24 Q14,12 26,12 L74,12 Q86,12 86,24 L86,56 Q86,68 74,68 L48,68 L28,86 L30,68 L26,68 Q14,68 14,56 Z" fill="#F0B33C"/><path d="M14,24 Q14,12 26,12 L74,12 Q86,12 86,24 L86,30 L14,30 Z" fill="#F7CF73"/><text x="50" y="58" text-anchor="middle" font-family="Oxanium,sans-serif" font-weight="800" font-size="44" fill="#2A2F36">?</text></svg></span><div class="tx"><div class="big">Fråga coachen</div></div></div><div class="ft"><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="nx">››</span></div></div>
+</div></div>
+<p class="nt">Samma upplägg för coachen. Klippet = <b>klipp 2 (strategicoachen)</b>, 12 s loop. OBS: i dag pekar coach-steget åt <b>vänster</b> mot iPaden (ankare x150) — säg om du hellre vill ha klipp+ruta till vänster i stället.</p>
+</section>
+
+</body></html>

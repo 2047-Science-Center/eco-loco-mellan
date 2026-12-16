@@ -2909,8 +2909,8 @@ const TUT_TERRAIN = { aker: 'Åkermarken', skog: 'Skogen', tundra: 'Tundran', st
 // 3D-klipp bredvid vissa tutorial-rutor (step.klipp). Klippet = liten guldruta OVANFÖR rutan; rutan flyttas
 // till 'ruta'-positionen. Saknas filen visas inget (video göms vid fel). Geometri: design/tutorial-3d-test.html.
 const TUT_KLIPP = {
-  telefon: { src: 'assets/tutorial-3d/klipp-3-telefonen.mp4',    x: 1040, y: 70, ruta: { x: 1040, y: 576 } },
-  coach:   { src: 'assets/tutorial-3d/klipp-2-strategicoach.mp4', x: 70,  y: 70, ruta: { x: 70,  y: 576 } },
+  telefon: { src: 'assets/tutorial-3d/klipp-3-telefonen.mp4',    x: 720, y: 60, ruta: { x: 720, y: 716 } },
+  coach:   { src: 'assets/tutorial-3d/klipp-2-strategicoach.mp4', x: 70, y: 60, ruta: { x: 70,  y: 716 } },
 };
 function tutKlippVisa(id) {
   const k = TUT_KLIPP[id], v = $('tut-klipp'); if (!k || !v) return null;

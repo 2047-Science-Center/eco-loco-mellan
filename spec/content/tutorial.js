@@ -131,14 +131,14 @@ export const TUTORIALS = {
       // Ingen automatisk handrörelse: ruta med handikon som väntar på att man trycker på en byggnad. Handen pekar först efter 10 s utan tryck (som övriga steg).
       { typ: 'beat', ix: 1, ankare: 'karta', ic: 'hand', txt: 'Tryck på en byggnad<br>och se vad andra byggt',
         until: 'buildingInfo', autoDo: 'visaByggnad', nudge: 'g[data-building][style*="pointer"]' },   // 2 s upplyst info-ruta sköts i buildingInfo
-      { typ: 'say', ix: 2, ankare: 'telefon', ic: 'telefon',
-        txt: 'Ring de andra lagen' },
+      { typ: 'say', ix: 2, ankare: 'telefon', ic: 'telefon', klipp: 'telefon',
+        txt: 'Ring och förhandla<br>med de andra lagen' },
 
       { typ: 'barrier', n: 2 },
       { typ: 'barrier', n: 3 },                                  // (gamla politik-steget borttaget)
 
       // 4) COACH-TIPS + ÖRÅD
-      { typ: 'say', ix: 2, ankare: 'coach', ic: 'coach', pek: 'vanster',   // handen pekar åt vänster, mot iPaden
+      { typ: 'say', ix: 2, ankare: 'coach', ic: 'coach', pek: 'vanster', klipp: 'coach',   // klipp till vänster, pilarna pekar ut mot iPaden
         txt: 'Fråga coachen<div class="sub">På iPaden här bredvid finns<br>en tränad coach som hjälper er</div>' },
       { typ: 'say', ix: 3, ankare: 'orad', ic: 'orad',
         txt: 'Efter varje år: öråd' },
