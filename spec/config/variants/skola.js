@@ -1,7 +1,9 @@
 // spec/config/variants/skola.js — VERSIONSKONFIGURATION: Skola (~45 min). Etapp 3a, 2026-11-16.
 // Jämbördig variant ovanpå SAMMA motor. Förbereder avancerade mekaniker men implementerar dem INTE
 // (modules deklareras men motorn kör dem inte än). Skickas som `new EcoLoco(skolaConfig)`.
-// Inga balansvärden ändrade (de ligger i motorns DEFAULT_CONFIG).
+// Balansregler: gemensamma med Mellan sedan 2026-12-16 (spec/config/shared-balance.js); övrigt i motorns DEFAULT_CONFIG.
+
+import { DELAD_BALANS_MELLAN_SKOLA } from '../shared-balance.js';
 
 export default {
   id: 'skola',
@@ -25,6 +27,11 @@ export default {
       fillRemaining: 'random',
     },
   },
+
+  // ── Balansregler: GEMENSAMMA med Mellan (beslut 2026-12-16, spec/config/shared-balance.js) ──
+  // Skola behåller sina egna versionsegenskaper (spellängd, antal spelår, Resursbrist m.m.). Variantspecifika
+  // avvikelser läggs efter spridningen nedan om de behövs.
+  ...DELAD_BALANS_MELLAN_SKOLA,
 
   // ── Valfria mekaniker / toggles ──
   features: { trade: true, companyCrises: true, companyEvents: true, ohalsaEvents: true, complexEvents: true },

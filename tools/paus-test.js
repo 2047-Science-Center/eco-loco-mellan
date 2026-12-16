@@ -56,8 +56,10 @@ try {
   await waitFor(() => msgs.some(m => m.type === 'timer' && m.left > 0), 8000);
   await delay(400);
 
-  // bygg 3 gånger som Åker → EXPANSION (3 byggen/år) ger en företagshändelse (companyEvent) → auto-paus
-  for (let i = 0; i < 3; i++) { send({ type: 'selectCard', tier: 'standard', reqId: 'b' + i }); await delay(250); }
+  // en företagshändelse (companyEvent) → auto-paus. Förr: 3 byggen som Åker (Expansion), men Mellan kräver sedan 2026-12-16
+  // 3 byggen samma år FRÅN ÅR 3, så triggern är nu en direkt spelledarhändelse (samma kö, samma auto-paus).
+  send({ type: 'gmcmd', cmd: 'gm', on: true }); await delay(200);
+  send({ type: 'gmcmd', cmd: 'gmEvent', id: 'gm_braskord' }); await delay(250);
 
   // vänta på händelse-pausen
   const gotAutoPause = await waitFor(() => paused.some(p => p.auto === true), 4000);

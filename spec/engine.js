@@ -59,6 +59,13 @@ export const DEFAULT_CONFIG = {
   // Mellan/Skola (features.companyCrises); Flash saknar företagskriser och påverkas inte.
   companyCrisisThreshold: { minor: -15, major: -25 },   // ackumulerad impactNeg (negativ) som måste nås
   companyCrisisMinRound:  { minor: 2,  major: 4 },       // tidigast spelår (round) krisen får inträffa
+  // ─── VARIANTSTYRDA BALANSÖVERSTYRNINGAR (2026-12-16; standardvärden = dagens värden, ändrar inget) ───
+  // Bara spec/config/variants/<version>.js sätter dessa. Se design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md.
+  buildingImpact: {},        // öhälsoeffekt per byggnadsnivå som ersätter byggnadsbankens, t.ex. { standard: -2 }
+  crisisOhalsa: null,        // öhälsoeffekt per kris-grad som ersätter company-crises.js, t.ex. { minor: -3, major: -6 }
+  companyEventOverride: {},  // per prestations-id: { uppror: { ohalsa: 0 } }
+  miljolyftNetto: 15,        // årets nettoförbättring av öhälsan som krävs för MILJÖLYFT
+  prestation: null,          // null = gamla prestationsreglerna (Flash/Skola). Objekt = nya motorn med tak 1/företag/år (Mellan), se variants/mellan.js
   gronCost: 8,       // OMBALANSERING: billigare grön satsning (var 10)
   gronGain: 14,      // OMBALANSERING: kollektiv satsning kan VÄNDA en kris (var 8)
   taxAmount: 20,     // OMBALANSERING: vassare maktmedel mot boven (var 15)
@@ -139,8 +146,12 @@ export const timerSecFor = (cfg, round) =>
 // Byggnadsbanken ligger i spec/content/buildings.js (migrerings-Etapp 1, 2026-11-11). Samma
 // balansvärden som tidigare — handFor är kvar som motorns/klientens oförändrade gränssnitt och
 // läser banken i stället för de tidigare hårdkodade MATERIAL_HAND/PENGAR_HAND/NAMES-listorna.
-export function handFor(areaId) {
-  return buildingsForRegion(areaId);
+// cfg (valfri): variantspecifik överstyrning av öhälsoeffekt per nivå, cfg.buildingImpact = { standard: -2 }.
+// Utan cfg eller med tom buildingImpact är resultatet exakt byggnadsbankens värden (Flash/Skola oförändrade).
+export function handFor(areaId, cfg) {
+  const ov = cfg && cfg.buildingImpact;
+  const hand = buildingsForRegion(areaId);
+  return ov ? hand.map(c => (ov[c.tier] != null ? { ...c, oh: ov[c.tier] } : c)) : hand;
 }
 
 export function ohMode(oh) {
@@ -199,6 +210,7 @@ export class EcoLoco {
         // Prestationsräknare (company-events): gröna/skadliga byggen totalt, grön-svit (bryts av neutral/
         // skadlig) och byggen i år (Expansion; nollställs vid endRound).
         gronBuilt: 0, dirtyBuilt: 0, _gronStreak: 0, _builtThisYear: 0, _gronThisYear: 0,
+        smutsigBuilt: 0, _gronStreakYears: [], _prestThisYear: false,   // prestationsmotorn (cfg.prestation, Mellan 2026-12-16): nivån smutsig, spelår i gröna sviten, tak 1/år
         choice: null, _roundCards: [], log: [], slots: [], // slots: index-ordning för placerade byggnader
         _roundStartWealth: 0, _roundOh: 0, _roundGain: 0,
       })),
@@ -225,7 +237,7 @@ export class EcoLoco {
   // ACTION: välj kort. Emitterar 'build' (rita på slot + kontoanimation + bygg-ljud).
   selectCard(teamId, tier) {
     const t = this.team(teamId);
-    const card = handFor(teamId).find(c => c.tier === tier);
+    const card = handFor(teamId, this.cfg).find(c => c.tier === tier);
     if (!card) return { ok: false, reason: 'okänt kort' };
     if (this.S.finalOrad) return { ok: false, reason: 'sista året är slut' };
     if (this.S.banAllThisRound) return { ok: false, reason: 'byggstopp denna runda (naturreservat)' };
@@ -250,8 +262,8 @@ export class EcoLoco {
     // Prestationsräknare: grön (impact>0) / miljöskadlig (impact<0) / neutral (=0). Neutral bryter
     // grön-sviten men räknas varken som grön eller skadlig.
     t._builtThisYear++;
-    if (card.oh > 0) { t.gronBuilt++; t._gronStreak++; t._gronThisYear++; }
-    else { if (card.oh < 0) t.dirtyBuilt++; t._gronStreak = 0; }
+    if (card.oh > 0) { t.gronBuilt++; t._gronStreak++; t._gronThisYear++; t._gronStreakYears.push(this.S.round); }
+    else { if (card.oh < 0) t.dirtyBuilt++; if (card.tier === 'smutsig') t.smutsigBuilt++; t._gronStreak = 0; t._gronStreakYears = []; }
     this._emit('build', { teamId, area: teamId, card, slotIndex, cost: { pengar: card.kp, material: card.km } });
     this._checkCompanyCrises(teamId);
     this._checkCompanyAchievements(teamId, card);
@@ -570,7 +582,7 @@ export class EcoLoco {
     this.S.banAllThisRound = this.S.banAllNextRound; this.S.banAllNextRound = false;                               // 🌳 Naturreservat
     this.S.banDirtySektorThisRound = this.S.banDirtySektorNextRound; this.S.banDirtySektorNextRound = null;        // 🚫 Sektorblockad
     this.S.buildDiscountThisRound = this.S.buildDiscountNextRound; this.S.buildDiscountNextRound = 0;              // 🏗️ Byggboom
-    this.S.teams.forEach(t => { t.choice = null; t._roundOh = 0; t._roundCards = []; t._builtThisYear = 0; t._gronThisYear = 0; });   // Expansion + gemensam-räknare nollas vid årsskifte
+    this.S.teams.forEach(t => { t.choice = null; t._roundOh = 0; t._roundCards = []; t._builtThisYear = 0; t._gronThisYear = 0; t._prestThisYear = false; });   // Expansion + gemensam-räknare + prestationstaket nollas vid årsskifte
 
     this._emit('roundEnd', { round: this.S.round });
 
@@ -770,7 +782,7 @@ export class EcoLoco {
     const d = { pengar: 0, material: 0 };
     d[c.resource] = -c.loss;
     this._queueCompanyEvent({ id: c.id, namn: c.namn, text: c.text, teamId: t.id, warn: true,
-      dPengar: d.pengar, dMaterial: d.material, ohalsa: c.ohalsa });
+      dPengar: d.pengar, dMaterial: d.material, ohalsa: this.cfg.crisisOhalsa?.[grad] ?? c.ohalsa });
     return true;
   }
   // ACTION (server/simulator): köa kriser vars villkor (skada + årskrav) redan är uppfyllda men som
@@ -796,6 +808,16 @@ export class EcoLoco {
     const t = this.team(teamId);
     const fired = id => this.S.firedCompanyEvents.includes(id);
 
+    // NYA PRESTATIONSMOTORN (cfg.prestation; Mellan, beslut 2026-12-16). Utan cfg.prestation (Flash/Skola) gäller de
+    // gamla reglerna nedan ORÖRDA. Gemensam satsning och Uppror ligger utanför prestationstaket och körs som förut.
+    if (this.cfg.prestation) {
+      this._checkPrestationer(t, card);
+      // Gemensam satsning/Uppror: tidigast år 2 (cfg.prestation.*.minYear). Före dess köas/förbrukas/reserveras inget; villkoren utvärderas på nytt vid varje bygge.
+      if (!fired('gemensamsatsning') && this.S.round >= (this.cfg.prestation.gemensamsatsning?.minYear ?? 1) && this.S.teams.every(x => x._gronThisYear >= 1)) this._queueGemensam('gemensamsatsning');
+      this._checkUppror();
+      return;
+    }
+
     // GRÖNA FONDEN: 3 gröna byggnader totalt.
     if (!fired('gronafonden') && t.gronBuilt >= 3) this._queuePrestation('gronafonden', t.id);
 
@@ -815,10 +837,43 @@ export class EcoLoco {
 
     this._checkUppror();
   }
+  // ── PRESTATIONSMOTORN (Mellan): fyra individuella prestationer, max EN per företag och spelår (modell C) ──
+  // Prioritet vid samtidig kvalificering. Bortprioriterade/blockerade händelser köas INTE, markeras INTE som förbrukade och
+  // reserveras inte: de förblir tillgängliga för alla företag och utvärderas på nytt vid nästa bygge (samma år av ett annat
+  // företag, eller ett senare år). Engångsregeln per parti (firedCompanyEvents) gäller oförändrad. Se design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md §3.
+  _produktion(t) {   // företagets TOTALA årliga produktionskapacitet (pengar + material) ur alla dess byggnader
+    const bank = buildingsForRegion(t.id);
+    return t.slots.reduce((s, sl) => { const b = bank.find(x => x.tier === sl.tier); return s + (b ? b.gp + b.gm : 0); }, 0);
+  }
+  _lagstProduktion(t) {   // delad lägsta räknas: lagets kapacitet <= alla andras (jämförs efter det aktuella bygget)
+    const mig = this._produktion(t);
+    return this.S.teams.every(o => o.id === t.id || mig <= this._produktion(o));
+  }
+  _checkPrestationer(t, card) {
+    const P = this.cfg.prestation, round = this.S.round, fired = id => this.S.firedCompanyEvents.includes(id);
+    if (t._prestThisYear) return;                                   // taket: max en individuell prestation/företag/spelår
+    const gron = card.oh > 0;
+    const krav = {
+      framtidsvisionar: () => { const c = P.framtidsvisionar;
+        if (!gron || round < c.minYear || t._gronStreak < c.svit) return false;
+        if (new Set(t._gronStreakYears.slice(-c.svit)).size < c.minSpelar) return false;     // obruten svit fördelad över minst 2 spelår
+        return !c.lagstProduktion || this._lagstProduktion(t); },
+      gronomstallning: () => { const c = P.gronomstallning;
+        return gron && round >= c.minYear && t._gronStreak >= c.svit && t.smutsigBuilt >= c.smutsiga; },   // bara nivån smutsig; standard räknas inte
+      gronafonden: () => round >= P.gronafonden.minYear && t.gronBuilt >= P.gronafonden.minGron,
+      expansion: () => round >= P.expansion.minYear && t._builtThisYear >= P.expansion.minByggen,
+    };
+    for (const id of P.prioritet) {
+      if (fired(id) || !krav[id]()) continue;                       // redan slagit i partiet, eller villkoret ej uppfyllt
+      this._queuePrestation(id, t.id); t._prestThisYear = true;     // den högst prioriterade fyrar; övriga väntar (ej förbrukade)
+      return;
+    }
+  }
   // UPPROR: rikaste lagets kapital ≥ näst rikaste + margin. ⚠ margin är PRELIMINÄR (company-events.js).
   _checkUppror() {
     if (!this.cfg.features?.companyEvents) return;
     if (this.S.firedCompanyEvents.includes('uppror')) return;
+    if (this.S.round < (this.cfg.prestation?.uppror?.minYear ?? 1)) return;   // år 1: ingen automatisk popup (varken köad eller förbrukad)
     const kap = x => x.pengar + x.material;
     const sorted = [...this.S.teams].sort((a, b) => kap(b) - kap(a));
     const margin = companyEventById('uppror').trigger.margin;
@@ -839,7 +894,7 @@ export class EcoLoco {
       if (t.sektor === 'pengar') dP += def.reward.huvudresurs; else dM += def.reward.huvudresurs;
     }
     this._queueCompanyEvent({ id, namn: def.namn, text: def.text, teamId, warn: def.warn,
-      dPengar: dP, dMaterial: dM, ohalsa: def.ohalsa || 0 });
+      dPengar: dP, dMaterial: dM, ohalsa: this.cfg.companyEventOverride?.[id]?.ohalsa ?? (def.ohalsa || 0) });
   }
   // Köa en GEMENSAM händelse som träffar alla fyra lag (+5 huvudresurs var).
   _queueGemensam(id) {
@@ -861,7 +916,7 @@ export class EcoLoco {
   _qualifyPendingOhalsa() {
     if (!this.cfg.features?.ohalsaEvents) return;
     for (const def of OHALSA_EVENTS) if (def.trigger.typ === 'resursbrist') this._updateResursbrist(def);   // omedelbar, oförändrad
-    this._pendIf('miljolyft', (this.S.oh - this.S.ohAtYearStart) >= 15);
+    this._pendIf('miljolyft', (this.S.oh - this.S.ohAtYearStart) >= this.cfg.miljolyftNetto);
     for (const def of OHALSA_EVENTS) {
       if (def.trigger.typ !== 'troskel') continue;
       if (def.complex && !this.cfg.features?.complexEvents) continue;
@@ -904,7 +959,7 @@ export class EcoLoco {
   _checkMiljolyft() {
     if (!this.cfg.features?.ohalsaEvents) return;
     if (this.S.firedCompanyEvents.includes('miljolyft')) return;
-    if ((this.S.oh - this.S.ohAtYearStart) >= 15) this._queueOhalsa(ohalsaEventById('miljolyft'));
+    if ((this.S.oh - this.S.ohAtYearStart) >= this.cfg.miljolyftNetto) this._queueOhalsa(ohalsaEventById('miljolyft'));
   }
   // RESURSBRIST (Skola): långvarigt tillstånd. Aktiveras ≤pa, upphör ≥av (hysteres). Visas en gång/spel.
   _updateResursbrist(def) {

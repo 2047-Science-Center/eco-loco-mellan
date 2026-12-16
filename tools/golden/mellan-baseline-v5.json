@@ -32,6 +32,7 @@
         "config": {
           "alliansBonus": 8,
           "alliansBoter": 8,
+          "buildingImpact": {},
           "companyCrisisMinRound": {
             "major": 4,
             "minor": 2
@@ -40,6 +41,8 @@
             "major": -25,
             "minor": -15
           },
+          "companyEventOverride": {},
+          "crisisOhalsa": null,
           "decisionSystem": "politics",
           "earlyRounds": 3,
           "grannskattAmount": 12,
@@ -61,6 +64,7 @@
           "marknadsavtalBonus": 8,
           "marknadsavtalOh": 2,
           "maxBuildsPerYear": null,
+          "miljolyftNetto": 15,
           "naturbruksskattAmount": 12,
           "naturreservatOh": 12,
           "ohMax": 100,
@@ -74,6 +78,7 @@
             }
           },
           "powerFromRound": 2,
+          "prestation": null,
           "redZone": 35,
           "resursbristProdFaktor": 0.8,
           "rounds": 8,
@@ -120,7 +125,7 @@
           "km": 6,
           "kp": 8,
           "namn": "Växthus",
-          "oh": -3,
+          "oh": -2,
           "tier": "standard"
         },
         "cost": {
@@ -186,7 +191,7 @@
           "km": 8,
           "kp": 6,
           "namn": "Handelsområde",
-          "oh": -3,
+          "oh": -2,
           "tier": "standard"
         },
         "cost": {
@@ -253,9 +258,9 @@
     {
       "ev": "ohalsa",
       "payload": {
-        "delta": -9,
+        "delta": -7,
         "mode": "neutralt",
-        "value": 41
+        "value": 43
       }
     },
     {
@@ -350,7 +355,7 @@
           "km": 8,
           "kp": 6,
           "namn": "Fabrik",
-          "oh": -3,
+          "oh": -2,
           "tier": "standard"
         },
         "cost": {
@@ -439,9 +444,9 @@
     {
       "ev": "ohalsa",
       "payload": {
-        "delta": -3,
-        "mode": "daligt",
-        "value": 38
+        "delta": -2,
+        "mode": "neutralt",
+        "value": 41
       }
     },
     {
@@ -514,7 +519,7 @@
           "km": 6,
           "kp": 8,
           "namn": "Sågverk",
-          "oh": -3,
+          "oh": -2,
           "tier": "standard"
         },
         "cost": {
@@ -625,9 +630,9 @@
     {
       "ev": "ohalsa",
       "payload": {
-        "delta": -12,
+        "delta": -11,
         "mode": "daligt",
-        "value": 26
+        "value": 30
       }
     },
     {
@@ -678,7 +683,7 @@
           "km": 6,
           "kp": 8,
           "namn": "Växthus",
-          "oh": -3,
+          "oh": -2,
           "tier": "standard"
         },
         "cost": {
@@ -722,8 +727,8 @@
       "ev": "ohalsa",
       "payload": {
         "delta": 14,
-        "mode": "daligt",
-        "value": 40
+        "mode": "neutralt",
+        "value": 44
       }
     },
     {
@@ -775,9 +780,9 @@
     {
       "ev": "ohalsa",
       "payload": {
-        "delta": 0,
-        "mode": "daligt",
-        "value": 40
+        "delta": 1,
+        "mode": "neutralt",
+        "value": 45
       }
     },
     {
@@ -800,7 +805,7 @@
           "farg": "#E7C24C",
           "namn": "Oxen",
           "teamId": "aker",
-          "varde": -3
+          "varde": -2
         }
       }
     },
@@ -873,7 +878,7 @@
       "payload": {
         "delta": 12,
         "mode": "neutralt",
-        "value": 52
+        "value": 57
       }
     },
     {
@@ -927,7 +932,7 @@
       "payload": {
         "delta": -3,
         "mode": "neutralt",
-        "value": 49
+        "value": 54
       }
     },
     {
@@ -1025,7 +1030,7 @@
       "payload": {
         "delta": 0,
         "mode": "neutralt",
-        "value": 49
+        "value": 54
       }
     },
     {
@@ -1113,7 +1118,7 @@
       "payload": {
         "delta": 0,
         "mode": "neutralt",
-        "value": 49
+        "value": 54
       }
     },
     {
@@ -1155,7 +1160,7 @@
       "payload": {
         "delta": 2,
         "mode": "neutralt",
-        "value": 51
+        "value": 56
       }
     },
     {
@@ -1209,7 +1214,7 @@
       "payload": {
         "delta": 0,
         "mode": "neutralt",
-        "value": 51
+        "value": 56
       }
     },
     {
@@ -1237,11 +1242,11 @@
       "payload": {
         "klimatbov": {
           "namn": "Björnen",
-          "skada": -15,
+          "skada": -14,
           "teamId": "skog"
         },
-        "oh": 51,
-        "reason": "Ön nådde bara 51 — under tröskeln 60.",
+        "oh": 56,
+        "reason": "Ön nådde bara 56 — under tröskeln 60.",
         "threshold": 60,
         "winner": {
           "kapital": 223,
@@ -1269,8 +1274,8 @@
     "inCrisis": false,
     "krisReplaysLeft": 2,
     "lastDelta": 0,
-    "oh": 51,
-    "ohAtYearStart": 49,
+    "oh": 56,
+    "ohAtYearStart": 54,
     "over": true,
     "pendingOhalsa": [],
     "powerTeam": "tundra",
@@ -1289,7 +1294,11 @@
       {
         "_builtThisYear": 0,
         "_gronStreak": 1,
+        "_gronStreakYears": [
+          5
+        ],
         "_gronThisYear": 0,
+        "_prestThisYear": false,
         "_roundCards": [],
         "_roundGain": 41,
         "_roundOh": 0,
@@ -1300,7 +1309,7 @@
         "farg": "#E7C24C",
         "gronBuilt": 2,
         "id": "aker",
-        "impactNeg": -12,
+        "impactNeg": -10,
         "impactPos": 6,
         "incM": 33,
         "incP": 0,
@@ -1327,7 +1336,7 @@
           },
           {
             "namn": "Växthus",
-            "oh": -3,
+            "oh": -2,
             "round": 4
           },
           {
@@ -1342,7 +1351,7 @@
           },
           {
             "namn": "Växthus",
-            "oh": -3,
+            "oh": -2,
             "round": 1
           }
         ],
@@ -1372,12 +1381,15 @@
             "tier": "gron"
           }
         ],
-        "totalImpact": -6
+        "smutsigBuilt": 1,
+        "totalImpact": -4
       },
       {
         "_builtThisYear": 0,
         "_gronStreak": 0,
+        "_gronStreakYears": [],
         "_gronThisYear": 0,
+        "_prestThisYear": false,
         "_roundCards": [],
         "_roundGain": 43,
         "_roundOh": 0,
@@ -1388,7 +1400,7 @@
         "farg": "#3F8F4A",
         "gronBuilt": 2,
         "id": "skog",
-        "impactNeg": -15,
+        "impactNeg": -14,
         "impactPos": 6,
         "incM": 35,
         "incP": 0,
@@ -1420,7 +1432,7 @@
           },
           {
             "namn": "Sågverk",
-            "oh": -3,
+            "oh": -2,
             "round": 3
           },
           {
@@ -1460,12 +1472,17 @@
             "tier": "smutsig"
           }
         ],
-        "totalImpact": -9
+        "smutsigBuilt": 2,
+        "totalImpact": -8
       },
       {
         "_builtThisYear": 0,
         "_gronStreak": 1,
+        "_gronStreakYears": [
+          3
+        ],
         "_gronThisYear": 0,
+        "_prestThisYear": false,
         "_roundCards": [],
         "_roundGain": 29,
         "_roundOh": 0,
@@ -1476,7 +1493,7 @@
         "farg": "#D98A3C",
         "gronBuilt": 1,
         "id": "tundra",
-        "impactNeg": -9,
+        "impactNeg": -8,
         "impactPos": 3,
         "incM": 0,
         "incP": 21,
@@ -1513,7 +1530,7 @@
           },
           {
             "namn": "Fabrik",
-            "oh": -3,
+            "oh": -2,
             "round": 2
           },
           {
@@ -1540,12 +1557,15 @@
             "tier": "gron"
           }
         ],
-        "totalImpact": -6
+        "smutsigBuilt": 1,
+        "totalImpact": -5
       },
       {
         "_builtThisYear": 0,
         "_gronStreak": 0,
+        "_gronStreakYears": [],
         "_gronThisYear": 0,
+        "_prestThisYear": false,
         "_roundCards": [],
         "_roundGain": 29,
         "_roundOh": 0,
@@ -1556,7 +1576,7 @@
         "farg": "#8A8F96",
         "gronBuilt": 1,
         "id": "stad",
-        "impactNeg": -9,
+        "impactNeg": -8,
         "impactPos": 3,
         "incM": 0,
         "incP": 21,
@@ -1598,7 +1618,7 @@
           },
           {
             "namn": "Handelsområde",
-            "oh": -3,
+            "oh": -2,
             "round": 1
           }
         ],
@@ -1620,7 +1640,8 @@
             "tier": "smutsig"
           }
         ],
-        "totalImpact": -6
+        "smutsigBuilt": 1,
+        "totalImpact": -5
       }
     ],
     "usedProposals": []

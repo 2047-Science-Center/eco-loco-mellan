@@ -1,5 +1,7 @@
 # Mellan — händelsesystemets balans & presentation (beslutsunderlag)
 
+> **OBS (2026-12-16): historiskt analys-/förslagsunderlag.** Siffrorna gällde när dokumentet skrevs (standardbyggnad −3, kriser −4/−8, Uppror −3, Miljölyft +15, gamla prestationsvillkor). Senare balansändringar är gjorda och gäller nu: se `design/handelser-spec.html`, `design/BALANS.md` och `design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md`. Texten nedan är oförändrad.
+
 *Skriven 2026-11-19 av Claude. Endast MELLAN (8 år), nuvarande motorläge (`ohalsaDelayed=true`). Syfte:
 avgöra om händelsesystemet behöver ändras INNAN vi utvecklar spelmotorn vidare. Ren analys — inga regler,
 trösklar, effekter, balansvärden eller presentation ändrade. Bygger vidare på

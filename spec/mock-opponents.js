@@ -23,7 +23,7 @@ export function mockOpponentsAct(engine, humans) {
   const rounds = engine.cfg.rounds ?? 8, threshold = engine.cfg.threshold ?? 60;
   const slutspel = (rounds - S.round) <= 1;   // sista (~2) året då öns slut-öhälsa MÅSTE nå tröskeln
   S.teams.filter(t => !skip.has(t.id) && !t.choice).forEach(t => {
-    const hand = handFor(t.id).filter(c => !(S.banDirtyThisRound && c.tier === 'smutsig'));
+    const hand = handFor(t.id, engine.cfg).filter(c => !(S.banDirtyThisRound && c.tier === 'smutsig'));
     const greenest = [...hand].sort((a, b) => b.oh - a.oh)[0];
     let card;
     if (oh < redZone + 8) {

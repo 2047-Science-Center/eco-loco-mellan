@@ -123,9 +123,9 @@ console.log('8) Resursförluster och öhälsoeffekter är OFÖRÄNDRADE (−10/�
   const ohBefore = e.getState().oh;
   e.fireDueCrises(); drain();                       // presentera BÅDA via kön (effekter tillämpas)
   const minor = evs.find(x => x.id === 'tundra_minor'), major = evs.find(x => x.id === 'tundra_major');
-  ok(minor && minor.dPengar === -10 && minor.ohalsa === -4, `minor: −10 pengar, −4 öhälsa`);
-  ok(major && major.dPengar === -20 && major.ohalsa === -8, `major: −20 pengar, −8 öhälsa`);
-  ok(e.getState().oh === ohBefore - 4 - 8, `öhälsa ${ohBefore} → ${e.getState().oh} (−4 −8 = −12)`);
+  ok(minor && minor.dPengar === -10 && minor.ohalsa === -3, `minor: −10 pengar, −3 öhälsa (Mellan, beslut 2026-12-16)`);
+  ok(major && major.dPengar === -20 && major.ohalsa === -6, `major: −20 pengar, −6 öhälsa (Mellan, beslut 2026-12-16)`);
+  ok(e.getState().oh === ohBefore - 3 - 6, `öhälsa ${ohBefore} → ${e.getState().oh} (−3 −6 = −9)`);
 }
 
 console.log('9) Flera samtidigt kvalificerade kriser köas korrekt (en i taget)');

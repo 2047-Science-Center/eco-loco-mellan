@@ -1,5 +1,7 @@
 # Mellan — händelsetäthet & negativa spiraler (förståelsefas)
 
+> **OBS (2026-12-16): historiskt analys-/förslagsunderlag.** Siffrorna gällde när dokumentet skrevs (standardbyggnad −3, kriser −4/−8, Uppror −3, Miljölyft +15, gamla prestationsvillkor). Senare balansändringar är gjorda och gäller nu: se `design/handelser-spec.html`, `design/BALANS.md` och `design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md`. Texten nedan är oförändrad.
+
 *Skriven 2026-11-18 av Claude. Endast MELLAN (8 år). Huvudfråga: kan händelsesystemet skapa för många
 avbrott eller en för snabb negativ spiral, trots att byggande och ekonomi fungerar bra i de 11 publika
 testspelningarna? Inga regler, byggkostnader, produktionsvärden, händelsetriggers eller händelseeffekter

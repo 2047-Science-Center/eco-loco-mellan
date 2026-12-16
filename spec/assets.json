@@ -338,7 +338,7 @@
     ]
   },
   "handelser": {
-    "_readme": "Ljud + riggljus per händelse-id. ljud = filnamn (utan .mp3) i assets/audio/rigg/. ljus = stor | liten | hela | eko | bra. Alla händelseljud spelas på centralhögtalaren.",
+    "_readme": "Ljud + riggljus per händelse-id. ljud = filnamn (utan .mp3) i assets/audio/rigg/. ljus = stor | liten | hela | eko | bra. Alla händelseljud spelas på centralhögtalaren. Före varje händelse går alltid happening (ljud + wave (svepet runt riggen), 3 s); ljud/ljus i tabellen kommer när rutan öppnas.",
     "aker_major": { "ljud": "event_storm", "ljus": "stor" },
     "aker_minor": { "ljud": "event_torka", "ljus": "liten" },
     "skog_major": { "ljud": "event_storm", "ljus": "stor" },
@@ -349,7 +349,7 @@
     "stad_minor": { "ljud": "event_torka", "ljus": "liten" },
     "storm": { "ljud": "event_storm", "ljus": "hela" },
     "varmebolja": { "ljud": "event_torka", "ljus": "hela" },
-    "resursbrist": { "ljud": "happening", "ljus": "hela" },
+    "resursbrist": { "ljud": "event_torka", "ljus": "hela" },
     "uppror": { "ljud": "event_uppror", "ljus": "hela" },
     "naturenblomstrar": { "ljud": "event_godskord", "ljus": "bra" },
     "miljolyft": { "ljud": "event_gronafonden", "ljus": "bra" },

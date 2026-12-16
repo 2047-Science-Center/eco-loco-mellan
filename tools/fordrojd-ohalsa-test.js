@@ -5,7 +5,7 @@
 //
 //   node tools/fordrojd-ohalsa-test.js
 
-import { EcoLoco, AREAS } from '../spec/engine.js';
+import { EcoLoco, AREAS, handFor } from '../spec/engine.js';
 import { VARIANTS } from '../spec/config/variants/index.js';
 
 let fails = 0;
@@ -18,9 +18,10 @@ function eng(variant = 'mellan', extra = {}) {
   const feat = { ...VARIANTS[variant].features, trade: true, ohalsaEvents: true };
   return new EcoLoco({ seed: 7, ...VARIANTS[variant], autoEventAtStart: false, features: feat, ...extra });
 }
-// Bygg ett år så öhälsan landar i ett intervall (standard = −3/bygge, inga kriser vid få byggen).
+// Bygg ett år så öhälsan landar i ett intervall (standard = −3/bygge, i Mellan −2 sedan 2026-12-16; inga kriser vid få byggen).
 function sankTill(e, target) {               // grovt: bygg standard tills öhälsan skulle hamna ~target
-  const steg = Math.ceil((e.getState().oh - target) / 3);
+  const per = Math.abs(handFor('aker', e.cfg).find(c => c.tier === 'standard').oh);
+  const steg = Math.ceil((e.getState().oh - target) / per);
   for (let i = 0; i < steg; i++) e.selectCard(IDS[i % 4], 'standard');
 }
 
@@ -165,7 +166,8 @@ console.log('14) Pågående händelsekö + ny fördröjd händelse krockar inte'
 {
   const e = eng(); e.start(); sankTill(e, 26); drain(e); e.endRound(); drain(e);   // [varmebolja, storm]
   // tvinga en företagshändelse i kön SAMTIDIGT som vi försöker avfyra en väntande
-  e.selectCard('tundra', 'smutsig'); e.selectCard('tundra', 'smutsig');            // OLJEUTSLÄPP aktiv (ej drainad)
+  // OLJEUTSLÄPP aktiv (ej drainad). Standard ger −2 i Mellan (var −3) → tröskeln −15 nås först efter något fler smutsiga byggen.
+  for (let i = 0; i < 4 && !e.getState().activeCompanyEvent; i++) { e.team('tundra').pengar = 100; e.team('tundra').material = 100; e.selectCard('tundra', 'smutsig'); }
   const r = e.fireNextPendingOhalsa();
   ok(r.ok === false && r.reason === 'en händelse visas redan', 'fördröjd händelse avfyras inte ovanpå en pågående popup');
   drain(e);                                                                         // lös företagshändelsen

@@ -6,6 +6,8 @@
 // INTE kopplad till live-servern än — live-Mellan kör fortfarande legacy (grund-3 + extra) tills vi
 // aktiverar i Etapp 3b. Inga balansvärden ändrade (de ligger i motorns DEFAULT_CONFIG).
 
+import { DELAD_BALANS_MELLAN_SKOLA } from '../shared-balance.js';
+
 export default {
   id: 'mellan',
   namn: 'Mellan',
@@ -35,6 +37,9 @@ export default {
       // tags: [...]                   // INGET taggfilter — urvalet styrs enbart av category-kvoterna
     },
   },
+
+  // ── BALANSBESLUT 2026-12-16: gemensamma med Skola (spec/config/shared-balance.js); standard −2 ligger i byggnadsbanken ──
+  ...DELAD_BALANS_MELLAN_SKOLA,
 
   // ── Valfria mekaniker / toggles (3b) ──
   kroning: true,             // sista årets öråd avgör → kröningsceremonin (spec/kroning.js)

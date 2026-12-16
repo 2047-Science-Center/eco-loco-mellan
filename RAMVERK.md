@@ -190,6 +190,14 @@ Tre händelsekategorier (motorn), presenterade som popups med ~10 s auto-paus (s
   direkt vid bygget; passerades den tidigare → köas vid byggfasens START (`engine.fireDueCrises()`, servern i
   `startTimer` efter Ö-råd — aldrig under bokslut/Ö-råd). Mellan/Skola; Flash saknar kriser. Se
   `design/MELLAN-NYA-KRISGRANSER.md`.
+  **BALANSREGLER 2026-12-16** (Klara): byggnadernas öhälsa smutsig −6 / **standard −2** / grön +3 gäller ALLA tre
+  versioner (byggnadsbanken `spec/content/buildings.js`). **Mellan + Skola delar** `spec/config/shared-balance.js`
+  (`crisisOhalsa` −3/−6, `companyEventOverride` Uppror 0, `miljolyftNetto` 18, `prestation`); Flash sprider den INTE
+  (Miljölyft +15). Prestationsmotorn (`engine._checkPrestationer`, bara när `cfg.prestation` finns) ger tak 1
+  individuell prestation/företag/spelår med prioritet och icke-förbrukande blockering; Uppror/Gemensam satsning
+  `minYear 2`. Variantspecifika avvikelser: överstyr nyckeln efter spridningen i variantens config.
+  Den GAMLA prestationslogiken (`cfg.prestation === null`) finns kvar orörd men används inte av någon version;
+  möjlig framtida kodstädning (se `design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md` §9).
 - **Öhälsohändelser** (`ohalsa`: NATUREN BLOMSTRAR/MILJÖLYFT/VÄRMEBÖLJA/STORM) — **FÖRDRÖJDA** (`cfg.ohalsaDelayed`,
   default på): KVALIFICERAS vid bokslut (`_qualifyPendingOhalsa` → `S.pendingOhalsa`), VISAS ~`ohalsaDelaySeconds`
   (30 s) **aktiv byggtid** in i NÄSTA byggfas via `fireNextPendingOhalsa()` (servern räknar aktiv tid i byggtimerns

@@ -65,9 +65,17 @@ function rigghandelse(p) {
   const lag = (p.teams?.length ? p.teams.map(r => r.teamId) : [p.teamId]).filter(Boolean);
   // områdeskriser bär ingen teamId om effekten är tom → regionen står i id:t (aker_/skog_/tundra_/stad_)
   const region = TEAMS.find(t => String(p.id).startsWith(t + '_'));
-  riggPublish(R_ + 'handelse', JSON.stringify({ id: p.id, ljus: h.ljus, lag: region ? [region] : lag }));
-  riggPublish(R_ + 'ljud', h.ljud + '.mp3');   // alla händelseljud centralt
+  // 1) HAPPENING FÖRST (Klara 2026-12-16): ljud + wave (svepet runt hela riggen) i 3 s, precis som spelledarpanelens HAPPENING-knapp, innan rutan öppnas.
+  // 2) När rutan öppnas: händelsens eget ljus; en kort paus senare händelsens eget ljud.
+  riggEvTimers.forEach(clearTimeout); riggEvTimers = [];
+  riggPublish(R_ + 'ljud', 'happening.mp3');
+  riggPublish(R_ + 'wave', '1');   // samma som spelledarpanelens HAPPENING-knapp: ljudet + wave (svepet runt hela riggen) i 3 s
+  const spec = JSON.stringify({ id: p.id, ljus: h.ljus, lag: region ? [region] : lag });
+  riggEvTimers.push(setTimeout(() => { riggPublish(R_ + 'wave', '0'); riggPublish(R_ + 'handelse', spec); }, RIGG_CUE_S * 1000));
+  riggEvTimers.push(setTimeout(() => riggPublish(R_ + 'ljud', h.ljud + '.mp3'), RIGG_CUE_S * 1000 + RIGG_PAUS_MS));   // alla händelseljud centralt
 }
+let riggEvTimers = [];
+const RIGG_PAUS_MS = 200;   // liten paus mellan rutans öppnande och händelsens eget ljud
 // Bänkarnas kontrollbord: src/mqtt.js (attachMqtt) bygger topics/innehåll per bänk
 // (ecoloco/<benchId>/money|resources|winner|looser). Här kopplar vi den mot SAMMA broker,
 // RETAINED (-r) så en bänk som startar om / ansluter sent direkt får senaste värdet.
@@ -567,7 +575,7 @@ function resetToLobby(orsak = 'spelledare') {
   clearTimeout(cerTimer);
   slutdel = null; cer = null; lastAwards = null; resolvingNow = false;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null; clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;   // ÖRÅD-politik avbryts vid omstart
-  started = false; paused = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  started = false; paused = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   klar = new Set(); tutBeats = {}; awardsVantar = new Set(); trailerPlayedAuto = false;
   for (const id of TEAMS) if (claims[id] === 'bot') claims[id] = null;   // släpp botarna, behåll människornas platser
   // En bänk vars lag en bot tagit över är fortfarande ansluten och tror att den har laget → ge tillbaka det.
@@ -644,7 +652,7 @@ function newEngine() {
   engine = new EcoLoco(engineCfg());
   engine.setGm(gmMode);   // spegla serverns GM-läge in i den nya motorn
   engine.cfg.autoEventAtStart = false;   // händelsen körs INTE vid årsstart (i örådet) → servern kör den ~30 s in i året
-  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null;
   clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;
   // Persistens: ny session (sessionId = tidsstämpel) med metadata-startrad. Fire-and-forget, data/ gitignorerad.

@@ -1,5 +1,7 @@
 # Händelsesystemet — balanssimulering (förståelsefas)
 
+> **OBS (2026-12-16): historiskt analys-/förslagsunderlag.** Siffrorna gällde när dokumentet skrevs (standardbyggnad −3, kriser −4/−8, Uppror −3, Miljölyft +15, gamla prestationsvillkor). Senare balansändringar är gjorda och gäller nu: se `design/handelser-spec.html`, `design/BALANS.md` och `design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md`. Texten nedan är oförändrad.
+
 *Skriven 2026-11-19 av Claude. Syfte: förstå hur Eco Locos ekonomi faktiskt fungerar med det nya
 händelsesystemet (företags-, öhälso- och GM-händelser) INNAN balansering. Inga balansvärden ändrade.*
 

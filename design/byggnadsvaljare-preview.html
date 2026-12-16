@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Byggnadsväljare — kompositionspreview</title>
+<!--
+  Visuell prototyp: 12 byggnadsstickers (beskurna, design/stickers/trim/) komponerade som SEPARATA
+  CSS-lager ovanpå 4 flytande markunderlag (design/stickers/mark/{aker,skog,tundra,stad}.png).
+  Inga bilder bakas ihop permanent. Rör inte spelkod/regler/kartalgoritm. Ingen commit.
+  Markunderlagen laddas från stickers/mark/<zon>.png; saknas de visas en SVG-PLATSHÅLLARE (tydligt märkt)
+  så komposition/skala/sliders kan granskas redan nu — byt in de riktiga PNG:erna så används de direkt.
+-->
+<style>
+  :root{ --bg:#0c0b08; --panel:#14120E; --panel2:#1b1812; --edge:#3a3020; --text:#EFE8D6; --dim:#9b927d;
+         --gold:#E7C24C; --pengar:#F0B33C; --material:#8FB3C4; --good:#3DD68C; --bad:#f0875b; color-scheme:dark; }
+  *{box-sizing:border-box;} body{margin:0;background:var(--bg);color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:18px 20px 60px;}
+  h1{font-size:19px;margin:0 0 2px;} .sub{color:var(--dim);font-size:12.5px;margin-bottom:14px;max-width:900px;line-height:1.5;}
+  .warn{background:#2a2410;border:1px solid #5a4a1e;color:#e8d79a;font-size:12px;padding:8px 12px;border-radius:8px;margin-bottom:16px;}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:18px;}
+  .bar .grp{display:flex;gap:4px;background:#17140e;border:1px solid var(--edge);border-radius:8px;padding:3px;}
+  button{font:inherit;font-size:12.5px;padding:5px 12px;border-radius:6px;background:#262b20;color:#e9e4d6;border:1px solid #3a4030;cursor:pointer;}
+  button[aria-pressed=true]{background:#4a5a36;border-color:#6f8a50;}
+  .bar label{font-size:12px;color:var(--dim);margin-left:6px;}
+  /* ÖVERSIKT */
+  .zone-row{margin-bottom:10px;}
+  .zone-row h2{font-size:13px;letter-spacing:2px;color:var(--gold);margin:14px 0 8px;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  .cell{background:linear-gradient(180deg,#17140f,#100e0a);border:1px solid var(--edge);border-radius:14px;padding:10px;}
+  .stage{position:relative;width:100%;aspect-ratio:1/1;overflow:visible;}
+  .stage .ground{position:absolute;left:50%;top:50%;width:100%;transform:translate(-50%,-50%);display:block;
+    filter:drop-shadow(0 10px 14px rgba(0,0,0,.5));}
+  .stage .bldg{position:absolute;image-rendering:auto;}
+  .nm{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;}
+  .nm b{font-size:14px;} .nm .tier{font-size:10.5px;color:var(--dim);}
+  .sliders{margin-top:8px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;font-size:11px;color:var(--dim);}
+  .sliders input[type=range]{width:100%;}
+  .sliders .val{font-family:ui-monospace,monospace;color:#cfe7ee;min-width:38px;text-align:right;}
+  .cell .rowbtn{margin-top:8px;display:flex;gap:6px;}
+  .cell .rowbtn button{font-size:11px;padding:3px 8px;}
+  /* SPELVY */
+  .selector{max-width:1180px;}
+  .modenote{font-size:12px;color:var(--dim);margin:0 0 14px;}
+  .region{margin-bottom:18px;}
+  .region h3{font-size:12px;letter-spacing:1.5px;color:var(--gold);margin:0 0 8px;}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+  .card{background:linear-gradient(180deg,#201c14,#15120d);border:2px solid var(--edge);border-radius:14px;padding:10px;display:flex;gap:12px;align-items:center;}
+  .card .ico{position:relative;width:120px;height:120px;flex:none;}
+  .card .ico .ground{position:absolute;left:50%;top:50%;width:100%;transform:translate(-50%,-50%);}
+  .card .ico .bldg{position:absolute;}
+  .card .t{font-size:15px;font-weight:700;} .card .meta{font-size:11.5px;color:var(--dim);line-height:1.7;margin-top:3px;}
+  .num{font-family:ui-monospace,Menlo,monospace;font-weight:800;}
+  .hide{display:none!important;}
+  .foot{position:fixed;left:0;right:0;bottom:0;background:#0f0d09;border-top:1px solid var(--edge);padding:8px 16px;display:flex;gap:10px;align-items:center;font-size:12px;color:var(--dim);}
+  .foot button{font-size:12px;}
+</style>
+</head>
+<body>
+<h1>Byggnadsväljare — kompositionspreview</h1>
+<div class="sub">12 beskurna byggnadsstickers komponerade som separata lager ovanpå fyra flytande markunderlag.
+  Byggnadsstickers och markunderlag hålls som separata original. Justera skala/position per byggnad nedan; värdena går att kopiera för senare integration.</div>
+<div class="warn" id="warn">⚠ Markunderlagen (<code>stickers/mark/&lt;zon&gt;.png</code>) hittades inte på disk — visar SVG-platshållare.
+  Lägg de fyra PNG-filerna där så byts de in automatiskt vid omladdning.</div>
+
+<div class="bar">
+  <div class="grp" id="modeTabs">
+    <button data-mode="oversikt" aria-pressed="true">Illustrationsöversikt</button>
+    <button data-mode="spelvy">Realistisk spelvy</button>
+  </div>
+  <span id="verWrap" class="hide"><label>Version:</label>
+    <span class="grp" id="verTabs">
+      <button data-ver="flash" aria-pressed="true">Flash</button>
+      <button data-ver="mellan">Mellan</button>
+      <button data-ver="skola">Skola</button>
+    </span>
+  </span>
+</div>
+
+<div id="oversikt"></div>
+<div id="spelvy" class="selector hide"><div class="modenote" id="modenote"></div><div id="regions"></div></div>
+
+<div class="foot">
+  <span>Finjustera med reglagen · värden sparas lokalt i denna webbläsare.</span>
+  <button id="copyParams">Kopiera alla parametrar (JSON)</button>
+  <button id="resetAll">Återställ alla</button>
+  <span id="copymsg"></span>
+</div>
+
+<script>
+// ───────── Speldata (spegel av spec/content/buildings.js — endast visning, inga ändringar) ─────────
+const BUILDINGS=[
+ {id:'aker_smutsig',region:'aker',tier:'smutsig',namn:'Storodling',cost:{p:8,m:0},prod:{p:0,m:9},impact:-6},
+ {id:'aker_standard',region:'aker',tier:'standard',namn:'Växthus',cost:{p:8,m:6},prod:{p:0,m:7},impact:-2},
+ {id:'aker_gron',region:'aker',tier:'gron',namn:'Ekogård',cost:{p:14,m:10},prod:{p:0,m:5},impact:3},
+ {id:'skog_smutsig',region:'skog',tier:'smutsig',namn:'Skövling',cost:{p:8,m:0},prod:{p:0,m:9},impact:-6},
+ {id:'skog_standard',region:'skog',tier:'standard',namn:'Sågverk',cost:{p:8,m:6},prod:{p:0,m:7},impact:-2},
+ {id:'skog_gron',region:'skog',tier:'gron',namn:'Hållbart skogsbruk',cost:{p:14,m:10},prod:{p:0,m:5},impact:3},
+ {id:'tundra_smutsig',region:'tundra',tier:'smutsig',namn:'Oljefält',cost:{p:0,m:8},prod:{p:9,m:0},impact:-6},
+ {id:'tundra_standard',region:'tundra',tier:'standard',namn:'Fabrik',cost:{p:6,m:8},prod:{p:7,m:0},impact:-2},
+ {id:'tundra_gron',region:'tundra',tier:'gron',namn:'Vindkraft',cost:{p:10,m:14},prod:{p:5,m:0},impact:3},
+ {id:'stad_smutsig',region:'stad',tier:'smutsig',namn:'Betongstad',cost:{p:0,m:8},prod:{p:9,m:0},impact:-6},
+ {id:'stad_standard',region:'stad',tier:'standard',namn:'Handelsområde',cost:{p:6,m:8},prod:{p:7,m:0},impact:-2},
+ {id:'stad_gron',region:'stad',tier:'gron',namn:'Stadskvarter',cost:{p:10,m:14},prod:{p:5,m:0},impact:3},
+];
+const REGIONS={aker:'ÅKER — Oxen',skog:'SKOG — Björnen',tundra:'TUNDRA — Räven',stad:'STAD — Örnen'};
+const MODES={flash:{namn:'Flash',ar:4,note:'4 år · max 1 bygge/lag/år · 5-minutersvarianten'},
+             mellan:{namn:'Mellan',ar:8,note:'8 år · obegränsat antal byggen/år'},
+             skola:{namn:'Skola',ar:10,note:'~10 år · obegränsat · uppgraderingar & beroenden'}};
+// per-TYP beskärnings-ankare (GEO, från trim/_geometri.json) — samma markkontaktspunkt som på kartan
+const AY={aker_smutsig:.866,aker_standard:.813,aker_gron:.842,skog_smutsig:.850,skog_standard:.838,skog_gron:.831,
+  tundra_smutsig:.863,tundra_standard:.839,tundra_gron:.894,stad_smutsig:.827,stad_standard:.816,stad_gron:.828};
+
+// ───────── Kompositionsparametrar (SKILDA från kartans placering) ─────────
+// Per byggnad: scale = bredd i % av markplättens bredd · dx/dy = förskjutning i % · surf = markytans mitt-y i %.
+// Individuella defaults (ej samma för alla) → naturlig relativ tyngd. Reglagen finjusterar.
+const SURF={aker:54,skog:56,tundra:56,stad:55};   // markytans front-center-y per zon (mätt mot de riktiga öarna)
+// Default-komposition = Klaras intrimmade värden (2026-11-27).
+const DEF={
+ aker_smutsig:{scale:65,dx:0,dy:4}, aker_standard:{scale:74,dx:0,dy:0}, aker_gron:{scale:74,dx:0,dy:3},
+ skog_smutsig:{scale:73,dx:0,dy:6}, skog_standard:{scale:72,dx:0,dy:2}, skog_gron:{scale:74,dx:0,dy:5},
+ tundra_smutsig:{scale:79,dx:0,dy:6}, tundra_standard:{scale:76,dx:0,dy:4}, tundra_gron:{scale:80,dx:0,dy:2},
+ stad_smutsig:{scale:86,dx:0,dy:6}, stad_standard:{scale:85,dx:0,dy:4}, stad_gron:{scale:87,dx:0,dy:6},
+};
+const LS='ecoloco-bvaljare-params';
+let PARAMS=structuredClone(DEF);
+try{const s=JSON.parse(localStorage.getItem(LS)||'null'); if(s)for(const k in DEF)if(s[k])PARAMS[k]={...DEF[k],...s[k]};}catch(e){}
+function saveParams(){try{localStorage.setItem(LS,JSON.stringify(PARAMS));}catch(e){}}
+
+// ───────── Markunderlag: riktig PNG om den finns, annars SVG-platshållare ─────────
+const ZCOL={aker:'#E7C24C',skog:'#4C9A52',tundra:'#D98A3C',stad:'#8A8F96'};
+function placeholderSVG(zone){
+  const c=ZCOL[zone], cd=shade(c,-28), rock='#b7ab93', rockd='#8c8068', rockdd='#6f6450';
+  // iso markplätt + chunky klippbas
+  return 'data:image/svg+xml;utf8,'+encodeURIComponent(
+`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400'>
+<defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${c}'/><stop offset='1' stop-color='${cd}'/></linearGradient></defs>
+<path d='M30 300 L30 250 Q30 245 36 244 L100 300 Z' fill='${rockdd}'/>
+<path d='M30 250 Q90 320 200 322 Q310 320 370 250 L370 300 Q310 372 200 374 Q90 372 30 300 Z' fill='${rockd}'/>
+<path d='M30 250 Q90 310 200 312 Q310 310 370 250 Q335 300 200 304 Q65 300 30 250 Z' fill='${rock}'/>
+<ellipse cx='200' cy='200' rx='175' ry='92' fill='url(#g)'/>
+<ellipse cx='200' cy='200' rx='175' ry='92' fill='none' stroke='${cd}' stroke-opacity='.5' stroke-width='2'/>
+<g fill='${rock}'>
+<circle cx='70' cy='188' r='9'/><circle cx='330' cy='188' r='9'/><circle cx='200' cy='128' r='7'/><circle cx='200' cy='272' r='8'/></g>
+<text x='200' y='205' font-family='sans-serif' font-size='13' fill='${cd}' text-anchor='middle' opacity='.8'>platshållare</text>
+</svg>`);
+}
+function shade(hex,amt){let n=parseInt(hex.slice(1),16),r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;
+  r=Math.max(0,Math.min(255,r));g=Math.max(0,Math.min(255,g));b=Math.max(0,Math.min(255,b));
+  return '#'+(r<<16|g<<8|b).toString(16).padStart(6,'0');}
+let MARK_OK={aker:false,skog:false,tundra:false,stad:false};
+function groundSrc(zone){return `stickers/mark/${zone}.png`;}
+
+// ───────── Komposition (återanvändbar) ─────────
+function buildStage(b, interactive){
+  const st=document.createElement('div'); st.className='stage';
+  const g=document.createElement('img'); g.className='ground'; g.alt='markunderlag '+b.region;
+  g.src=groundSrc(b.region);
+  g.onerror=()=>{ g.onerror=null; g.src=placeholderSVG(b.region); };
+  g.onload=()=>{ if(g.src.indexOf('data:')!==0){ MARK_OK[b.region]=true; checkWarn(); } };
+  const im=document.createElement('img'); im.className='bldg'; im.src='stickers/trim/'+b.id+'.png'; im.alt=b.namn;
+  st.appendChild(g); st.appendChild(im);
+  const apply=()=>{ const p=PARAMS[b.id], ay=AY[b.id]*100, surf=SURF[b.region];
+    im.style.width=p.scale+'%';
+    im.style.left=(50+p.dx)+'%'; im.style.top=(surf+p.dy)+'%';
+    im.style.transform=`translate(-50%,-${ay.toFixed(1)}%)`; };
+  apply(); st._apply=apply;
+  return st;
+}
+function checkWarn(){ if(Object.values(MARK_OK).some(v=>v)) document.getElementById('warn').classList.add('hide'); }
+
+// ───────── Översikt ─────────
+function renderOversikt(){
+  const root=document.getElementById('oversikt'); root.innerHTML='';
+  for(const zone of ['aker','skog','tundra','stad']){
+    const row=document.createElement('div'); row.className='zone-row';
+    row.innerHTML=`<h2>${REGIONS[zone]}</h2>`;
+    const grid=document.createElement('div'); grid.className='grid3';
+    for(const b of BUILDINGS.filter(x=>x.region===zone)){
+      const cell=document.createElement('div'); cell.className='cell';
+      const stage=buildStage(b,true); cell.appendChild(stage);
+      const nm=document.createElement('div'); nm.className='nm';
+      nm.innerHTML=`<b>${b.namn}</b><span class="tier">${b.tier}</span>`; cell.appendChild(nm);
+      const sl=document.createElement('div'); sl.className='sliders';
+      const mk=(key,lab,min,max,step)=>{ const p=PARAMS[b.id];
+        const id=b.id+'_'+key;
+        sl.insertAdjacentHTML('beforeend',`<span>${lab}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${p[key]}"><span class="val" id="${id}_v">${p[key]}</span>`);
+      };
+      mk('scale','Skala',30,100,1); mk('dx','X',-30,30,1); mk('dy','Y',-30,30,1);
+      cell.appendChild(sl);
+      const rb=document.createElement('div'); rb.className='rowbtn';
+      rb.innerHTML=`<button data-reset="${b.id}">Återställ</button>`; cell.appendChild(rb);
+      grid.appendChild(cell);
+      // koppla reglage
+      ['scale','dx','dy'].forEach(key=>{ const inp=cell.querySelector('#'+b.id+'_'+key);
+        inp.oninput=()=>{ PARAMS[b.id][key]=+inp.value; cell.querySelector('#'+b.id+'_'+key+'_v').textContent=inp.value; stage._apply(); saveParams(); }; });
+      rb.querySelector('button').onclick=()=>{ PARAMS[b.id]=structuredClone(DEF[b.id]);
+        ['scale','dx','dy'].forEach(key=>{ const inp=cell.querySelector('#'+b.id+'_'+key); inp.value=PARAMS[b.id][key]; cell.querySelector('#'+b.id+'_'+key+'_v').textContent=inp.value; });
+        stage._apply(); saveParams(); };
+    }
+    row.appendChild(grid); root.appendChild(row);
+  }
+}
+
+// ───────── Spelvy ─────────
+let VER='flash';
+function renderSpelvy(){
+  document.getElementById('modenote').textContent=`${MODES[VER].namn}: ${MODES[VER].note}`;
+  const root=document.getElementById('regions'); root.innerHTML='';
+  for(const zone of ['aker','skog','tundra','stad']){
+    const sec=document.createElement('div'); sec.className='region';
+    sec.innerHTML=`<h3>${REGIONS[zone]}</h3>`;
+    const cards=document.createElement('div'); cards.className='cards';
+    for(const b of BUILDINGS.filter(x=>x.region===zone)){
+      const card=document.createElement('div'); card.className='card';
+      const ico=document.createElement('div'); ico.className='ico';
+      const stage=buildStage(b,false);
+      // återanvänd komposition men i liten ikon-box
+      ico.appendChild(stage.querySelector('.ground')); ico.appendChild(stage.querySelector('.bldg'));
+      // applicera params direkt på ikonens bldg
+      const p=PARAMS[b.id], ay=AY[b.id]*100;
+      const bi=ico.querySelector('.bldg'); bi.style.width=p.scale+'%'; bi.style.left=(50+p.dx)+'%'; bi.style.top=(SURF[b.region]+p.dy)+'%'; bi.style.transform=`translate(-50%,-${ay.toFixed(1)}%)`;
+      const gi=ico.querySelector('.ground'); gi.onerror=()=>{gi.onerror=null;gi.src=placeholderSVG(b.region);};
+      card.appendChild(ico);
+      const info=document.createElement('div');
+      const costTxt=[b.cost.p?`<span class="num" style="color:var(--pengar)">${b.cost.p}</span> pengar`:null, b.cost.m?`<span class="num" style="color:var(--material)">${b.cost.m}</span> material`:null].filter(Boolean).join(' + ')||'gratis';
+      const prodTxt=[b.prod.p?`<span class="num" style="color:var(--pengar)">+${b.prod.p}</span> pengar/år`:null, b.prod.m?`<span class="num" style="color:var(--material)">+${b.prod.m}</span> material/år`:null].filter(Boolean).join(' · ');
+      const ohCol=b.impact>0?'var(--good)':'var(--bad)'; const ohTxt=`<span class="num" style="color:${ohCol}">${b.impact>0?'+':''}${b.impact}</span> öhälsa`;
+      info.innerHTML=`<div class="t">${b.namn}</div><div class="meta">Kostar ${costTxt}<br>Ger ${prodTxt}<br>Påverkar ${ohTxt}</div>`;
+      card.appendChild(info); cards.appendChild(card);
+    }
+    sec.appendChild(cards); root.appendChild(sec);
+  }
+}
+
+// ───────── Lägesväxling ─────────
+function setMode(m){
+  document.getElementById('oversikt').classList.toggle('hide',m!=='oversikt');
+  document.getElementById('spelvy').classList.toggle('hide',m!=='spelvy');
+  document.getElementById('verWrap').classList.toggle('hide',m!=='spelvy');
+  [...document.querySelectorAll('#modeTabs button')].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));
+  if(m==='spelvy') renderSpelvy(); else renderOversikt();
+}
+document.getElementById('modeTabs').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.mode);};
+document.getElementById('verTabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;VER=b.dataset.ver;
+  [...document.querySelectorAll('#verTabs button')].forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.ver===VER)));renderSpelvy();};
+document.getElementById('copyParams').onclick=()=>{ const out={SURF,params:PARAMS};
+  navigator.clipboard?.writeText(JSON.stringify(out,null,2)).then(()=>{document.getElementById('copymsg').textContent='✓ kopierat';setTimeout(()=>document.getElementById('copymsg').textContent='',2000);}); };
+document.getElementById('resetAll').onclick=()=>{ PARAMS=structuredClone(DEF); saveParams(); renderOversikt(); };
+
+renderOversikt();
+</script>
+</body>
+</html>
