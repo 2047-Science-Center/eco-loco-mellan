@@ -3472,7 +3472,69 @@ if (params.has('kroningtest')) {
         vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar: kvariant === 'flash' ? 4 : 8,
         placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
         bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
-      }, { rost: (id) => introRost(id), variant: kvariant, knapp: 'SPELA IGEN', onKnapp: () => location.reload() });
+      }, { rost: (id) => { try { audio.play(id); } catch {} }, variant: kvariant, knapp: 'SPELA IGEN', onKnapp: () => location.reload() });
+    }, 800);
+  }, { once: true });
+}
+
+// ═══ TEST: hela avslutet — öråd → prisceremoni (3 kort med röst) → kröning — med RIKTIG visuell timing ═══
+//   spel.html?avslutsprov=vinst  (eller =forlust för "ön föll");  &variant=flash för Flash-röst/år.
+//   Rösten spelas lokalt på skärmen (i riktigt spel driver servern den till centralhögtalaren).
+if (params.has('avslutsprov')) {
+  const vinst = params.get('avslutsprov') !== 'forlust';
+  const kvariant = params.get('variant') === 'flash' ? 'flash' : 'mellan';
+  const ar = kvariant === 'flash' ? 4 : 8;
+  const prov = (id) => { try { audio.play(id); } catch {} };          // PROV: rösten lokalt på skärmen
+  const paus = ms => new Promise(r => setTimeout(r, ms));
+  const NAMN = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };
+  const komm = () => 1 + Math.floor(Math.random() * 5);
+  ['ov-attract', 'ov-narrativ', 'ov-start'].forEach(id => $(id)?.classList.remove('open'));
+  const hint = document.createElement('div');
+  hint.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#060504;color:#C9A94F;font:800 30px/1.4 Oxanium,system-ui,sans-serif;letter-spacing:2px;cursor:pointer;text-align:center;padding:30px';
+  hint.innerHTML = `Tryck för att spela hela avslutet ▸<br><span style="font-size:17px;opacity:.6">öråd → prisutdelning → kröning (${vinst ? 'vinst' : 'ön föll'})</span>`;
+  document.body.appendChild(hint);
+  hint.addEventListener('pointerdown', () => {
+    audio.unlock(); hint.textContent = '…';
+    setTimeout(async () => {                 // kort paus så röstfilerna hinner laddas (bara i provet)
+      hint.remove();
+      // 1) ÖRÅD — RÅDET SAMLAS (samma skylt som i spelet)
+      prevAwardBild = '';
+      $('awardcard').className = 'awardcard prize ingen';
+      $('awardcard').innerHTML =
+        `<div class="aw-ban mid" style="--acc:var(--gold)"><div class="bar"></div>`
+        + `<div class="lg"><span class="halo"></span>${ico('orad', 150)}</div>`
+        + `<div class="info row"><div class="nm">ÖRÅD</div><div class="sub">– RÅDET SAMLAS</div></div>`
+        + `<div class="vl"><span class="lab">ÅR</span><span class="num2">${ar}</span></div></div>`;
+      $('ov-award').classList.add('open');
+      prov('orad_samlas');
+      await paus(3500);
+      // 2) PRISUTDELNING — ledande → eldsjäl → sabotör (intro → lagnamn → slumpad kommentar)
+      const priser = [
+        { typ: 'led', w: { teamId: 'aker', namn: 'Oxen', varde: 142 } },
+        { typ: 'eld', w: { teamId: 'skog', namn: 'Björnen', varde: 23 } },
+        { typ: 'sab', w: { teamId: 'stad', namn: 'Örnen', varde: 31 } },
+      ];
+      for (const p of priser) {
+        await tonaUtOrad();
+        renderAwardCard(p.typ, p.w);
+        $('ov-award').classList.add('open');
+        prov(`${p.typ}_intro`);
+        await paus(1800); prov(`namn_${NAMN[p.w.teamId]}`);
+        await paus(1600); prov(`${p.typ}_komm_${komm()}`);
+        await paus(1600);
+      }
+      $('ov-award').classList.remove('open');
+      await paus(400);
+      // 3) KRÖNING (vinst eller "ön föll")
+      visaKroning({
+        vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar,
+        placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
+        bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
+      }, {
+        rost: prov, variant: kvariant,
+        knapp: vinst ? 'SE ÖN FÖLL ▸' : 'SE VINST ▸',
+        onKnapp: () => { location.search = `?avslutsprov=${vinst ? 'forlust' : 'vinst'}${kvariant === 'flash' ? '&variant=flash' : ''}`; },
+      });
     }, 800);
   }, { once: true });
 }
