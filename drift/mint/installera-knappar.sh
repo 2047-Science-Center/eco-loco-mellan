@@ -48,6 +48,19 @@ if systemctl --user list-unit-files 2>/dev/null | grep -q '^eco-loco-server'; th
   lagg_knapp "eco-loco-testarig.desktop"    "testa-riggen.sh"
   lagg_knapp "eco-loco-halsokoll.desktop"   "halsokoll.sh"
   lagg_knapp "eco-loco-pult.desktop"        "oppna-pulten.sh"
+  # Pulten + coachen öppnas av sig själva när datorn startar (Klara 2026-12-17).
+  mkdir -p "$HOME/.config/autostart"
+  cat > "$HOME/.config/autostart/eco-loco-pult.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Eco Loco spelledarpult
+Comment=Öppnar spelledarpulten och startar coachen (drift/mint/installera-knappar.sh)
+Exec=bash "$HERE/oppna-pulten.sh" --vid-start
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=5
+NoDisplay=true
+EOF
+  echo "  ✓ pulten och coachen öppnas automatiskt vid start"
 else
   # BÄNK (Klara 2026-12-14): bara knappar som gör något här. Spelet, riggen och pulten bor på
   # spelledar-NUC:en. "Starta <lag>" (eco-loco-starta.desktop) läggs av installera-mint.sh kiosk.
@@ -55,6 +68,7 @@ else
   lagg_knapp "eco-loco-ladda-om.desktop"    "ladda-om-skarm.sh"
   lagg_knapp "eco-loco-uppdatera.desktop"   "uppdatera.sh"
   lagg_knapp "eco-loco-halsokoll.desktop"   "halsokoll.sh"
+  rm -f "$HOME/.config/autostart/eco-loco-pult.desktop"
   for k in eco-loco-starta-om.desktop eco-loco-allt.desktop eco-loco-riggomstart.desktop \
            eco-loco-testarig.desktop eco-loco-pult.desktop; do ta_bort_knapp "$k"; done
 fi

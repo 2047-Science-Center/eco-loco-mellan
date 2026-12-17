@@ -21,7 +21,8 @@ på servern – kommer servern upp senare än så, tryck **Ladda om skärmen** p
   på bänkens skrivbord. Syns bara skrivbordet: tryck **Starta Oxen / Björnen / Räven / Örnen**.
 
 ## 4. Öppna spelledarpulten
-- Tryck **Öppna spelledar-pulten** på spelledarens skrivbord. Då startar även coachen till iPaden.
+- Pulten och coachen till iPaden öppnas av sig själva när spelledardatorn startar. Kommer pulten inte
+  upp inom ett par minuter: tryck **Öppna spelledar-pulten** på skrivbordet.
 - iPaden: anslut till samma wifi och skriv in adressen som står i pultens **COACH**-ruta
   (t.ex. `http://192.168.0.70:8790`). Läs alltid adressen i pulten – den kan ändras.
 
