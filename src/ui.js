@@ -268,7 +268,9 @@ function obsEnsure() {
   let S; try { S = E()?.getState?.(); } catch { S = null; }
   if (S && S.round >= 1 && !S.over) {
     obsHolding(false);
-    if (obsRound !== S.round) { obsRound = S.round; try { rebuildFromState(S); } catch {} }
+    // Kör rebuild SERIELLT via vyns kö (inte direkt) så den aldrig krockar med en pågående ruta/bygge
+    // → inga dubbla/saknade byggnader vid årsbyte. State läses vid körning (färskast).
+    if (obsRound !== S.round) { obsRound = S.round; run(async () => { try { rebuildFromState(E().getState()); } catch {} }); }
   } else if (S && S.over) {
     obsHolding(false);               // slut/kröning sköts av de forwardade sluteventsen
   } else {
