@@ -820,7 +820,7 @@ function startTimer() {
     if (timerLeft <= 10 && timerLeft > 0 && !countdownFired) { countdownFired = true; riggSend('ecoloco/rigg/countdown', 1); }
     if (timerLeft <= 0) { riggSend('ecoloco/rigg/countdown', 0); stopTimer(); forceResolve(); }
   }, 1000);
-  maybeResolve();   // KLAR-tryck som gjordes i glappet efter Ö-rådet (före byggtimern) räknas nu
+  if (klar.size) maybeResolve();   // KLAR-tryck från glappet efter Ö-rådet räknas nu. Villkoret klar.size: utan skärmar är every() sant → roundReplay→startTimer→forceResolve kunde loopa (Politik & Ö-råd)
 }
 function stopTimer() {
   for (const id of [...offers.keys()]) stangOffer(id, 'tiden är slut', 'tid');
@@ -1156,7 +1156,7 @@ function endBuildDilemma() {                          // dilemmat avgjort → å
   // Återuppta BARA om spelledaren inte också pausat manuellt — annars stannar spelet pausat.
   broadcastPause();
   // Byggtimern (timerInt) tickar vidare av sig själv när autoPaused släppts (den stoppades aldrig).
-  maybeResolve();   // KLAR-tryck som gjordes under dilemmat (och väntade) får nu avsluta året
+  if (klar.size) maybeResolve();   // KLAR-tryck som gjordes under dilemmat (och väntade) får nu avsluta året
 }
 
 function startPolitics() {
