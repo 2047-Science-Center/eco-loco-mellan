@@ -37,7 +37,8 @@ export const MANUS = {
   // ── Prisceremonin ──
   radet_samlas: { av: { sag: ['Örådet samlas. Hur har det gått i år?', 'Året är slut. Örådet samlas.', 'Centralmakten kallar till Örådet.'], gor: 'Tryck VISA FÖRSTA PRISET när alla lyssnar.' },
                   pa: { gor: 'Centralmakten öppnar Örådet. Tryck VISA FÖRSTA PRISET när rösten är klar.' } },
-  pris_led:     { av: { sag: ['Årets ledande företag är {lag}!', 'Årets ledande företag: {lag}. Rikast i år.', 'Mest kapital av alla: {lag}.'], gor: 'Tryck vidare när du är klar.' },
+  // Ledande = kapitalet ökade mest UNDER ÅRET (inte rikast totalt) → skriv inte "rikast" eller "mest kapital".
+  pris_led:     { av: { sag: ['Årets ledande företag är {lag}!', 'Årets ledande företag: {lag}. Störst vinst i år.', 'Ingen växte mer i år än {lag}.'], gor: 'Tryck vidare när du är klar.' },
                   pa: { gor: 'Centralmakten läser upp priset. Tryck vidare när rösten är klar.' } },
   pris_eld:     { av: { sag: ['Årets eldsjäl är {lag}!', 'Årets eldsjäl: {lag}. Ön tackar.', 'Oväntat ansvarsfullt: {lag}.'], gor: 'Tryck vidare när du är klar.' },
                   pa: { gor: 'Centralmakten läser upp priset. Tryck vidare när rösten är klar.' } },
