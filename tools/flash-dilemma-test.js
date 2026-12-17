@@ -138,6 +138,18 @@ console.log('7) Spelledarpanelen (Mellan/Skola) = exakt de åtta i gm-panel.js, 
   ok([...seen].every(id => want.includes(id)) && seen.size >= 6, `slumpen väljer bara bland de åtta (${seen.size} olika sedda)`);
 }
 
+console.log('7b) Stormfloden: gräns under 55 i panelen (Mellan/Skola) och i Flash; algblomning oförändrad (under 45)');
+{
+  for (const [oh, vantas] of [[54, true], [55, false]]) {
+    const m = new EcoLoco({ ...VARIANTS.mellan, seed: 5 }); m.start(); m.getState().oh = oh;
+    ok(m.gmOpenDecision({ id: 'stormflod', kind: 'dilemma' }).ok === vantas, `panelen: stormflod vid öhälsa ${oh} ${vantas ? 'går' : 'nekas'}`);
+    const f = new EcoLoco({ ...VARIANTS.flash, seed: 5, autoEventAtStart: false }); f.start(); f.getState().proposal = null; f.getState().oh = oh;
+    ok(f.openOradDecision({ id: 'stormflod', kind: 'dilemma' }).ok === vantas, `Flash: stormflod vid öhälsa ${oh} ${vantas ? 'går' : 'nekas'}`);
+  }
+  const a = new EcoLoco({ ...VARIANTS.mellan, seed: 5 }); a.start(); a.getState().oh = 45;
+  ok(a.gmOpenDecision({ id: 'algblomning', kind: 'dilemma' }).ok === false, 'algblomning vid öhälsa 45 nekas fortfarande (gräns 45)');
+}
+
 console.log('8) Röstregler (Flash dilemmaStrict): uteblivna räknas inte, oavgjort = inget beslut');
 {
   // Öppna ett A/B-dilemma, lägg exakta röster, och (vid behov) tvinga avgörande som serverns timeout.

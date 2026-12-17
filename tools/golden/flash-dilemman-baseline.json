@@ -592,14 +592,14 @@
    "rader": [
     {
      "ar": 1,
-     "beslut": "sponsrat",
-     "utfall": "beslut",
-     "oh": 44,
+     "beslut": "naturreservat_flash",
+     "utfall": "A",
+     "oh": 62,
      "pengar": [
-      50,
-      50,
-      50,
-      50
+      35,
+      35,
+      35,
+      35
      ],
      "material": [
       35,
@@ -610,14 +610,14 @@
     },
     {
      "ar": 2,
-     "beslut": "bra_skord_flash",
+     "beslut": "fororenaren_betalar",
      "utfall": "B",
-     "oh": 42,
+     "oh": 58,
      "pengar": [
-      42,
-      42,
-      51,
-      51
+      24,
+      24,
+      33,
+      33
      ],
      "material": [
       36,
@@ -628,36 +628,36 @@
     },
     {
      "ar": 3,
-     "beslut": "oljefynd",
+     "beslut": "vattenbrist",
      "utfall": "A",
-     "oh": 22,
+     "oh": 42,
      "pengar": [
-      34,
-      34,
-      71,
-      71
+      16,
+      16,
+      41,
+      41
      ],
      "material": [
-      44,
-      44,
+      54,
+      54,
       19,
       19
      ]
     },
     {
      "ar": 4,
-     "beslut": "fororenaren_betalar",
+     "beslut": "jarnvag",
      "utfall": "B",
-     "oh": 18,
+     "oh": 36,
      "pengar": [
-      23,
-      23,
-      83,
-      83
+      4,
+      4,
+      52,
+      52
      ],
      "material": [
-      59,
-      59,
+      69,
+      69,
       11,
       11
      ]
@@ -665,7 +665,7 @@
    ],
    "slut": {
     "over": true,
-    "oh": 6,
+    "oh": 30,
     "ar": 4
    }
   },
@@ -674,14 +674,14 @@
    "rader": [
     {
      "ar": 1,
-     "beslut": "bra_skord_flash",
+     "beslut": "turistboom",
      "utfall": "A",
-     "oh": 46,
+     "oh": 44,
      "pengar": [
-      43,
-      43,
-      43,
-      43
+      35,
+      35,
+      45,
+      45
      ],
      "material": [
       35,
@@ -692,14 +692,14 @@
     },
     {
      "ar": 2,
-     "beslut": "klimatavtal",
-     "utfall": "beslut",
-     "oh": 34,
+     "beslut": "jarnvag",
+     "utfall": "B",
+     "oh": 38,
      "pengar": [
-      35,
-      35,
-      44,
-      44
+      23,
+      23,
+      42,
+      42
      ],
      "material": [
       36,
@@ -710,14 +710,14 @@
     },
     {
      "ar": 3,
-     "beslut": "oljefynd",
+     "beslut": "naturreservat_flash",
      "utfall": "A",
-     "oh": 14,
+     "oh": 38,
      "pengar": [
-      27,
-      27,
-      64,
-      64
+      15,
+      15,
+      50,
+      50
      ],
      "material": [
       44,
@@ -728,14 +728,14 @@
     },
     {
      "ar": 4,
-     "beslut": "fororenaren_betalar",
-     "utfall": "B",
-     "oh": 10,
+     "beslut": "klimatavtal",
+     "utfall": "beslut",
+     "oh": 26,
      "pengar": [
-      16,
-      16,
-      76,
-      76
+      7,
+      7,
+      65,
+      65
      ],
      "material": [
       59,
@@ -747,7 +747,7 @@
    ],
    "slut": {
     "over": true,
-    "oh": 0,
+    "oh": 20,
     "ar": 4
    }
   },
@@ -774,7 +774,7 @@
     },
     {
      "ar": 2,
-     "beslut": "sponsrat",
+     "beslut": "klimatavtal",
      "utfall": "beslut",
      "oh": 54,
      "pengar": [
@@ -792,14 +792,14 @@
     },
     {
      "ar": 3,
-     "beslut": "naturreservat_flash",
+     "beslut": "oljefynd",
      "utfall": "A",
-     "oh": 54,
+     "oh": 34,
      "pengar": [
       14,
       14,
-      39,
-      39
+      51,
+      51
      ],
      "material": [
       44,
@@ -810,14 +810,14 @@
     },
     {
      "ar": 4,
-     "beslut": "markkonflikt",
+     "beslut": "urskog",
      "utfall": "B",
-     "oh": 45,
+     "oh": 26,
      "pengar": [
-      14,
       6,
-      54,
-      54
+      6,
+      66,
+      66
      ],
      "material": [
       59,
@@ -829,7 +829,7 @@
    ],
    "slut": {
     "over": true,
-    "oh": 36,
+    "oh": 20,
     "ar": 4
    }
   }
