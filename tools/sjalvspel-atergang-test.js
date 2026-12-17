@@ -1,18 +1,15 @@
 // tools/sjalvspel-atergang-test.js — REGRESSIONSTEST: stationen klarar sig UTAN spelledare.
-// Kör riktiga servern på en testport (korta väntetider via env) och spelar Mellan och Flash till förlust.
+// Kör riktiga servern på en testport (korta väntetider via env) och spelar Flash till förlust.
 //   · SPELA IGEN → år 1 på alla skärmar, utan film · STARTA från lobbyn fungerar efteråt
 //   · ingen trycker → automatiskt till attract · alla går mitt i → attract, och bänkarna har kvar sina lag
 //   · mitt i ett parti eller MED spelledare gör knappen/automatiken ingenting
-// Sparar och återställer data/spelledare-lage.json.   node tools/sjalvspel-atergang-test.js
+// Spelledarläget följer versionen: Flash utan, Mellan med.   node tools/sjalvspel-atergang-test.js
 import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { WebSocket } from 'ws';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const LAGE = join(ROT, 'data', 'spelledare-lage.json');
-const fore = existsSync(LAGE) ? readFileSync(LAGE) : null;
 const PORT = 8797, LAG = ['aker', 'skog', 'tundra', 'stad'];
 let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
@@ -20,7 +17,7 @@ const delay = ms => new Promise(r => setTimeout(r, ms));
 // RIGG_BROKER pekar på en stängd port så att testet aldrig kan nå den riktiga riggen.
 const srv = spawn('node', [join(ROT, 'server', 'server.js')], { env: { ...process.env, PORT: String(PORT), RIGG_BROKER: '127.0.0.1', RIGG_PORT: '1', SLUT_ATERGANG_SEK: '4', OVERGIVET_SEK: '4', START_OVERGIVEN_SEK: '4' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let logg = ''; srv.stdout.on('data', d => logg += d); srv.stderr.on('data', d => logg += d);
-function klart(code) { srv.kill('SIGKILL'); if (fore) writeFileSync(LAGE, fore); else rmSync(LAGE, { force: true }); process.exit(code); }
+function klart(code) { srv.kill('SIGKILL'); process.exit(code); }
 
 async function vanta(pred, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (pred()) return true; await delay(50); } return false; }
 let reqId = 0;
@@ -55,10 +52,9 @@ try {
   const bs = []; for (const l of LAG) bs.push(await bank(l));
   const [a] = bs;
 
-  for (const variant of ['mellan', 'flash']) {
+  for (const variant of ['flash']) {
     console.log(`— ${variant.toUpperCase()} utan spelledare`);
     a.send({ type: 'gmcmd', cmd: 'variant', val: variant });
-    a.send({ type: 'gmcmd', cmd: 'spelledare', on: false });
     a.send({ type: 'startGame' });
     ok(await vanta(() => fas(a) === 'spel' && a.sista.state?.round === 1, 4000), 'partiet startar');
     rensa(bs);
@@ -130,10 +126,12 @@ try {
   ok(a.sista.claims.aker === 'human' && a.sista.claims.skog === 'human', 'laget som byggt och laget som rör skärmen är kvar');
   a.send({ type: 'gmcmd', cmd: 'tilllobby' }); await delay(300);
 
-  console.log('— MED spelledare');
+  console.log('— Mellan: alltid MED spelledare');
+  a.send({ type: 'gmcmd', cmd: 'variant', val: 'mellan' }); await delay(200); rensa(bs);
+  a.send({ type: 'startWindow' }); await delay(400); ok(a.sista.spelledare !== false && !a.ev.includes('startWindow'), 'STARTA från en bänk gör inget');
   a.send({ type: 'startGame' }); await vanta(() => fas(a) === 'spel', 3000);
   await spelaTillForlust(bs);
-  a.send({ type: 'gmcmd', cmd: 'spelledare', on: true }); await delay(200); rensa(bs);
+  rensa(bs);
   await delay(7000);
   ok(!a.ev.includes('tilllobby') && over(a), 'automatiken rör inte partiet — spelledaren bestämmer');
 } catch (e) { console.error('✗', e.message); fails++; }

@@ -9,6 +9,7 @@
 export default {
   id: 'flash',
   namn: 'Flash',
+  spelledare: false,         // Flash körs alltid UTAN spelledare, Mellan och Skola alltid MED (Klara 2026-12-16). Läses av servern.
 
   // ── Spelstruktur ──
   rounds: 4,                 // ~4 år

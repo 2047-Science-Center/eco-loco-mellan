@@ -163,6 +163,14 @@
   .popup code{font-family:var(--font-num)}
   #coach-url{display:block;font-size:17px;font-weight:700;color:var(--gold);background:#000;border-radius:8px;padding:6px 10px;margin:4px 0 10px;user-select:all}
 
+  /* politiken i ruta 3 */
+  .pol{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px;background:var(--panel3);border:3px solid var(--acc);border-radius:14px}
+  .pol .tt{color:var(--acc);font-size:14px;letter-spacing:1px;text-transform:uppercase}
+  .pol .nm{font-size:24px;font-weight:800;line-height:1.1}
+  .pol .roster{display:flex;gap:14px} .pol .roster div{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:62px}
+  .pol .roster svg{display:block} .pol .tom{width:22px;height:22px;border-radius:50%;border:2px dashed var(--edge2)}
+  .pol .kvar{font:700 26px var(--font-num);color:var(--gold)}
+
   /* guiden */
   .guide{display:none;position:absolute;inset:0;z-index:20}
   .guide.visa{display:block}
@@ -231,7 +239,6 @@
           <button class="btn var" data-variant="skola">SKOLA</button>
         </div>
         <div class="varrad" id="varrad"></div>
-        <div class="vaxel" id="gm-switch"><div><b>Spelledarläge</b><span>På = du delar ut priser och gör val</span></div><div class="knopp"></div></div>
         <button class="btn guld xl vaxa" id="startspel-btn">▶ STARTA SPELET<small id="start-flode">film → övning → år 1</small></button>
         <div class="lbl">Genvägar <span>— behövs sällan</span></div>
         <div class="g2">
@@ -258,7 +265,7 @@
 
       <div class="hoger">
         <div class="kort priskort" id="k-pris">
-          <div class="rubrik"><div class="nr">3</div><div><h2>Prisutdelning</h2><p id="prissteg">Efter varje år</p></div></div>
+          <div class="rubrik"><div class="nr">3</div><div><h2 id="pris-h2">Prisutdelning</h2><p id="prissteg">Efter varje år</p></div></div>
           <div class="vinnare" id="vinnare"></div>
           <button class="btn" id="award-btn" disabled>NÄSTA PRIS ››</button>
         </div>
@@ -351,6 +358,7 @@ import { ico } from './src/icons.js';
 import { EVENTS } from './spec/engine.js';
 import { DILEMMAS } from './spec/content/dilemmas.js';
 import { GM_EVENTS } from './spec/content/gm-events.js';
+import { PROPOSALS } from './spec/content/proposals.js';
 import { proposalEligible } from './spec/systems/proposal-selector.js';
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
@@ -389,6 +397,7 @@ function confirmAct(b, fn) {
 let gmOn = false, paused = false, ansluten = false;
 let timerLeft = null;
 let award = null;           // {typ,w,i,total} under ceremoni
+let polKvar = null;         // sekunder kvar av förslag/omröstning
 let slutdelState = null;    // {i,total,label}
 let roundKlar = new Set();  // lag som tryckt AVSLUTA denna runda
 let tutKlara = new Set();   // lag som rapporterat tutorial klar (förspelet)
@@ -437,7 +446,7 @@ net.on('disconnected', () => { ansluten = false; award = null; render(); });
 net.on('reconnected', () => { ansluten = true; render(); });
 ['timer','roundStart','ohalsa','roundEnd','gameEnd','lobby','notis','voteUpdate','paused',
  'event','award','awardCeremony','awardStep','awardDone','tilllobby','tillattract','trailer','trailerDone','start','startGo','startWindow',
- 'klarUpdate','tutReadyUpdate','politicsStart','politicsTimer','politicsDone','finalOrad','dilemmaOpened','proposalOpened',
+ 'klarUpdate','tutReadyUpdate','politicsStart','politicsTimer','politicsDone','finalOrad','dilemmaOpened','proposalOpened','proposalResolved',
  'slutdelStart','slutdelQuestion','slutdelReveal','slutdelDist','slutdelDone'].forEach(ev => net.on(ev, p => onEvent(ev, p)));
 
 const first = await net.connect(null);   // åskådare (inget lag)
@@ -447,7 +456,7 @@ skala();
 render();
 
 function onEvent(ev, p) {
-  if (ev === 'lobby') { const g = p.gm ?? p.spelledare; if (typeof g === 'boolean') gmOn = g; }   // i lobbyn finns ingen motor-state än
+  if (ev === 'lobby') { const g = p.spelledare; if (typeof g === 'boolean') gmOn = g; }   // i lobbyn finns ingen motor-state än
   if (ev === 'klarUpdate') { roundKlar = new Set(p.klar || []); }
   else if (ev === 'tutReadyUpdate') { tutKlara = new Set(p.klara || []); }
   else if (ev === 'roundStart') { roundKlar = new Set(); }
@@ -456,7 +465,8 @@ function onEvent(ev, p) {
   else if (ev === 'paused') { paused = !!p.paused; if (p.left !== undefined) timerLeft = p.left; }
   else if (ev === 'awardCeremony') { award = { i: -1, total: p.total }; toast('Prisutdelning startad'); }
   else if (ev === 'awardStep') { award = p; }
-  else if (ev === 'awardDone') { award = null; }
+  else if (ev === 'awardDone' || ev === 'politicsStart') { award = null; polKvar = null; }
+  else if (ev === 'politicsTimer') { polKvar = p.left; }
   else if (ev === 'gameEnd') { toast('Partiet är slut'); }
   else if (ev === 'tilllobby') { timerLeft = null; paused = false; award = null; slutdelState = null; toast('Tillbaka i lobbyn'); }
   else if (ev === 'slutdelStart') { slutdelState = { i: 0, total: p.total, label: 'steg 1' }; }
@@ -502,7 +512,6 @@ function render() {
   $$('[data-variant]').forEach(b => { b.classList.toggle('kor', b.dataset.variant === kor); b.classList.toggle('nasta', b.dataset.variant === vi.selected); });
   $('#varrad').innerHTML = (kor ? `<span class="g">Körs nu: <b>${vNamn(kor)}</b></span>` : '')
     + `<span class="y">${kor ? 'Nästa parti' : 'Startar'}: <b>${vNamn(vi.selected)}</b></span>`;
-  $('#gm-switch').classList.toggle('on-state', gmOn);
   // Servern skickar bara startsignalen vidare till spelskärmarna. Med övning (Mellan) startar bara skärmar som
   // valt lag → utan någon sådan händer ingenting, så säg det i stället för att ha en knapp utan verkan.
   const ingaLag = !Object.values(net.claims || {}).includes('human');
@@ -544,11 +553,24 @@ function render() {
   const vinnare = visat?.w;
   const ruta = $('#vinnare');
   // rita bara om när priset byts (render körs varje sekund)
-  const nyckel = pris ? `${visat.typ}|${vinnare?.teamId}|${vinnare?.varde}` : award ? 'orad' : '';
+  // POLITIKEN tar över rutan när priserna är klara (Klara 2026-12-16): vem som har ordet, förslaget, rösterna, resultatet.
+  const harPolitik = net.reader?.cfg?.decisionSystem !== 'dilemma';
+  const pol = harPolitik && orad && !award;
+  const prop = pol ? s.proposal : null;
+  const ordf = LAG.find(l => l.id === s.powerTeam);
+  const propNamn = prop && (PROPOSALS.find(x => x.id === prop.type)?.namn || 'Förslag');
+  $('#pris-h2').textContent = pol ? 'Politiskt beslut' : 'Prisutdelning';
+  if (pol) ruta.innerHTML = `<div class="pol" style="--acc:${prop?.resolved ? (prop.passed ? 'var(--green)' : 'var(--red)') : 'var(--gold)'}">`
+      + `<div class="tt">${!prop ? 'Har ordet' : prop.resolved ? (prop.passed ? 'Gick igenom' : 'Föll') : `${ordf?.namn || ''} föreslår`}</div>`
+      + (!prop ? `${ordf ? logoSVG(ordf.id, 56) : ''}<div class="nm">${ordf?.namn || ''}</div>`
+        : `<div class="nm">${propNamn}</div><div class="roster">${LAG.map(l => { const v = prop.votes?.[l.id]; return `<div>${logoSVG(l.id, 34)}${v === undefined ? '<i class="tom"></i>' : ico(v ? 'ja' : 'nej', 24)}</div>`; }).join('')}</div>`)
+      + (polKvar != null && !prop?.resolved ? `<div class="kvar">⏱ ${polKvar} s</div>` : '') + `</div>`;
+  const nyckel = pol ? 'politik' : pris ? `${visat.typ}|${vinnare?.teamId}|${vinnare?.varde}` : award ? 'orad' : '';
   if (ruta._nyckel !== nyckel) {
     ruta._nyckel = nyckel;
-    ruta.classList.toggle('visa', !!pris);
-    if (!pris) ruta.textContent = award ? 'Skärmarna visar ÖRÅD. Dags för första priset.' : 'Här står vem som vunnit när priserna delas ut.';
+    ruta.classList.toggle('visa', !!pris || pol);
+    if (pol) { /* ritas ovan */ }
+    else if (!pris) ruta.textContent = award ? 'Skärmarna visar ÖRÅD. Dags för första priset.' : 'Här står vem som vunnit när priserna delas ut.';
     else ruta.innerHTML = `<div class="aw-ban" style="--acc:${vinnare ? pris.acc : 'var(--green)'}"><div class="bar"></div>`
       + `<div class="tt">${ico(pris.ikon, 24)}${pris.titel}</div>`
       + (vinnare
@@ -557,16 +579,17 @@ function render() {
         : `<div class="mitt"><div class="nm">INGEN BOV</div></div><div class="vl">${ico('ja', 30)}</div>`)
       + `</div>`;
   }
-  $('#prissteg').textContent = visat ? `Pris ${visat.i + 1} av ${visat.total} · syns nu på skärmarna` : 'Efter varje år';
+  $('#prissteg').textContent = visat ? `Pris ${visat.i + 1} av ${visat.total} · syns nu på skärmarna` : pol ? (!prop ? 'Väljer ett förslag på sin skärm' : prop.resolved ? 'Resultatet visas på skärmarna' : 'Alla lag röstar · 3 av 4 JA krävs') : 'Efter varje år';
   const aBtn = $('#award-btn');
   aBtn.disabled = !(gmOn && award);
+  aBtn.style.display = pol ? 'none' : '';
   aBtn.classList.toggle('guld', gmOn && !!award);
-  aBtn.textContent = award && !gmOn ? 'Går av sig själv' : !award || (visat && visat.i < visat.total - 1) ? 'NÄSTA PRIS ››' : visat ? 'KLAR ››' : 'VISA FÖRSTA PRISET ››';
+  aBtn.textContent = award && !gmOn ? 'Går av sig själv' : !award || (visat && visat.i < visat.total - 1) ? 'NÄSTA PRIS ››' : visat ? (harPolitik && !over ? 'POLITISKT BESLUT ››' : 'KLAR ››') : 'VISA FÖRSTA PRISET ››';
 
   // markera var man är
   $('#k-start').classList.toggle('nu', foreSpel);
   $('#k-spel').classList.toggle('nu', ph === 'spel' && inSpel && !orad);
-  $('#k-pris').classList.toggle('nu', !!award);
+  $('#k-pris').classList.toggle('nu', !!award || pol);
   $('#k-om').classList.toggle('nu', ph !== 'lobby' && over && !award);
 
   // "gör så här nu"
@@ -578,6 +601,7 @@ function render() {
     : ph === 'intro' ? 'Filmen spelas på skärmarna.'
     : ph === 'tutorial' ? 'Lagen övar. Spelet börjar när alla är redo.'
     : ph === 'slutdel' ? 'Slutdelen pågår. Stega den under fliken SKOLA.'
+    : pol ? 'Politiskt beslut: lagen sköter det själva på sina skärmar.'
     : orad ? 'Öråd: lagen beslutar på sina skärmar.'
     : over ? 'Spelet är slut. Tryck Ny grupp eller Spela igen när ni är klara.'
     : gmOn ? 'Spelet rullar av sig självt. Vill du påverka finns dina val i ruta 2.'
@@ -622,12 +646,6 @@ function renderDist(p) {
 $('#award-btn').onclick = () => { net.gmcmd({ cmd: 'award_next' }); };
 $('#pausbtn').onclick   = () => { net.gmcmd({ cmd: 'pause', on: !paused }); };
 $('#pengbtn').onclick   = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'pengaslapp' }); toast('Pengasläpp (+10/+10 till alla)'); });
-$('#gm-switch').onclick = () => {
-  gmOn = !gmOn;                                        // spelledarläge = gm + spelledare ihop (riggen styrs manuellt)
-  net.gmcmd({ cmd: 'gm', on: gmOn });
-  net.gmcmd({ cmd: 'spelledare', on: gmOn });
-  toast('Spelledarläge ' + (gmOn ? 'PÅ' : 'AV')); render();
-};
 $$('[data-variant]').forEach(b => b.onclick = () => {
   const v = b.dataset.variant;
   net.gmcmd({ cmd: 'variant', val: v });
@@ -688,7 +706,7 @@ $('#wave-btn').onclick = e => { const on = e.currentTarget.classList.toggle('act
 const GUIDE = [
   ['#nu-rad', 'Börja här', 'Den gula raden säger alltid vad du ska göra just nu. Är du osäker, titta här.'],
   ['#lag-list', 'De fyra lagen', 'SPELARE betyder att någon sitter vid skärmen. BOT spelar datorn. TOM är ingen ansluten. Under spelet ser du vem som är redo.'],
-  ['#k-start', '1 · Starta', 'Välj version, bestäm om du vill ha spelledarläge och tryck STARTA SPELET.'],
+  ['#k-start', '1 · Starta', 'Välj version och tryck STARTA SPELET. Mellan och Skola leder du själv, Flash går av sig självt.'],
   ['#k-spel', '2 · Under bygget', 'Pausa när du vill prata med gruppen. Dina val är helt frivilliga: skapa en händelse, låt lagen rösta eller ge alla mer pengar och material.'],
   ['#k-pris', '3 · Prisutdelning', 'Här ser du vem som vann, så att du kan säga det högt. Tryck vidare när du är klar.'],
   ['#k-om', '4 · Börja om', 'Kommer ett nytt gäng: tryck Ny grupp. Vill samma grupp spela en gång till: tryck Spela igen.'],

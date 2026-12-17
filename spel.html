@@ -51,6 +51,9 @@
   .ohval { font-size: 72px; font-weight: 800; line-height: .9; }
   .ohdelta { font-size: 20px; font-weight: 800; padding: 6px 12px; border-radius: 8px; border: 2px solid var(--edge2); background: var(--panel2); min-width: 64px; text-align: center; transition: all .4s; }
   .ohdelta.neg { background: #3d2320; color: var(--led-red); border-color: #5e332c; }
+  .ohsista { display: none; align-items: center; gap: 14px; align-self: center; margin-left: 24px; font-size: 36px; font-weight: 800; line-height: 1; color: var(--led-red); white-space: nowrap; }
+  .ohsista.on { display: flex; }
+  .ohsista i { width: 14px; height: 14px; border-radius: 50%; background: var(--led-red); box-shadow: 0 0 12px var(--led-red); }
   .ohdelta.pos { background: #20372a; color: var(--led-green); border-color: #2c5e3d; }
   .modechip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 112px; height: 76px; padding: 6px 10px; font-size: 16px; }
   .modechip small { white-space: nowrap; }
@@ -195,7 +198,6 @@
   .card.poor .saknas { display: block; }
   .card.banned { pointer-events: none; filter: grayscale(.6); }   /* förbjudet kort: ej klickbart, tydligt nedtonat */
   .card.banned::after { content: "🚫 FÖRBJUDEN DETTA ÅR"; position: absolute; inset: 0; z-index: 6; background: rgba(20,18,14,.78); color: #fff; text-align: center; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; letter-spacing: .5px; }
-  #ov-event .fortsatt { visibility: hidden; } #ov-event.kan-klicka .fortsatt { visibility: visible; }   /* texten kommer först när det går att trycka (Klara 2026-12-16) */
   .clicklock { cursor: wait; }                                        /* kort klick-lås när en HÄNDELSE-popup dyker upp (inte vid politik/dilemman) */
   .card.byggstopp { pointer-events: none; filter: grayscale(.6); }   /* byggstopp (naturreservat): INGET kort får byggas i år */
   .card.byggstopp::after { content: "🚫 BYGGSTOPP I ÅR"; position: absolute; inset: 0; z-index: 6; background: rgba(20,18,14,.78); color: #fff; text-align: center; display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 800; letter-spacing: .5px; }
@@ -276,7 +278,7 @@
   #ov-dilemma { background: rgba(6,5,3,.92); }
   #ov-dilemma .dz { width: 1560px; }
   /* Spelledarens "händelse på ön": ruta ovanpå kartan (förlaga design/dilemma-pa-kartan-forslag.html) */
-  #ov-dilemma.gm { background: rgba(8,7,5,.45); }
+  #ov-dilemma.gm { background: rgba(8,7,5,.80); }
   #ov-dilemma.gm .dz { zoom: .82; flex: none; background: #1b1812; border: 4px solid var(--gold); border-radius: 26px; padding: 34px 40px; box-shadow: 0 30px 90px rgba(0,0,0,.8); }
   #ov-dilemma .dz-head { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid var(--edge); padding-bottom: 16px; margin-bottom: 22px; }
   #ov-dilemma .dz-lbl { display: flex; align-items: center; gap: 14px; font-size: 30px; letter-spacing: 5px; text-transform: uppercase; color: var(--gold); font-weight: 800; }
@@ -380,6 +382,10 @@
   .tin .side { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--panel3); border: 3px solid var(--edge2); border-radius: 14px; padding: 14px 10px; }
   .tin .sl { font-size: 26px; letter-spacing: 6px; font-weight: 800; } .tin .sv { display: flex; align-items: center; gap: 12px; } .tin .sv b { font-family: var(--font-num); font-size: 80px; line-height: 1; }
   .votebtns.big button { font-size: 38px; padding: 24px 16px; border-radius: 16px; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  #ov-noll { background: rgba(5,4,3,.94); z-index: 12; text-align: center; color: var(--led-red); font-weight: 800; }
+  #ov-noll h3 { margin: 0 0 24px; font-size: 190px; line-height: 1.05; white-space: nowrap; }
+  #ov-noll p { margin: 0; font-size: 56px; line-height: 1.25; }
+  #ov-noll .fortsatt { margin-top: 44px; font-size: 18px; color: var(--dim); letter-spacing: 2px; animation: fortsattpuls 1.6s ease-in-out infinite; }
   #ov-event, #ov-vote, #ov-dilemma { z-index: 12; }   /* händelser/beslut läggs OVANPÅ bytesrutorna (z10), som ligger kvar under */
   #ov-traderes { z-index: 17; background: rgba(10,9,7,.55); }
   .modal.res { width: 1100px; max-width: none; display: flex; align-items: center; gap: 44px; padding: 40px 56px; animation: rp-in .45s cubic-bezier(.2,.9,.25,1) both; }
@@ -600,7 +606,7 @@
   .pw-ban .ring { font-size: 38px; font-weight: 700; letter-spacing: 2px; color: var(--acc); margin-top: -2px; animation: awb-up .45s 4.9s ease-out both; }
   /* Resultat-popup */
   #ov-result { background: linear-gradient(rgba(6,5,4,.80), rgba(6,5,4,.88)); }
-  #ov-result.gm { background: rgba(8,7,5,.45); }   /* spelledarens dilemma: resultatet ovanpå ön (som #ov-dilemma.gm) */
+  #ov-result.gm { background: rgba(8,7,5,.80); }   /* spelledarens dilemma: resultatet ovanpå ön (som #ov-dilemma.gm) */
   #ov-result .rp { width: 1000px; padding: 34px 44px; border: 4px solid var(--acc); border-radius: 26px; background: linear-gradient(90deg, rgba(14,12,8,.97), rgba(24,21,15,.96)); box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 60px color-mix(in srgb, var(--acc) 30%, transparent); display: flex; flex-direction: column; gap: 26px; align-items: center; animation: rp-in .5s cubic-bezier(.2,.9,.25,1) both; }
   #ov-result .rp.ok { --acc: var(--led-green); } #ov-result .rp.no { --acc: var(--led-red); }
   #ov-result .rtop { display: flex; align-items: center; gap: 34px; width: 100%; } #ov-result .ri { display: flex; } #ov-result .rm { flex: 1; min-width: 0; }
@@ -637,6 +643,7 @@
   /* Flash-dilemma: animationer (utseendet är oförändrat). Dilemmat glider in, valt kort markeras, nya röster poppar, resultatkortet glider in. */
   #ov-dilemma { background: transparent; }
   #ov-dilemma::before { content: ''; position: absolute; inset: 0; background: rgba(6,5,3,.86); animation: awfade .9s ease both; }   /* kontrollrummet tonas först mörkt (0,9 s) ... */
+  #ov-dilemma.gm::before { display: none; }   /* spelledarens ruta ligger ovanpå ön: bara mörkret i #ov-dilemma.gm (80 %), inte kontrollrummets */
   #ov-dilemma .dz { position: relative; }
   #ov-dilemma.open .dz { animation: dz-in .6s .8s cubic-bezier(.2,.9,.25,1) both; }   /* ... därefter glider dilemmat in */
   #ov-dilemma .dz.out { animation: dz-out .4s ease both; }
@@ -1069,6 +1076,7 @@
         <span class="hero-lbl">ÖNS HÄLSA</span>
         <div class="ohval" id="ohval">50</div>
         <div class="ohdelta" id="ohdelta">—</div>
+        <div class="ohsista" id="ohsista"><i></i>Sista chansen: bygg grönt</div>
       </div>
       <div class="chip modechip"><small>ÖNS LÄGE</small><span id="ohmode">Neutralt</span></div>
     </div>
@@ -1219,6 +1227,9 @@
     <div id="proplist"></div>
     <div class="votebtns"><button class="ja" id="btn-choose-ok" disabled>LÄGG FRAM VALT FÖRSLAG</button></div>
   </div></div>
+
+  <!-- Sista chansen: ön står på 0 -->
+  <div class="overlay" id="ov-noll"><div><h3>Ön är på 0</h3><p>Bygg grönt innan året är slut, annars går ön under.</p><div class="fortsatt">tryck för att fortsätta ›</div></div></div>
 
   <!-- Röstning -->
   <div class="overlay" id="ov-vote"><div class="modal" style="width:840px">

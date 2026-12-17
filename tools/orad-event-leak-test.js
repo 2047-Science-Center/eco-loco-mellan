@@ -42,7 +42,6 @@ try {
 
   send({ type: 'hello', lag: 'aker' });
   await seen(m => m.type === 'hello-ack');
-  send({ type: 'gmcmd', cmd: 'gm', on: true });     // gmMode på → gmEvent tillåts
   await delay(150);
   send({ type: 'gmcmd', cmd: 'tillrunda1' });        // hoppa till runda 1 byggfas (timerInt aktiv)
   ok(await waitFor(() => got.some(m => m.type === 'timer' && m.left > 0), 6000), 'byggfas igång (timer tickar)');

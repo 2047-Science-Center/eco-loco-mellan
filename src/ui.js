@@ -174,7 +174,7 @@ function makeProxy() {
   const FWD = ['start', 'roundStart', 'build', 'trade', 'proposalOpened', 'proposalResolved',
                'dilemmaOpened', 'dilemmaResolved',
                'income', 'ohalsa', 'award', 'awardCeremony', 'awardStep', 'awardDone',
-               'event', 'eventClosed', 'reloadClients', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
+               'event', 'eventClosed', 'reloadClients', 'companyEvent', 'sistaChansen', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
                'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'tradeInfo', 'notis',
                'botTakeover', 'disconnected', 'reconnected', 'paused',
                'politicsStart', 'politicsDone', 'politicsTimer', 'oradUtanForslag', 'oradNekad', 'oradBetalning', 'oradLage',
@@ -471,14 +471,12 @@ game.on('event', p => run(async () => {
 //   on:true  → fyll #ov-event med kris-innehållet (röd .warn-ram) + visa kortet + tänd .krisglow.
 //              Kortet stängs som andra event (tryck/timeout) MEN glöden ligger kvar tills on:false.
 //   on:false → släck .krisglow (krisen löst).
-let krisVisad = false;   // stora rutan visas EN gång per parti (Klara 2026-12-16). Faller ön i kris igen: röd glöd, riggens larm och en liten rad.
-game.on('start', () => { krisVisad = false; });
-game.on('crisis', p => run(async () => {
+//   Kortet visas bara partiets FÖRSTA kris (Klara 2026-12-16); blir det kris igen tänds bara glöden (+ riggens larm).
+game.on('crisis', p => { const igen = (E()?.getState()?.krisAntal || 1) > 1; run(async () => {
   if (p.on) {
     $('krisglow').classList.add('on');
     renderMe(); renderTeams(); renderRegs();
-    if (krisVisad) { toast(`${ico('varning', 16)} Ön är i kris igen`, true); return; }
-    krisVisad = true;
+    if (igen) return;
     const reset = E().cfg.krisReset ?? 35;
     $('event-img').src = 'assets/kris.png';
     $('event-rubrik').textContent = 'Ön står inför kollaps';
@@ -504,7 +502,7 @@ game.on('crisis', p => run(async () => {
     $('krisglow').classList.remove('on');
     toast(`${ico('ja', 16)} Krisen avvärjd — ön andas ut`);
   }
-}));
+}); });
 
 // Företagshändelse (companyEvent): miljökriser (warn) + prestationshändelser (belöning). Visas i
 // Händelse-popupen ligger kvar UPP TILL 15 s, men ett klick (efter 3 s klicklås, längre om bilden inte laddats) stänger den — och via
@@ -523,9 +521,9 @@ function waitEventClose(el) {
     const img = el.querySelector('img');
     const bildKlar = () => !img || !img.getAttribute('src') || (img.complete && img.naturalWidth > 0);
     const t0 = Date.now();
-    const lasUpp = () => { locked = false; el.classList.remove('clicklock'); el.classList.add('kan-klicka'); };
+    const lasUpp = () => { locked = false; el.classList.remove('clicklock'); };
     let lockT = setTimeout(function koll() { if (bildKlar() || Date.now() - t0 >= 6000) lasUpp(); else lockT = setTimeout(koll, 250); }, 3000);
-    const finish = () => { el.classList.remove('kan-klicka'); clearTimeout(lockT); clearTimeout(_evFailsafe); el.removeEventListener('pointerdown', onDown); _evCloseResolve = null; res(); };
+    const finish = () => { clearTimeout(lockT); clearTimeout(_evFailsafe); el.removeEventListener('pointerdown', onDown); _evCloseResolve = null; res(); };
     const onDown = () => { if (!locked) { game.eventDismiss?.(); finish(); } };   // klick → be servern lösa + stäng
     el.addEventListener('pointerdown', onDown);
     _evCloseResolve = finish;                 // 'eventClosed' från servern (annan skärm klickade / 15 s) → stäng
@@ -559,6 +557,18 @@ game.on('companyEvent', p => run(async () => {
   await delay(150);
 }));
 
+// SISTA CHANSEN (Klara 2026-12-16): ön står på 0 men året är inte slut. Servern skickar den efter händelserutan, en gång per år.
+game.on('sistaChansen', () => run(async () => {
+  const nr = _omstartNr, ov = $('ov-noll');
+  ov.classList.add('open');
+  await delay(300);
+  if (nr !== _omstartNr) return;
+  await waitEventClose(ov);
+  ov.classList.remove('open', 'clicklock');
+  await delay(150);
+}));
+game.on('resolveStart', () => $('ohsista').classList.remove('on'));
+
 // Award-popup: tryck går vidare; auto-fortsätter efter 8 s så självspelande läge aldrig fastnar.
 // Paus fryser auto-nedräkningen (uiPaused) → skärmens prisutdelning håller i takt med riggen.
 let uiPaused = false;
@@ -573,14 +583,14 @@ function clickOrTimeout(el, ms, lockMs = 0, ignorePause = false) {
     let locked = lockMs > 0;
     const step = 100;
     let t = setTimeout(tick, step);
-    const lockT = locked ? setTimeout(() => { locked = false; el.classList.remove('clicklock'); el.classList.add('kan-klicka'); }, lockMs) : null;
-    el.classList.add(locked ? 'clicklock' : 'kan-klicka');
+    const lockT = locked ? setTimeout(() => { locked = false; el.classList.remove('clicklock'); }, lockMs) : null;
+    if (locked) el.classList.add('clicklock');
     function tick() {
       if (ignorePause || !uiPaused) remaining -= step;
       if (remaining <= 0) done(); else t = setTimeout(tick, step);
     }
     function onDown() { if (!locked) done(); }
-    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock', 'kan-klicka'); el.removeEventListener('pointerdown', onDown); _vantarPopup.delete(done); res(); }
+    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock'); el.removeEventListener('pointerdown', onDown); _vantarPopup.delete(done); res(); }
     _vantarPopup.add(done);
     el.addEventListener('pointerdown', onDown);
   });
@@ -1109,6 +1119,7 @@ function updateOh({ value, mode, delta }) {
   const d = $('ohdelta');
   d.textContent = delta === 0 ? '—' : (delta > 0 ? `▲ ${delta}` : `▼ ${-delta}`);
   d.className = 'ohdelta' + (delta > 0 ? ' pos' : delta < 0 ? ' neg' : '');
+  $('ohsista').classList.toggle('on', value <= 0 && !resolving && !tutRunning && !E()?.getState()?.over);   // raden "Sista chansen: bygg grönt"
   $('ohmode').innerHTML = moodIco(mode, 44);   // bara emoji/ikon (ordet borttaget) — större
   map.setOhalsaMode(mode);
   // Ambiens flyttad till centralhögtalaren (rigg/hjärna) — skärmen är tyst mellan interaktioner.
@@ -2117,6 +2128,9 @@ function rebuildFromState(S) {
     if (S.proposal.kind === 'dilemma') {   // reconnect mitt i ett dilemma → bygg payload ur banken
       const d = dilemmaById(S.proposal.dilemmaId);
       if (d) openDilemmaModal({ id: d.id, rubrik: d.namn, text: d.text, alternativ: { A: { namn: d.alternativ.A.namn }, B: { namn: d.alternativ.B.namn } }, bild: d.bild || null });
+    } else if (S.proposal.type === 'event') {   // erbjudande (Sponsrat): samma ruta ovanpå ön som när det öppnades; statet bär bankens fältnamn → översätt som motorns proposalOpened
+      const ev = S.proposal.event || {};
+      openSponsratModal({ ...S.proposal, event: { ...ev, ja: ev.pengarTillJa, dzBild: ev.bild || null } });
     } else openVoteModal(S.proposal);
   }
   $('ov-start').classList.remove('open');
@@ -2398,7 +2412,7 @@ function resetToLobbyUI(orsak = 'spelledare') {
   clearTimeout(efterTrailerFailsafe); efterTrailerFailsafe = null;
   rivTrailer();
   ['ov-attract', 'ov-narrativ', 'ov-trailer', 'ov-roll', 'ov-intro', 'ov-ready', 'ov-countdown', 'ov-slut', 'ov-slutdel',
-   'ov-award', 'ov-event', 'ov-vote', 'ov-choose', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-paus', 'ov-bot', 'ov-mission', 'ov-power', 'ov-result', 'ov-year', 'ov-dilemma'].forEach(id => $(id)?.classList.remove('open'));
+   'ov-award', 'ov-event', 'ov-noll', 'ov-vote', 'ov-choose', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-paus', 'ov-bot', 'ov-mission', 'ov-power', 'ov-result', 'ov-year', 'ov-dilemma'].forEach(id => $(id)?.classList.remove('open'));
   oradAktivt = false; rivRummet();              // omstart mitt i ett öråd → kontrollrummet får inte ligga kvar över lobbyn
   pendingSlut = null; clearTimeout(slutFailsafe); slutFailsafe = null; cerNastaRunda = null;
   tutIdleSent = false;

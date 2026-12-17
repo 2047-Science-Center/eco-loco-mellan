@@ -66,6 +66,7 @@ try {
   ok(!!cer, 'prisceremoni startad (awardCeremony broadcastad)');
   if (!cer) { console.error('  (runda 1 gav ingen prisförändring — oväntat; kan ej testa resume)'); cleanup(1); }
 
+  a.send({ type: 'gmcmd', cmd: 'award_next' });   // Mellan körs alltid med spelledare → priserna stegas för hand
   // vänta tills minst ett pris stegats fram (cer.i >= 0) så vi laddar om MITT i
   const step = await a.wait(isEv('awardStep'), 6000);
   ok(!!step, 'minst ett pris framstegat (awardStep)');

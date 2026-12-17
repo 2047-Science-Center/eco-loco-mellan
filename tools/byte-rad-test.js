@@ -24,7 +24,7 @@ try {
   const a = await bank('aker'), b = await bank('skog'), c = await bank('stad');
   for (const variant of ['flash', 'mellan']) {
     console.log(`— ${variant}`);
-    a.send({ type: 'gmcmd', cmd: 'tilllobby' }); a.send({ type: 'gmcmd', cmd: 'variant', val: variant }); a.send({ type: 'gmcmd', cmd: 'spelledare', on: false });
+    a.send({ type: 'gmcmd', cmd: 'tilllobby' }); a.send({ type: 'gmcmd', cmd: 'variant', val: variant });
     a.m = []; b.m = []; a.send({ type: 'startGame' });
     await vanta(() => a.sist('timer') && a.sist('timer').state?.round === 1 && !a.sist('timer').paused, 8000); await delay(300);
     const offer = (give, get, reqId) => a.send({ type: 'tradeOffer', to: 'skog', give, giveCur: 'pengar', get, getCur: 'material', reqId });

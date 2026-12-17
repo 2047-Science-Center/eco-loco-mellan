@@ -422,17 +422,19 @@ def apply_ceremoni(payload):
 # ---- HÄNDELSER (ecoloco/rigg/handelse {id, ljus, lag}) — ljusmönstren Blocks sen implementerar ----
 # stor = lagets sida blinkar djup orange + spot · liten = lagets sida pulserar gulorange · hela = kallt blåvitt
 # flimmer · eko = sidorna tappar ljuset i tur och ordning · bra = grönt (lagets sida, annars våg runt alla) ·
-# val = varm guldpuls tills "av". Rött är reserverat för öhälsokrisen (apply_kris).
+# val = varm guldpuls tills "av" · rod = tydlig röd puls tills "av" (ön på 0, visas även ovanpå krisens svaga röda puls).
+# Rött är annars reserverat för öhälsokrisen (apply_kris).
 event_active = False
 event_stopflag = threading.Event()
-EVENT_SEK = {"stor": 8, "liten": 4, "hela": 6, "eko": 6, "bra": 6, "val": 90}   # val: släcks av "av" (90 s = nödstopp)
+EVENT_SEK = {"stor": 8, "liten": 4, "hela": 6, "eko": 6, "bra": 6, "val": 90, "rod": 30}   # val: släcks av "av" (90 s = nödstopp)
 
 def event_stop(restore=False):
     global event_active
     if not event_active: return
     event_stopflag.set(); event_active = False
     set_fx("none"); spots_off()
-    if restore and last_oh is not None: apply_ohalsa(last_oh)
+    if restore and crisis_active: set_all(KRIS_LOOK)
+    elif restore and last_oh is not None: apply_ohalsa(last_oh)
 
 def _event_worker(ljus, sidor, stop):
     def led(n, look):
@@ -451,6 +453,8 @@ def _event_worker(ljus, sidor, stop):
         elif len(hit) == 1: set_spot(hit[0], True)      # pilen pekar ut vinnarens bänk
     elif ljus == "val":
         for n in (1, 2, 3, 4): led(n, {"h": 45, "s": 70, "v": 75, "puls": 30})
+    elif ljus == "rod":
+        for n in (1, 2, 3, 4): led(n, {"h": 0, "s": 100, "v": 85, "puls": 70})
     elif ljus == "hela":
         for v in itertools.cycle((100, 18, 70, 15, 25, 90, 20, 20)):
             for n in (1, 2, 3, 4): led(n, {"h": 215, "s": 30 if v > 50 else 70, "v": v})
@@ -469,19 +473,22 @@ def apply_handelse(payload):
     global event_active, event_stopflag, round_flourish_active
     d = json.loads(payload); ljus = d.get("ljus")
     if ljus == "av": event_stop(restore=True); return
-    if ljus not in EVENT_SEK or crisis_active: return
+    if ljus not in EVENT_SEK or (crisis_active and ljus != "rod"): return
     event_stop()
     for t in round_flourish_timer: t.cancel()
     round_flourish_active = False
     event_active = True; event_stopflag = threading.Event()
     set_fx("none"); spots_off()
     sidor = [LAG_SIDE[l] for l in (d.get("lag") or []) if l in LAG_SIDE]
-    if ljus in ("hela", "eko", "val"): sidor = []
+    if ljus in ("hela", "eko", "val", "rod"): sidor = []
     threading.Thread(target=_event_worker, args=(ljus, sidor, event_stopflag), daemon=True).start()
 
 # ---- INTRO (ecoloco/rigg/intro): "1" = musikbädd (intro_badd.mp3, tonar ut själv) + signaturen vid kronan ·
 # "rost:<id>" = Centralmakten-replik (assets/audio/rost/<id>_pa.mp3) ovanpå bädden utan att stoppa den ·
-# "0" = stoppa · "vanta" = låg mörk bädd medan man väntar på de andra lagen (stoppas av nedräkningen) ----
+# "0" = stoppa · "vanta" = låg mörk bädd medan man väntar på de andra lagen (stoppas av nedräkningen) ·
+# "ovning" = introt klart på alla skärmar: lugn bädd + ljus under övningsåret (stoppas av nedräkningen) ----
+INTRO_LOOK  = {"h": 42, "s": 80, "v": 28, "puls": 15}   # varmt guld, dovt
+OVNING_LOOK = {"h": 50, "s": 70, "v": 45, "puls": 20}   # samma guld, ljusare
 intro_proc = None
 intro_rost_proc = None
 intro_timer = None
@@ -517,11 +524,15 @@ def apply_intro(payload):
     intro_stop()
     if p == "1":
         stop_ambience()
+        if not crisis_active: set_fx("none"); spots_off(); set_all(INTRO_LOOK)   # efter filmen är riggen släckt → varmt dovt ljus när Centralmakten talar
         path = resolve("intro_badd.mp3"); cmd = _oneshot_cmd(path) if path else None
         if cmd: intro_proc = subprocess.Popen(cmd)
         intro_timer = threading.Timer(5.8, lambda: play("event_ident.mp3")); intro_timer.daemon = True; intro_timer.start()
     elif p == "vanta":
         intro_vantar = True; set_ambience("soundscape_1.mp3")
+    elif p == "ovning":
+        intro_vantar = True; set_ambience("soundscape_3.mp3")
+        if not crisis_active: set_fx("none"); spots_off(); set_all(OVNING_LOOK)
 
 # ---- KRÖNINGEN (ecoloco/rigg/kroning {steg, lag}) — tidslinjen ägs av spelet (spec/kroning.js) ----
 # Ljus + ljud per steg (specen Blocks sen implementerar). Håller sista looken tills nästa scen-cue.

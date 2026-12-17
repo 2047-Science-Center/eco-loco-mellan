@@ -14,7 +14,7 @@ import http from 'node:http';
 import { readFileSync, existsSync, statSync, createReadStream, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { join, extname, normalize } from 'node:path';
+import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { EcoLoco, AREAS, timerSecFor, EVENTS } from '../spec/engine.js';
@@ -23,9 +23,10 @@ import { botPickProposal } from '../spec/bot-policy.js';
 import { attachMqtt, setPublisher as setBenchPublisher, clearBenchResults } from '../src/mqtt.js';
 import { attachRigg } from '../src/rigg.js';
 import { newSession } from './persist.js';
+import { lasSokvag, publikFil } from './publika-filer.js';
 import { buildSlutdel } from '../spec/slutdel.js';
 import { kroningData, kroningSteg, kroningLangd } from '../spec/kroning.js';
-import { buildEngineConfig, isValidVariant, VARIANT_IDS, phaseTimers } from './variant-config.js';
+import { buildEngineConfig, isValidVariant, VARIANT_IDS, phaseTimers, medSpelledare } from './variant-config.js';
 import { DILEMMAS } from '../spec/content/dilemmas.js';
 import { GM_EVENTS } from '../spec/content/gm-events.js';
 import { execFile, spawn } from 'node:child_process';
@@ -36,9 +37,8 @@ const PORT = parseInt(process.env.PORT) || 8765;
 const RIGG_BROKER = process.env.RIGG_BROKER || 'localhost';
 const RIGG_PORT   = process.env.RIGG_PORT   || '1883';
 let riggWarned = false;
-let riggSilent = false;   // "med spelledare": spelet skickar INGA rigg-cues (spelledaren driver riggen manuellt)
-// riggSend = lågnivå (alltid). riggPublish = spel-cues (gatade av riggSilent i spelledarläge).
-// Systemsignaler som paus använder riggSend direkt → de når riggen även i spelledarläge.
+// Spelets cues når ALLTID riggen, även med spelledare (Klara 2026-12-16). Förr tystades händelser, dilemman, kris och
+// startceremonin när spelledaren var på. Spelledaren kan fortfarande ta över riggen i pulten (RIGG → master).
 const riggSend = (t, m) => {
   console.log(`[rigg→] ${t} ${m}`);
   execFile('mosquitto_pub', ['-h', RIGG_BROKER, '-p', RIGG_PORT, '-t', t, '-m', String(m)], (err) => {
@@ -48,13 +48,7 @@ const riggSend = (t, m) => {
     }
   });
 };
-// Ambient kopplat till öns mående (öhälsa-soundscape + grundljus via scen) ska ALLTID nå riggen,
-// även "med spelledare" — spelledaren regisserar bara show-momenten (award m.m.), inte ambienten.
-// AMBIENT/alltid-på: öhälso-looken, scen-växlingar OCH award-ceremonin. Award-ceremonin dirigeras av
-// SERVERN i BÅDA lägen (skärm + rigg i exakt takt) → den MÅSTE nå riggen även i spelledarläge, annars
-// tänds award-scenen men pilen + award-ljudet kommer aldrig (buggen i spelledarläge).
-const AMBIENT_TOPICS = new Set(['ecoloco/rigg/ohalsa', 'ecoloco/rigg/scen', 'ecoloco/rigg/award']);
-const riggPublish = (t, m) => { if (riggSilent && !AMBIENT_TOPICS.has(t)) return; riggSend(t, m); };
+const riggPublish = riggSend;
 
 const R_ = 'ecoloco/rigg/';
 // Händelsernas ljud + ljus: tabellen "handelser" i spec/assets.json (se rigghandelse nedan). Spelet sänder
@@ -92,7 +86,7 @@ function gitInfo() {
   try {
     const g = c => execSync(c, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
     return { commit: g('git rev-parse --short HEAD'), branch: g('git rev-parse --abbrev-ref HEAD'),
-             remote: g('git remote get-url origin').replace(/\.git$/, '') };
+             remote: g('git remote get-url origin').replace(/\.git$/, '').replace(/\/\/[^/@]*@/, '//') };   // ev. inloggning i adressen får inte visas på /version
   } catch { return { commit: 'okänd', branch: '?', remote: '?' }; }
 }
 // sha av klientbunten (det klienten FAKTISKT laddar) → ändras när någon klientfil ändras.
@@ -126,7 +120,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.css': 'text/css',
   '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.woff2': 'font/woff2' };
 const httpServer = http.createServer((req, res) => {
-  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let p = lasSokvag(req.url);
+  if (p === null) { res.writeHead(400); res.end('400'); return; }   // trasig adress (t.ex. "/%") får inte fälla servern
   if (p === '/time') {   // serverklockan: trailer-skärmarna (assets/trailer-film/skarm.html) synkar mot den
     // CORS (T3, 2026-12-14): filmen kan spelas från bänkens egen disk (http://127.0.0.1:8767) och frågar ändå efter klockan här
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
@@ -155,11 +150,8 @@ const httpServer = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('reload skickat'); return;
   }
   if (p === '/') p = '/spel.html';
-  const file = join(ROOT, normalize(p).replace(/^([.][.][/\\])+/, ''));
-  const privat = /^[/\\]*data([/\\]|$)/i.test(file.slice(ROOT.length));   // partiloggen (privata val, betalningar) får aldrig hämtas av en skärm
-  if (privat || !file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) {
-    res.writeHead(404); res.end('404'); return;
-  }
+  const file = publikFil(ROOT, p);   // BARA filer på tillåtelselistan (server/publika-filer.js)
+  if (!file) { res.writeHead(404); res.end('404'); return; }
   if (p === '/spel.html' || p === '/src/ui.js') {   // injicera build-stämpeln i HTML OCH huvudmodulen → klientens diagnostik följer FAKTISKT laddad JS (ny HTML + gammal cachad JS avslöjas)
     const body = readFileSync(file, 'utf8').replace('__ECOBUILD__', clientHash());
     res.writeHead(200, { 'Content-Type': MIME[extname(file)], 'Cache-Control': 'no-store, no-cache, must-revalidate' });
@@ -223,25 +215,30 @@ let gmMode = false;
 // true/false = spelledaren har tvingat ett läge. Överlever nytt parti + omstart (sparas i lägesfilen).
 // Själva panelknappen byggs i en annan session; här ligger logiken + reglaget.
 let rostAutoOverride = null;
-// SPELLEDARLÄGET ÖVERLEVER OMSTART (Klara 2026-12-01): förr nollades "med spelledare" när servern startades om
-// (uppdatering/krasch) medan panelen fortfarande visade PÅ → STARTA dök upp på bänkarna och riggen körde filmen.
-// Läget sparas i data/ (git-ignorerad, maskinspecifik) vid varje växling och läses in här vid start.
+// RÖSTREGLAGET (rostAutoOverride) SPARAS i data/spelledare-lage.json (git-ignorerad, maskinspecifik) och överlever omstart.
+// Spelledarläget i övrigt följer versionen och sparas inte (foljVersion nedan) — filen bär bara reglaget.
 const LAGE_FIL = join(fileURLToPath(import.meta.url), '..', '..', 'data', 'spelledare-lage.json');
 function sparaLage() {
-  try { mkdirSync(join(LAGE_FIL, '..'), { recursive: true }); writeFileSync(LAGE_FIL, JSON.stringify({ riggSilent, gmMode, rostAutoOverride })); }
-  catch (e) { console.warn('[spel] kunde inte spara spelledarläget:', e.message); }
+  try { mkdirSync(join(LAGE_FIL, '..'), { recursive: true }); writeFileSync(LAGE_FIL, JSON.stringify({ rostAutoOverride })); }
+  catch (e) { console.warn('[spel] kunde inte spara röstreglaget:', e.message); }
 }
 try {
   const l = JSON.parse(readFileSync(LAGE_FIL, 'utf8'));
-  riggSilent = !!l.riggSilent; gmMode = !!l.gmMode;
   if (l.rostAutoOverride === true || l.rostAutoOverride === false) rostAutoOverride = l.rostAutoOverride;   // null = följ variant
-  console.log(`[spel] återställt läge från förra körningen: ${riggSilent ? 'MED' : 'UTAN'} spelledare (GM ${gmMode ? 'PÅ' : 'AV'}, centralröster ${rostAutoOverride === null ? 'default' : (rostAutoOverride ? 'PÅ' : 'AV')})`);
-} catch { /* ingen sparad fil → standard: utan spelledare */ }
+  console.log(`[spel] återställt röstreglage från förra körningen: centralröster ${rostAutoOverride === null ? 'default' : (rostAutoOverride ? 'PÅ' : 'AV')}`);
+} catch { /* ingen sparad fil → följ variantens default */ }
+// SPELLEDARLÄGET FÖLJER VERSIONEN (Klara 2026-12-16): Mellan/Skola = med, Flash = utan. Ingen knapp att glömma eller råka
+// trycka på. Räknas om vid versionsval, nytt parti och omstart till lobbyn.
+function foljVersion() { gmMode = medSpelledare(aktivVariant()); engine?.setGm(gmMode); rigg?.setGm(gmMode); }
+// Versionen som gäller just nu: pågående partiets, annars den som är vald för nästa.
+function aktivVariant() { return started ? runningVariant : selectedVariant; }
+
 const claims ={ aker: null, skog: null, tundra: null, stad: null };  // teamId → ws | 'bot' | null
 let klar = new Set();          // mänskliga lag som tryckt AVSLUTA
 let timerLeft = 0, timerInt = null;
 let paused = false;       // MANUELL paus (spelledare/knapp) → frys spelmotorn. Riggen/ambiencen rörs ej.
 let autoPaused = false;   // AUTO-paus: ett spelledarstyrt dilemma pågår under byggfasen → frys timer + blockera
+let nollT = null, nollRunda = 0;   // SISTA CHANSEN: rutan "Ön är på 0" visas nu / året den senast visades
 let eventDismissed = new Set();   // lag som klickat bort NUVARANDE händelse-popup (resume när alla levande människor gjort det, annars 15 s-taket)
                           // bygge/handel. Skild från manuell paus: när dilemmat avgörs återupptas spelet BARA
                           // om spelledaren inte också pausat manuellt.
@@ -312,6 +309,7 @@ let phase = 'lobby';                 // 'lobby' | 'intro' | 'tutorial' | 'spel' 
 // det pågående/senaste partiet faktiskt byggdes med.
 let selectedVariant = 'mellan';
 let runningVariant = null;
+foljVersion();
 const START_WINDOW_SEC = 15;
 let startWindowInt = null, startWindowLeft = null;
 
@@ -322,7 +320,7 @@ let startWindowInt = null, startWindowLeft = null;
 // (eller spelledarens TVINGA START, eller en lång failsafe mot en död bänk), kör EN nedräkning
 // åt alla, och startar sedan runda 1 EN gång. Ingen skärm startar spelet själv längre.
 let tutReady = new Set();            // lag som rapporterat "tutorial klar / redo" (Gate 3)
-// Introts centralljud (ecoloco/rigg/intro): '1' när första skärmen börjar introt, '0' när sista är klar,
+// Introts centralljud (ecoloco/rigg/intro): '1' när första skärmen börjar introt, 'ovning' när sista är klar ('0' vid avbrott),
 // 'vanta' när någon är redo och väntar på de andra. Systemceremoni (riggSend, ej gatad).
 let introSkarmar = new Set(), introSpelat = false;
 // Centralmaktens repliker i introt (skärmarna äger tidslinjen → de ber om varje replik). Vitlista + "sagd"-spärr
@@ -384,7 +382,7 @@ const START_COUNTDOWN_SEC = 10;
 const humanIds = () => TEAMS.filter(id => claims[id] && claims[id] !== 'bot');
 const liveHumanIds = () => humanIds().filter(id => claims[id].readyState === 1);
 
-// State bär även serverns driftflaggor (gmMode/riggSilent) så spelledarpanelen kan spegla dem auktoritativt.
+// State bär även serverns driftflagga gmMode så spelledarpanelen kan spegla dem auktoritativt.
 // claims (lag → 'human'|'bot'|null) rider med i VARJE meddelande så spelledarpanelens stations-lista
 // alltid är färsk (ett lag som tappar sin skärm blir 'bot' → syns direkt på pulten).
 function claimKinds() { return Object.fromEntries(TEAMS.map(id => [id, claims[id] === 'bot' ? 'bot' : claims[id] ? 'human' : null])); }
@@ -417,10 +415,10 @@ function variantInfo() { return { selected: selectedVariant, running: runningVar
 // Lobby-config: även utan igångsatt parti ska varje send() bära en GILTIG config (vald variants),
 // annars blir reader.cfg = undefined i klienten och init-koden (E().cfg.rounds) kastar → döda knappar.
 function lobbyCfg() { return engineCfg(); }
-function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, rostAuto, rostAutoOverride, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
+function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, rostAuto, rostAutoOverride, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
 function broadcast(obj) { for (const ws of wss.clients) send(ws, obj); }
 function lobbyMsg() {
-  return { type: 'lobby', started, spelledare: riggSilent, gm: gmMode, rostAuto: rostAutoFor(selectedVariant), rostAutoOverride,   // rostAuto = så panelen kan spegla röst-reglaget redan i lobbyn (variantens default, eller spelledarens override) · rostAutoOverride = null/true/false så panelen vet om det är tvingat · spelledare på → klienterna gömmer STARTA · gm → pultens reglage
+  return { type: 'lobby', started, spelledare: gmMode, rostAuto: rostAutoFor(selectedVariant), rostAutoOverride,   // rostAuto = så panelen kan spegla röst-reglaget redan i lobbyn (variantens default, eller spelledarens override) · rostAutoOverride = null/true/false så panelen vet om det är tvingat · spelledare på → klienterna gömmer STARTA · gm → pultens reglage
     claims: claimKinds() };
 }
 
@@ -522,7 +520,7 @@ function maybeAutoTrailer() {
 const START_OVERGIVEN_SEK = parseFloat(process.env.START_OVERGIVEN_SEK) || 120;
 let startRedo = null;   // Set med lag som tryckt STARTA, eller null = vanligt 15 s-fönster
 function openStartWindow(byLag) {
-  if (riggSilent) { console.log(`[spel] STARTA från ${byLag || 'bänk utan lag'} ignorerad — MED spelledare (spelledaren startar)`); broadcast(lobbyMsg()); return; }
+  if (gmMode) { console.log(`[spel] STARTA från ${byLag || 'bänk utan lag'} ignorerad — MED spelledare (spelledaren startar)`); broadcast(lobbyMsg()); return; }
   if (startWindowInt) {                                         // redan öppet: räkna in laget (eller ignorera dubbeltryck)
     if (startRedo && byLag && !startRedo.has(byLag)) { startRedo.add(byLag); startWindowLeft = startWindowTotal; startWindowSteg(0); }
     return;
@@ -594,7 +592,7 @@ function cancelStartCountdown(silent) {
 }
 
 // Starta själva partiet (EN gång). Rums-flödet når hit via den gemensamma nedräkningen; replay/direkt-
-// start (playAgain, lokalt) når hit via 'startGame'-meddelandet. riggSilent/gmMode rörs INTE här —
+// start (playAgain, lokalt) når hit via 'startGame'-meddelandet. gmMode följer versionen (newEngine) —
 // de ägs av spelledarpanelens läges-toggle (annars nollades "MED spelledare" vid varje start).
 function beginGame() {
   if (started && engine && !engine.getState().over) return;
@@ -631,10 +629,10 @@ function resetToLobby(orsak = 'spelledare') {
   stopTrailer();
   broadcast({ type: 'event', event: 'trailerDone' });   // stäng ev. trailer-overlay på skärmarna
   stopTimer();
-  clearTimeout(cerTimer);
+  gmCueAv(); clearTimeout(cerTimer);
   slutdel = null; cer = null; lastAwards = null; resolvingNow = false;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null; clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;   // ÖRÅD-politik avbryts vid omstart
-  started = false; paused = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  started = false; paused = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; stangNoll(); nollRunda = 0; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   klar = new Set(); tutBeats = {}; awardsVantar = new Set(); trailerPlayedAuto = false;
   for (const id of TEAMS) if (claims[id] === 'bot') claims[id] = null;   // släpp botarna, behåll människornas platser
   // En bänk vars lag en bot tagit över är fortfarande ansluten och tror att den har laget → ge tillbaka det.
@@ -643,6 +641,7 @@ function resetToLobby(orsak = 'spelledare') {
   igenRedo = null; igenMs = 0; slutMs = 0; overgivetMs = 0; hadeManniska = false;
   engine = null; rigg = null; session = null;
   phase = 'lobby';
+  foljVersion();                                      // lobbyn visar versionen som är vald för nästa parti
   riggSend('ecoloco/rigg/scen', 'attract');   // tillbaka till viloläge → attract-MUSIK på centralhögtalaren igen (ungated)
   console.log(`[spel] OMSTART → lobbyn (allt nollställt, orsak: ${orsak})`);
   broadcast({ type: 'event', event: 'tilllobby', payload: { orsak } });
@@ -655,7 +654,7 @@ function atertaLag() { for (const ws of wss.clients) if (ws.readyState === 1 && 
 // utan film och uppdrag (Klara 2026-12-16). Övriga varianter: direkt till år 1.
 let igenRedo = null, igenMs = 0;
 function spelaIgen(ws) {
-  if (riggSilent || gmMode || phase === 'slutdel' || startCountdownInt || !engine?.getState().over) return;
+  if (gmMode || phase === 'slutdel' || startCountdownInt || !engine?.getState().over) return;
   if (!engine.cfg.startVantaAlla || !ws._lag) { beginGame(); return; }
   if (!igenRedo) { igenRedo = new Set(); atertaLag(); broadcast(lobbyMsg()); console.log(`[spel] SPELA IGEN från ${ws._lag} — väntar på alla lag`); }
   igenRedo.add(ws._lag); igenMs = 0;
@@ -679,7 +678,7 @@ function tillAttract(orsak) {
 //  2) gruppen gick mitt i (intro, övningsår eller parti) och bara botar har spelat i OVERGIVET_MS.
 // Gör ingenting så länge en spelledare är på.
 function sjalvspelTick(ms) {
-  if (riggSilent || gmMode || phase === 'lobby' || phase === 'slutdel') { slutMs = 0; overgivetMs = 0; return; }
+  if (gmMode || phase === 'lobby' || phase === 'slutdel') { slutMs = 0; overgivetMs = 0; return; }
   if (engine?.getState().over) {
     overgivetMs = 0;
     if (startCountdownInt) return;                       // alla har tryckt SPELA IGEN → nedräkningen rullar
@@ -710,22 +709,22 @@ function newEngine() {
   runningVariant = selectedVariant;   // lås partiets version NU → senare variantbyte rör inte detta parti
   rostAuto = rostAutoFor(runningVariant);    // automatiska Centralmakt-röster: Flash på / Mellan-Skola av som default, men spelledarens override vinner
   engine = new EcoLoco(engineCfg());
-  engine.setGm(gmMode);   // spegla serverns GM-läge in i den nya motorn
+  foljVersion();                      // med/utan spelledare följer partiets version (+ speglas in i motorn)
   engine.cfg.autoEventAtStart = false;   // händelsen körs INTE vid årsstart (i örådet) → servern kör den ~30 s in i året
-  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; stangNoll(); nollRunda = 0; clearTimeout(crisisTimer); crisisTimer = null; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   rostSagda = new Set(); rostTystna();   // nytt parti → nollställ röst-tillfällen och avbryt ev. schemalagda delrepliker
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null;
   clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;
   // Persistens: ny session (sessionId = tidsstämpel) med metadata-startrad. Fire-and-forget, data/ gitignorerad.
   session = newSession(ROOT, { config: engine.cfg, gmMode, version, claims });
   attachMqtt(engine);  // MQTT-sömmen: console-mock tills broker kopplas (byt publish i src/mqtt.js)
-  rigg = attachRigg(engine, { publish: riggPublish, gm: gmMode, isPaused: () => paused });  // förstärkningsriggen: semantiska cues (paus fryser award-takten)
+  gmCueAv();
+  rigg = attachRigg(engine, { publish: beslutPublish, gm: gmMode, isPaused: () => paused });  // förstärkningsriggen: semantiska cues (paus fryser award-takten)
   const relay = ev => payload => broadcast({ type: 'event', event: ev, payload });
   for (const ev of ['start', 'build', 'trade', 'proposalOpened', 'proposalResolved', 'dilemmaOpened', 'dilemmaResolved', 'income', 'ohalsa', 'event', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd'])
     engine.on(ev, relay(ev));
   // KRIS → riggen via EN semantisk cue. Dirigenten (hjarna-stubb.py) översätter: blandare + röd puls + 15s-timer.
-  // Gatas automatiskt av riggPublish i spelledarläge (ecoloco/rigg/kris är ej en AMBIENT_TOPIC) → spelledaren
-  // äger då blandaren manuellt. 15s-timern och LED-looken ligger i DIRIGENTEN, inte här.
+  // 15s-timern och LED-looken ligger i DIRIGENTEN, inte här.
   engine.on('crisis', p => { riggPublish('ecoloco/rigg/kris', p.on ? '1' : '0'); if (p.on) centralRost('kris', 'kris:' + engine.getState().round, true); });   // öhälsokris → Centralmakten varnar ALLTID (en gång per runda, ej gatad av reglaget)
   // Företagshändelser (kriser + prestationer): pausa byggfasen ~10 s, visa händelsen, sedan resolve
   // (motorns kö processar nästa om fler ligger och väntar).
@@ -741,10 +740,11 @@ function newEngine() {
       if (engine.getState().activeCompanyEvent) engine.companyEventResolved();
       return;
     }
+    stangNoll();   // spelledaren körde en händelse medan "Ön är på 0" visades → händelsen tar över
     autoPaused = true;
     eventDismissed = new Set();   // ny händelse → nollställ vilka skärmar som klickat bort den
     broadcastPause();   // auto=true → klienten fryser/blockerar men visar INGEN paus-overlay (bara händelserutan)
-    rigghandelse(p);   // ljud + ljus (gatas av riggPublish i spelledarläge)
+    rigghandelse(p);   // ljud + ljus
     clearTimeout(crisisTimer);
     crisisTimer = setTimeout(afterEventShow, RIGG_CUE_S * 1000 + EVENT_PAUSE_MS);   // riggens händelsesekvens (3 s) går FÖRE rutan — som spelledarens beslut (Klara 2026-12-16)
   });
@@ -866,6 +866,7 @@ function startTimer() {
   }
   timerInt = setInterval(() => {
     if (paused || autoPaused) return;   // manuell ELLER dilemma-auto-paus → frys nedräkningen (ambiencen loopar vidare).
+    if (visaNoll()) return;
     timerLeft--;
     broadcast({ type: 'timer', left: timerLeft, full });
     // aktiv byggtid som förflutit = full − timerLeft. Vid varje N-sekundersmärke: visa nästa väntande
@@ -905,7 +906,7 @@ function broadcastPause() {
 // Varför bygge/handel är blockerat vid auto-paus — RÄTT text beroende på orsak. En företagshändelse
 // (kris ELLER prestation som EXPANSION) visas i popup-kön → "en händelse visas"; annars ett Ö-råds-/
 // dilemmabeslut → "ett beslut pågår". (Tidigare visades alltid "dilemma pågår", även för händelser.)
-function autoPauseReason() { return engine?.getState()?.activeCompanyEvent ? 'en händelse visas' : 'ett beslut pågår'; }
+function autoPauseReason() { return nollT || engine?.getState()?.activeCompanyEvent ? 'en händelse visas' : 'ett beslut pågår'; }
 
 // Händelsens korta frystid är slut → RESUME spelet (skärmen klickbar, timern tickar igen). Ligger fler
 // händelser i motorns kö: LÖS dem INTE direkt — vänta EVENT_COOLDOWN_MS av normalt spel, lös sedan den
@@ -922,6 +923,27 @@ function afterEventShow() {
   } else {
     engine.companyEventResolved();   // inget mer i kön → lös nuvarande (nollar activeCompanyEvent)
   }
+}
+
+// SISTA CHANSEN (Klara 2026-12-16): står ön på 0 under byggtiden får alla skärmar rutan "Ön är på 0", en gång per år.
+// Regeln är oförändrad (motorn avgör vid bokslutet), men spelarna får veta den. Kollas i byggtimern → kommer alltid EFTER
+// händelse-, dilemma- och politikrutor. Klockan står still tills alla tryckt bort rutan, högst EVENT_PAUSE_MS.
+function visaNoll() {
+  const S = engine?.getState();
+  if (!S || S.oh > 0 || S.over || nollRunda === S.round || S.activeCompanyEvent) return false;
+  nollRunda = S.round; autoPaused = true; eventDismissed = new Set();
+  broadcastPause();
+  broadcast({ type: 'event', event: 'sistaChansen', payload: {} });
+  riggPublish(R_ + 'handelse', JSON.stringify({ id: 'on_pa_noll', ljus: 'rod', lag: [] }));   // riggen pulserar rött medan rutan visas
+  nollT = setTimeout(stangNoll, EVENT_PAUSE_MS);
+  return true;
+}
+function stangNoll() {
+  if (!nollT) return;
+  clearTimeout(nollT); nollT = null; autoPaused = false;
+  riggPublish(R_ + 'handelse', JSON.stringify({ id: 'on_pa_noll', ljus: 'av', lag: [] }));
+  broadcast({ type: 'event', event: 'eventClosed' });
+  broadcastPause();
 }
 
 function setPaused(on) {
@@ -1095,6 +1117,7 @@ function forceOpenVotes() {
 // in i prisutdelning/Ö-råd. Belöningen är redan applicerad; vi nollar paus/timer, säger åt skärmarna
 // att stänga rutan och dränerar motorns kö tyst (vakten i companyEvent-hanteraren tystar emits).
 function cancelCompanyEventPopup() {
+  stangNoll();
   clearTimeout(crisisTimer); crisisTimer = null;
   clearTimeout(eventCooldownTimer); eventCooldownTimer = null;
   if (autoPaused && engine?.getState()?.activeCompanyEvent) {
@@ -1212,17 +1235,39 @@ function endDilemma() {                               // dilemmat avgjort → å
 // (frys timer + blockera bygge/handel), omröstning (delat flöde), verkställ, återuppta — men INTE om
 // spelledaren också pausat manuellt (paus-distinktion). Använder motorns gmOpenDecision → en-gång/spel-
 // gating (gmDecisionsUsed). choice = { id, kind:'dilemma'|'event' }.
+// RIGGENS START när spelledaren öppnar ett beslut — samma som övriga händelser (Klara 2026-12-17):
+// 1) happening-ljudet + wave (svepet runt riggen) i RIGG_CUE_S, 2) när rutan öppnas: wave av + beslutets guldpuls, 3) strax efter: ev. eget ljud (Sponsrat).
+// rigg.js sänder pulsen/ljudet direkt när motorn öppnar beslutet → de hålls här tills svepet är klart, i samma ordning.
+let gmCueKo = null, gmCueTimers = [];
+const GM_LJUD_PAUS_MS = 200;
+function beslutPublish(t, m) { if (gmCueKo && (t === R_ + 'handelse' || t === R_ + 'ljud')) gmCueKo.push([t, m]); else riggPublish(t, m); }
+function gmCueStart() {
+  riggPublish(R_ + 'ljud', 'happening.mp3');
+  riggPublish(R_ + 'wave', '1');
+  gmCueTimers = [setTimeout(() => {
+    const ko = gmCueKo || []; gmCueKo = null;
+    riggPublish(R_ + 'wave', '0');
+    ko.filter(([t]) => t !== R_ + 'ljud').forEach(([t, m]) => riggPublish(t, m));
+    const ljud = ko.filter(([t]) => t === R_ + 'ljud');
+    if (ljud.length) gmCueTimers.push(setTimeout(() => ljud.forEach(([t, m]) => riggPublish(t, m)), GM_LJUD_PAUS_MS));
+  }, RIGG_CUE_S * 1000)];
+}
+function gmCueAv() {                                  // omstart/nytt parti mitt i svepet → släck det och glöm det som väntar
+  gmCueTimers.forEach(clearTimeout); gmCueTimers = [];
+  if (gmCueKo) { gmCueKo = null; riggPublish(R_ + 'wave', '0'); }
+}
 function startGmDecision(choice) {
-  if (!engine || phase !== 'spel' || resolvingNow || engine.getState().over || engine.getState().finalOrad) return false;
+  if (!engine || nollT || phase !== 'spel' || resolvingNow || engine.getState().over || engine.getState().finalOrad) return false;
   const cur = engine.getState().proposal;
   if (cur && !cur.resolved) return false;            // ett beslut i taget
+  gmCueAv(); gmCueKo = [];                           // håll beslutets ljus/ljud tills svepet är klart (gmCueStart)
   const res = engine.gmOpenDecision(choice);         // dilemma → 'dilemmaOpened' (A/B) · event → 'proposalOpened' (ja/nej)
-  if (!res || !res.ok) return false;
+  if (!res || !res.ok) { gmCueKo = null; return false; }
   // +RIGG_CUE_S: skärmarna visar beslutet först när riggens händelseljud spelat klart (ui.js) → röst-tiden förlängs lika mycket.
   dilemma = { stage: 'vote', left: dilemmaSec() + RIGG_CUE_S, kind: res.kind || choice.kind || 'dilemma', buildPhase: true };
   autoPaused = true;                                 // frys byggtimern + blockera bygge/handel
   broadcastPause();                                  // auto=true → dilemmarutan syns, ingen paus-overlay
-  riggPublish(R_ + 'ljud', 'happening.mp3');         // samma händelseljud som företags-/öhälsohändelser (Klara 2026-12-09); ljuset = rigg.js 'val'-puls
+  gmCueStart();                                      // samma start som övriga händelser: händelseljud + svep i 3 s, sedan ruta + ljus
   clearTimeout(botDilemmaTimer);
   botDilemmaTimer = setTimeout(() => { if (dilemma) { checkBotVotes(); broadcast({ type: 'voteUpdate' }); } }, 8000);
   tickDilemma();                                     // röst-nedräkning (VOTE_SECS) → forceDilemmaVotes vid 0
@@ -1524,8 +1569,7 @@ wss.on('connection', ws => {
       }
       case 'startGame': {
         // DIREKT-start: replay (playAgain) och lokalt/dev. RUMS-FLÖDET går numera via tutReady →
-        // gemensam nedräkning → beginGame (ingen skärm startar partiet själv längre). riggSilent/gmMode
-        // sätts INTE om här — de ägs av spelledarpanelens läges-toggle.
+        // gemensam nedräkning → beginGame (ingen skärm startar partiet själv längre).
         console.log(`[spel] startGame (direkt) från ${lag || 'bänk utan lag'}${started && engine && !engine.getState().over ? ' — ignorerad (pågår)' : ''}`);
         if (started && engine && !engine.getState().over) break;
         beginGame();
@@ -1536,7 +1580,7 @@ wss.on('connection', ws => {
         if (m.on) {
           introSkarmar.add(lag);
           if (!introSpelat) { introSpelat = true; riggSend('ecoloco/rigg/intro', '1'); }
-        } else if (introSkarmar.delete(lag) && !introSkarmar.size) riggSend('ecoloco/rigg/intro', '0');
+        } else if (introSkarmar.delete(lag) && !introSkarmar.size) riggSend('ecoloco/rigg/intro', 'ovning');   // introt klart på alla skärmar → lugn bädd + ljus under övningen
         break;
       }
       case 'introRost': {
@@ -1593,10 +1637,10 @@ wss.on('connection', ws => {
         break;
       }
       case 'eventDismiss': {   // en skärm klickade bort SIN händelse-popup (de andra ser den kvar). Resume FÖRST
-        if (!lag || !autoPaused || !engine?.getState()?.activeCompanyEvent) break;   // när ALLA levande människo-skärmar klickat (annars 15 s-taket).
+        if (!lag || !autoPaused || !(nollT || engine?.getState()?.activeCompanyEvent)) break;   // när ALLA levande människo-skärmar klickat (annars 15 s-taket).
         eventDismissed.add(lag);
         const humans = liveHumanIds();
-        if (humans.length && humans.every(id => eventDismissed.has(id))) { clearTimeout(crisisTimer); afterEventShow(); }
+        if (humans.length && humans.every(id => eventDismissed.has(id))) { if (nollT) stangNoll(); else { clearTimeout(crisisTimer); afterEventShow(); } }
         break;
       }
       case 'openProposal': {
@@ -1725,18 +1769,11 @@ wss.on('connection', ws => {
 function handleGmCmd(m) {
   if (!m || typeof m.cmd !== 'string') return;
   switch (m.cmd) {
-    case 'gm':   // {on:true/false} → serverns GM-flagga (styr händelse-flöde + award-takt)
-      gmMode = !!m.on;
-      engine?.setGm(gmMode);
-      rigg?.setGm(gmMode);
-      console.log(`[gm] GM-läge = ${gmMode}`);
-      sparaLage();
-      broadcast(lobbyMsg());   // spegla läget till klienterna (STARTA-knappens synlighet)
-      break;
     case 'variant': {    // {val:'flash'|'mellan'|'skola'|null} → välj version för NÄSTA parti.
       const v = m.val == null ? null : String(m.val);          // null = legacy/standard
       if (!isValidVariant(v)) { console.warn(`[variant] ogiltig variant: ${v} (giltiga: ${VARIANT_IDS.join(', ')})`); break; }
       selectedVariant = v;                                     // appliceras vid nästa newEngine() → pågående parti orört
+      foljVersion();                                           // Mellan/Skola = med spelledare, Flash = utan
       console.log(`[variant] nästa parti: ${v || 'legacy (standard)'}${started ? ` (pågående parti kör ${runningVariant || 'legacy'} vidare)` : ''}`);
       broadcast(lobbyMsg());                                   // spegla valet till spelledarpanelen
       break;
@@ -1755,15 +1792,6 @@ function handleGmCmd(m) {
     }
     case 'pause':        // {on?:bool} eller toggla — frys bara spelmotorn (paus-knapp / arkadknapp / Blocks)
       setPaused(m.on !== undefined ? !!m.on : !paused);
-      break;
-    case 'spelledare':   // {on:bool} → med/utan spelledare. MED = spelet tyst mot riggen OCH GM-läge:
-      riggSilent = !!m.on;                 //   100 % valbart event varje runda + manuell award-stegning.
-      gmMode = riggSilent;                 //   "spelledare" och GM är samma koncept — en ledare styr allt.
-      engine?.setGm(gmMode);
-      rigg?.setGm(gmMode);
-      console.log(`[spel] läge: ${riggSilent ? 'MED' : 'UTAN'} spelledare (GM ${gmMode ? 'PÅ' : 'AV'}, rigg-cues ${riggSilent ? 'AV' : 'PÅ'})`);
-      sparaLage();
-      broadcast(lobbyMsg());   // spegla läget till klienterna (STARTA-knappens synlighet)
       break;
     case 'trailer':      // KOPPLING 2 (huvudväg): spela intro-trailern (video på skärmar + ljussekvens från servern)
       playTrailer();
