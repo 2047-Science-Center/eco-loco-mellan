@@ -1,8 +1,8 @@
 // tools/rost-slut-test.js — Centralmaktens röster EFTER spelstart (öråd + pris) går till riggen SERVERDRIVET,
-// en gång per tillfälle. Reglaget rostAuto gatar BARA prisceremonins röster; öråd/kröning/kris kör alltid.
-//   Flash          → prisröster PÅ → örådet samlas + prisrösterna (intro → lagnamn → kommentar) går ut.
-//   Mellan         → prisröster AV → öråd-rösten går ÄNDÅ (alltid-på), men INGA prisröster (default).
-//   Mellan + toggel → prisröster PÅ → spelledaren slog på "centralmeddelanden" → även prisrösterna går ut.
+// en gång per tillfälle. Reglaget rostAuto gatar örådsrösten + prisceremonins röster; kröning/kris kör alltid.
+//   Flash          → PÅ → örådet samlas + prisrösterna (intro → lagnamn → kommentar) går ut.
+//   Mellan         → AV → inga öråds- eller prisröster alls (default; kröning/kris nås inte i testet).
+//   Mellan + toggel → PÅ → spelledaren slog på "centralmeddelanden" → öråd + prisröster går ut.
 // Röstläget skickas EXPLICIT i varje delprov (gmcmd rostAuto) så den sparade lägesfilen inte smittar mellan
 // proven. Kör mot en rigg-port som inte finns (RIGG_PORT=1) → når aldrig den skarpa riggen; granskar serverns
 // [rigg→]-logg. Reserverad testportrymd 8950–8999. Exit 1 vid fel.
@@ -73,12 +73,11 @@ try {
   // ingen slutröst får läcka på fel kanal (ljud) eller som okänd nyckel
   ok(!/rost:(namn_aker|namn_skog|namn_tundra|namn_stad)/.test(flog), 'lagnamn skickas med djurnyckel (oxen/bjornen/…), inte lag-id');
 
-  // ——— MELLAN: default = prisröster AV, men öråd kör alltid ———
-  console.log('Mellan (default: prisröster av, öråd alltid på):');
-  const mlog = await korParti(8953, null, { rost: null });   // null = följ variant → Mellan: prisröster av
-  ok(antal(mlog, 'orad_samlas') === 1, 'örådet samlas-rösten går ut ÄNDÅ (alltid-på, ej gatad av reglaget)');
-  ok(rostRader(mlog, /rost:(led|eld|sab)_(intro|komm_[1-5])/).length === 0, 'INGA prisröster (intro/kommentar) — reglaget av');
-  ok(rostRader(mlog, /rost:namn_(oxen|bjornen|raven|ornen)/).length === 0, 'inga lagnamn — prisrösterna är av');
+  // ——— MELLAN: default = öråd + prisröster AV ———
+  console.log('Mellan (default: öråd + prisröster av):');
+  const mlog = await korParti(8953, null, { rost: null });   // null = följ variant → Mellan: av
+  ok(antal(mlog, 'orad_samlas') === 0, 'örådsrösten är tyst (gatad av reglaget, default av i Mellan)');
+  ok(rostRader(mlog, /./).length === 0, 'inga öråds- eller prisröster alls (kröning/kris nås inte i testet)');
 
   // ——— MELLAN + SPELLEDARTOGGEL: rostAuto PÅ ———
   console.log('Mellan + centralmeddelanden PÅ (spelledartoggel):');
