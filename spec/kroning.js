@@ -17,8 +17,14 @@ export function kroningData(state, ge) {
   };
 }
 
+// Kröning-tid (s) då slutfilmen läggs in: EFTER ö-domen (overlevde/foll), FÖRE borgmästar-delen (Klara 2026-12-17).
+export const SLUTFILM_SPLIT_T = 18;
+
 // Steglista [{ t, steg, lag? }] för utfallet.
-export function kroningSteg(d) {
+// filmPaus > 0 (sekunder) delar ceremonin: ö-domen (mätaren räknas upp → överlevde/föll) spelas, sedan ett
+// 'film'-steg (vid SLUTFILM_SPLIT_T) som triggar slutfilmen, och HELA borgmästardelen skjuts filmPaus sekunder
+// framåt så den spelas EFTER filmen. filmPaus = 0 → oförändrad ceremoni (t.ex. Skola, eller saknat filmpaket).
+export function kroningSteg(d, filmPaus = 0) {
   const s = [];
   const at = (t, steg, extra) => s.push({ t, steg, ...extra });
   at(0.3, 'rum');
@@ -35,24 +41,32 @@ export function kroningSteg(d) {
     at(30.4, 'on_foll');
     at(32.5, 'lugn');
     at(35.9, 'kort');
-    return s;
+  } else {
+    const [fyra, tre, tva, ett] = d.placering.map(p => p.teamId);
+    at(20.5, 'slack');
+    at(22, 'vagg');
+    LAG_ORDNING.forEach((lag, i) => at(24.8 + i * 0.7, 'tand', { lag }));
+    at(30.3, 'ut', { lag: fyra, plats: 4 });
+    at(33.3, 'ut', { lag: tre, plats: 3 });
+    at(35.3, 'duell', { lag: [tva, ett] });  // ljuset hoppar mellan de två sista
+    at(40.9, 'ut', { lag: tva, plats: 2 });
+    at(40.9, 'kvar', { lag: ett, plats: 1 });
+    at(44.3, 'blixt', { lag: ett });
+    at(45.2, 'krona', { lag: ett });
+    at(53.3, 'kort');
   }
-  const [fyra, tre, tva, ett] = d.placering.map(p => p.teamId);
-  at(20.5, 'slack');
-  at(22, 'vagg');
-  LAG_ORDNING.forEach((lag, i) => at(24.8 + i * 0.7, 'tand', { lag }));
-  at(30.3, 'ut', { lag: fyra, plats: 4 });
-  at(33.3, 'ut', { lag: tre, plats: 3 });
-  at(35.3, 'duell', { lag: [tva, ett] });  // ljuset hoppar mellan de två sista
-  at(40.9, 'ut', { lag: tva, plats: 2 });
-  at(40.9, 'kvar', { lag: ett, plats: 1 });
-  at(44.3, 'blixt', { lag: ett });
-  at(45.2, 'krona', { lag: ett });
-  at(53.3, 'kort');
+  if (filmPaus > 0) {
+    for (const x of s) {
+      if (x.steg === 'slack') x.t = SLUTFILM_SPLIT_T - 1.5;                  // lamporna blinkar ut FÖRE filmen = mjuk övergång in (Klara 2026-12-17)
+      else if (x.t > 14.1) x.t = +(x.t + filmPaus).toFixed(3);              // resten av borgmästardelen skjuts till efter filmen
+    }
+    s.push({ t: SLUTFILM_SPLIT_T, steg: 'film' });                          // ljuset har slocknat → spela slutfilmen
+    s.sort((a, b) => a.t - b.t);
+  }
   return s;
 }
 
-export const kroningLangd = d => kroningSteg(d).at(-1).t;
+export const kroningLangd = (d, filmPaus = 0) => kroningSteg(d, filmPaus).at(-1).t;
 
 // Duellens hopp: tidpunkter (s efter duellens start) då ljuset byter sida, snabbare och snabbare.
 export function duellHopp() {

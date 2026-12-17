@@ -110,6 +110,7 @@ export function visaKroning(d, opts = {}) {
       }
     },
     ingen: () => { on('kr-ingen'); opts.rost?.('kroning_ingen'); },   // "Ön föll. Centralmakten utser ingen borgmästare."
+    film: () => opts.onFilm?.(),         // slutfilmen spelas som egen overlay (ui.js 'slutfilm'); online driver servern den, prov via onFilm
     dampa: () => {},                     // bara riggen
     on_dod: () => { on('kr-ingen', false); vaggBort(); bild('kr-win', 'assets/slut/on-dog.png'); on('kr-win'); },
     on_foll: () => { $('kr-namn').innerHTML = `<div class="n foll">ÖN FÖLL</div>`; on('kr-namn'); },
@@ -141,7 +142,7 @@ export function visaKroning(d, opts = {}) {
     opts.onKort?.();
   }
 
-  const lista = kroningSteg(d);
+  const lista = kroningSteg(d, opts.filmPaus || 0);
   if ((opts.forbi || 0) > 3) { on('kr-rum'); visaKort(); return; }   // sen anslutning mitt i ceremonin → direkt till slutrutan
   for (const x of lista) timers.push(setTimeout(() => { if (min === korId) steg[x.steg]?.(x); }, x.t * 1000));
 }

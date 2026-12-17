@@ -699,7 +699,7 @@ function sjalvspelTick(ms) {
       return;
     }
     slutMs += ms;
-    const ceremoni = kron ? kroningLangd(kron.data) * 1000 : finaleSent ? 0 : 180000;   // 180 s = skyddsnät om finalen aldrig kom
+    const ceremoni = kron ? kroningLangd(kron.data, kron.filmPaus || 0) * 1000 : finaleSent ? 0 : 180000;   // 180 s = skyddsnät om finalen aldrig kom
     if (slutMs >= ceremoni + SLUT_ATERGANG_MS) { console.log('[spel] självspel: ingen tryckte på slutrutan → attract'); tillAttract('auto'); }
     return;
   }
@@ -1053,16 +1053,12 @@ function stoppaSlutfilm() {
   broadcast({ type: 'event', event: 'slutfilmDone' });
 }
 function slutfilmPayload() { return { src: slutfilm.src, dur: slutfilm.dur, start_at: slutfilm.start_at }; }
-function startKroning() {
-  if (kron || finaleSent || slutfilm || !lastGameEnd || !engine) return;
-  const id = (SLUTFILM_ID[runningVariant] || [])[lastGameEnd.won ? 1 : 0];
-  const f = id && SLUTFILM[id];
-  if (!f) { korKroning(); return; }
-  stopTimer();
-  const startAt = Date.now() + TRAILER_LEDTID_MS;
+// Spelar EN slutfilm: tyst HTML-paket synkat på skärmarna + ljudet centralt (hjärnan) + ljus-cues.
+// startAt = wall clock då filmen börjar. Körs både fristående (via korKroning) och som paus mitt i kröningen.
+function spelaSlutfilm(f, id, startAt) {
   const vid = t => Math.max(0, startAt + Math.round(t * 1000) - Date.now());
   slutfilm = { ...f, start_at: startAt, timers: [] };
-  console.log(`[slutfilm] ${id} (${runningVariant}, ${lastGameEnd.won ? 'vinst' : 'förlust'}) om ${TRAILER_LEDTID_MS} ms — ${f.dur} s, ${f.cues.length} ljus-cues`);
+  console.log(`[slutfilm] ${id} (${runningVariant}, ${lastGameEnd?.won ? 'vinst' : 'förlust'}) om ${Math.round(startAt - Date.now())} ms — ${f.dur} s, ${f.cues.length} ljus-cues`);
   riggSend('ecoloco/rigg/scen', 'slut');                 // släck ambiens + sidor innan filmen
   broadcast({ type: 'event', event: 'slutfilm', payload: slutfilmPayload() });
   slutfilm.timers.push(setTimeout(() => riggSend('ecoloco/rigg/slutfilm', id), vid(0)));
@@ -1071,31 +1067,47 @@ function startKroning() {
     slutfilm = null;
     riggSend('ecoloco/rigg/slutfilm', '0');
     broadcast({ type: 'event', event: 'slutfilmDone' });
-    console.log(`[slutfilm] ${id} klar → kröningen`);
-    korKroning();
+    console.log(`[slutfilm] ${id} klar → borgmästardelen`);
   }, vid(f.dur + 0.3)));
 }
-function korKroning() {
+function startKroning() {
+  if (kron || finaleSent || slutfilm || !lastGameEnd || !engine) return;
+  const id = (SLUTFILM_ID[runningVariant] || [])[lastGameEnd.won ? 1 : 0];
+  korKroning(id && SLUTFILM[id] ? id : null);            // filmId = null (Skola/saknat paket) → ceremonin rakt igenom
+}
+// KRÖNINGEN med slutfilmen INLAGD mitt i (Klara 2026-12-17): ö-domen (mätaren räknas upp → överlevde/föll)
+// → SLUTFILM → tillbaka till kontrollrummet, borgmästaren. En enda tidslinje: kroningSteg(data, filmPaus)
+// skjuter borgmästardelen filmPaus sekunder framåt och lägger in ett 'film'-steg som triggar filmen.
+// Utan filmId → filmPaus = 0 och allt spelas som förr (Skolas separata avslut rörs inte).
+function korKroning(filmId = null) {
   if (kron || finaleSent || !lastGameEnd || !engine) return;
   finaleSent = true;
   slutMs = 0;                                            // slutrutans återgångsklocka räknas från kröningen, inte från filmen
   stopTimer();
   const data = kroningData(engine.getState(), lastGameEnd);
-  kron = { data, start: Date.now() };
+  const f = filmId && SLUTFILM[filmId];
+  const filmPaus = f ? (TRAILER_LEDTID_MS / 1000 + f.dur + 1) : 0;   // borgmästardelen väntar in filmens längd + liten buffert (justerbar)
+  const steg = kroningSteg(data, filmPaus);
+  kron = { data, start: Date.now(), filmPaus };
   riggSend('ecoloco/rigg/scen', 'slut');                 // släck ambiens + sidor innan ceremonin
-  const steg = kroningSteg(data);
-  kronTimers = steg.map(x => setTimeout(() => riggSend('ecoloco/rigg/kroning', JSON.stringify({ steg: x.steg, lag: x.lag ?? null, vunnet: data.vunnet })), 300 + x.t * 1000));
-  // Centralmaktens kröningsröster på SAMMA filmklocka (serverdrivet → en gång, aldrig från bänkarna):
-  //   meddelande = "X år har gått" (rätt antal per variant) · krona = "Centralmakten utser <lag>" · ingen = ingen borgmästare.
+  // Centralmaktens kröningsröster på SAMMA klocka (serverdrivet → en gång, aldrig från bänkarna):
+  //   meddelande = "X år har gått" · krona = "Centralmakten utser <lag>" · ingen = ingen borgmästare.
   const argatt = runningVariant === 'flash' ? 'ar_gatt_flash' : 'ar_gatt_mellan';
+  kronTimers = [];
   for (const x of steg) {
+    const nar = 300 + x.t * 1000;
+    if (x.steg === 'film') {                             // ö-domen klar → spela slutfilmen (borgmästardelen är redan framskjuten)
+      kronTimers.push(setTimeout(() => spelaSlutfilm(f, filmId, Date.now() + TRAILER_LEDTID_MS), nar));
+      continue;
+    }
+    kronTimers.push(setTimeout(() => riggSend('ecoloco/rigg/kroning', JSON.stringify({ steg: x.steg, lag: x.lag ?? null, vunnet: data.vunnet })), nar));
     let rid = null;
     if (x.steg === 'meddelande') rid = argatt;
     else if (x.steg === 'krona') { const lg = Array.isArray(x.lag) ? x.lag[0] : x.lag; rid = 'kroning_' + (ROST_LAGKEY[lg] || lg); }
     else if (x.steg === 'ingen') rid = 'kroning_ingen';
-    if (rid) rostTimers.push(setTimeout(() => centralRost(rid, 'kroning:' + x.steg, true), 300 + x.t * 1000));   // kröningsrösterna ALLTID (outro, ej gatade av reglaget)
+    if (rid) rostTimers.push(setTimeout(() => centralRost(rid, 'kroning:' + x.steg, true), nar));   // kröningsrösterna ALLTID (outro, ej gatade av reglaget)
   }
-  broadcast({ type: 'event', event: 'kroning', payload: { data, forbi: 0 } });
+  broadcast({ type: 'event', event: 'kroning', payload: { data, forbi: 0, filmPaus } });
 }
 // Sista årets öråd är klart (förslag/dilemma avgjort eller inget att besluta) → motorn fäller domen.
 function avslutaSistaOradet(vantan = 1200) {

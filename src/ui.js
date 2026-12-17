@@ -845,14 +845,14 @@ game.on('gameEnd', p => run(async () => {
 }));
 
 // ── KRÖNINGSCEREMONIN (spec/kroning.js + src/kroning.js) — ersätter slutskärmen i Mellan och Flash ──
-function startaKroning(data, forbi = 0) {
+function startaKroning(data, forbi = 0, filmPaus = 0) {
   // Allt annat stängs: ceremonin börjar i det släckta kontrollrummet.
   ['ov-award', 'ov-power', 'ov-choose', 'ov-vote', 'ov-dilemma', 'ov-result', 'ov-year', 'ov-event', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-bot', 'ov-slut']
     .forEach(id => $(id)?.classList.remove('open'));
   pendingSlut = null; clearTimeout(slutFailsafe); slutFailsafe = null;
   const gmNu = !!E()?.getState()?.gmMode;          // spelledarläge: spelledaren leder avslutningen (ingen knapp)
   visaKroning(data, {
-    forbi,
+    forbi, filmPaus,                                 // filmPaus > 0 → borgmästardelen är framskjuten, slutfilmen spelas mitt i
     rost: (id) => introRost(id),                     // Centralmaktens kröningsröster (båda varianter): "X år har gått", kröning/ingen
     variant: realGame?.net?.variant?.selected,       // väljer ar_gatt_mellan/flash
     knapp: gmNu ? null : 'SPELA IGEN',
@@ -862,7 +862,7 @@ function startaKroning(data, forbi = 0) {
     onKnapp: () => { if (!ONLINE) stangKroning(); $('btn-again').click(); },
   });
 }
-game.on('kroning', p => run(async () => startaKroning(p.data, p.forbi || 0)));
+game.on('kroning', p => run(async () => startaKroning(p.data, p.forbi || 0, p.filmPaus || 0)));
 game.on('finalOrad', () => run(async () => { forladdaKroning(); }));
 
 game.on('proposalOpened', p => run(async () => {
@@ -2280,7 +2280,7 @@ function rivTrailer() {
   const v = $('trailer-video');
   try { v.pause?.(); } catch {}
   const ram = $('trailer-ram');
-  if (ram) { ramNavigera(ram, 'about:blank'); ram.style.display = 'none'; }   // stoppa HTML-filmen helt
+  if (ram) { ramNavigera(ram, 'about:blank'); ram.style.display = 'none'; ram.style.opacity = ''; ram.style.transition = ''; }   // stoppa HTML-filmen helt
   const ov = $('ov-trailer');
   ov.classList.remove('open'); ov.style.transition = ''; ov.style.opacity = '';
 }
@@ -2323,7 +2323,7 @@ function doljSlutfilm() {
   if (!document.body.classList.contains('slutfilm-pa')) return;
   setTimeout(() => {   // kröningen hinner öppna ovanpå → ingen glimt av spelplanen mellan filmen och kröningen
     if (slutfilmFailsafe) return;   // en ny slutfilm har startat under tiden
-    document.body.classList.remove('slutfilm-pa'); rivTrailer();
+    document.body.classList.remove('slutfilm-pa'); $('ov-trailer').style.zIndex = ''; rivTrailer();
   }, 1200);
 }
 game.on('slutfilm', p => {
@@ -2332,9 +2332,15 @@ game.on('slutfilm', p => {
   clearTimeout(trailerRiv); trailerRiv = null;
   const ov = $('ov-trailer');
   ov.style.transition = ''; ov.style.opacity = ''; ov.classList.add('open');
+  ov.style.zIndex = '21';   // slutfilmen spelas mitt i kröningen (#ov-kroning z19) → filmen måste ligga ÖVER den
   document.body.classList.add('slutfilm-pa');
   $('trailer-video').style.display = 'none'; $('trailer-fallback').style.display = 'none';
   const ram = $('trailer-ram'); ram.style.display = '';
+  // Göm iframe:en (svart overlay syns) tills filmen laddat → ingen vit blink innan den mörka filmen målas.
+  ram.style.transition = 'none'; ram.style.opacity = '0';
+  const visaRam = () => { ram.style.transition = 'opacity .25s ease'; ram.style.opacity = '1'; };
+  ram.addEventListener('load', visaRam, { once: true });
+  setTimeout(visaRam, 2500);   // reservvisning om 'load' uteblir
   ramNavigera(ram, `${src}?start_at=${Number(p?.start_at) || (Date.now() + 1500)}`);
   clearTimeout(slutfilmFailsafe);
   slutfilmFailsafe = setTimeout(doljSlutfilm, ((p?.dur || 45) + 3) * 1000);   // dölj senast efter filmens längd
@@ -3616,8 +3622,22 @@ if (params.has('avslutsprov')) {
   hint.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#060504;color:#C9A94F;font:800 30px/1.4 Oxanium,system-ui,sans-serif;letter-spacing:2px;cursor:pointer;text-align:center;padding:30px';
   hint.innerHTML = `Tryck för att spela hela avslutet ▸<br><span style="font-size:17px;opacity:.6">öråd → prisutdelning → kröning (${vinst ? 'vinst' : 'ön föll'})</span>`;
   document.body.appendChild(hint);
+  // PROV: slutfilmen som spelas mitt i kröningen (ö-domen → film → borgmästaren). Ljudet förladdas HÄR,
+  // i tryck-gesten, så Safari tillåter uppspelning långt senare (i riktigt spel kommer ljudet från riggen).
+  const FILM_DUR = { k1: 34.04, k2: 41.78, k1f: 19.5, k2f: 18.01 };
+  const filmId = kvariant === 'flash' ? (vinst ? 'k2f' : 'k1f') : (vinst ? 'k2' : 'k1');
+  const dur = FILM_DUR[filmId];
+  const filmPaus = 1.5 + dur + 1;            // samma som servern (TRAILER_LEDTID + dur + buffert)
+  let filmLjud = null;
   hint.addEventListener('pointerdown', () => {
     audio.unlock(); hint.textContent = '…';
+    filmLjud = new Audio(`assets/audio/rigg/slutfilm-${filmId}.mp3`); filmLjud.preload = 'auto'; filmLjud.load();   // skapad i gesten → får spelas sen
+    // PROV/Safari: "blessa" varje ljud i själva trycket (muted play→pause) så Safari tillåter uppspelning
+    // flera sekunder senare. Bara i prov-läget — i drift kommer rösterna från riggen, inte skärmen.
+    for (const a of [...Object.values(audio.sfx || {}), filmLjud]) {
+      if (!a) continue;
+      try { a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); } catch {}
+    }
     (async () => {
       await redo('orad_samlas', 2500);       // vänta in rådet-samlas-rösten så den syncar med skylten
       hint.remove();
@@ -3629,16 +3649,16 @@ if (params.has('avslutsprov')) {
         + `<div class="lg"><span class="halo"></span>${ico('orad', 150)}</div>`
         + `<div class="info row"><div class="nm">ÖRÅD</div><div class="sub">– RÅDET SAMLAS</div></div>`
         + `<div class="vl"><span class="lab">ÅR</span><span class="num2">${ar}</span></div></div>`;
-      await redo('orad_samlas', 3000);         // ha rösten laddad innan den spelas
+      await redo('orad_samlas', 6000);         // ha rösten HELT laddad innan den spelas (annars kan den spela sent, över första priset)
       await new Promise(res => {               // visa skylten EXAKT när rösten börjar låta (tajt sync), vänta tills den tystnat
         const a = audio.sfx && audio.sfx['orad_samlas'];
         const visa = () => $('ov-award').classList.add('open');
         if (!a) { visa(); prov('orad_samlas'); return setTimeout(res, 3500); }
         a.addEventListener('playing', visa, { once: true });
-        a.addEventListener('ended', () => setTimeout(res, 800), { once: true });   // +0,8 s efter att rösten tystnat → ingen krock med första priset
+        a.addEventListener('ended', () => setTimeout(res, 1000), { once: true });   // +1 s efter att rösten tystnat → ingen krock med första priset
         prov('orad_samlas');
         setTimeout(visa, 1200);                // reservvisning om 'playing' dröjer
-        setTimeout(res, 9000);                 // tak så sekvensen aldrig fastnar
+        setTimeout(res, 13000);                // tak så sekvensen aldrig fastnar (högt så en sent laddad röst hinner tala klart)
       });
       // 2) PRISUTDELNING — ledande → eldsjäl → sabotör (intro → lagnamn → slumpad kommentar)
       //    Gott om tid mellan replikerna och EXTRA paus efter kommentaren så hela den hinner höras
@@ -3660,15 +3680,22 @@ if (params.has('avslutsprov')) {
       }
       $('ov-award').classList.remove('open');
       await paus(400);
-      // 3) KRÖNING (vinst eller "ön föll")
+      // 3) KRÖNING med SLUTFILMEN inlagd mitt i (ö-domen → lamporna slocknar → film → borgmästaren).
+      //    PROV: overlay via game._emit('slutfilm'); ljudet via den förladdade filmLjud. Servern driver detta i spel.
+      const onFilm = () => {
+        const startAt = Date.now() + 1500;
+        game._emit('slutfilm', { src: `assets/slutfilm/${filmId}/skarm.html`, dur, start_at: startAt });   // overlay (bild) synkat
+        setTimeout(() => { try { filmLjud.currentTime = 0; filmLjud.play().catch(() => {}); } catch {} }, 1500);
+        setTimeout(() => game._emit('slutfilmDone'), (1.5 + dur) * 1000);                                   // filmen slut → overlay bort → borgmästaren
+      };
       visaKroning({
         vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar,
         placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
         bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
       }, {
-        rost: prov, variant: kvariant,
+        rost: prov, variant: kvariant, filmPaus, onFilm,
         knapp: vinst ? 'SE ÖN FÖLL ▸' : 'SE VINST ▸',
-        onKnapp: () => { location.search = `?avslutsprov=${vinst ? 'forlust' : 'vinst'}${kvariant === 'flash' ? '&variant=flash' : ''}`; },
+        onKnapp: () => { try { filmLjud?.pause(); } catch {} location.search = `?avslutsprov=${vinst ? 'forlust' : 'vinst'}${kvariant === 'flash' ? '&variant=flash' : ''}`; },
       });
     })();
   }, { once: true });
