@@ -52,7 +52,7 @@ async function korParti(port, variant, { vantaRost, rost } = {}) {
     a.send({ type: 'klar' });
     if (!await a.wait(isEv('awardCeremony'), 6000)) throw new Error('prisceremonin startade aldrig (ingen prisförändring?)');
     // Vänta tills Flash-rösterna hunnit ut (intro→namn→kommentar i första priset), eller en kort stund för Mellan.
-    if (variant !== 'flash') a.send({ type: 'gmcmd', cmd: 'award_next' });
+    if (variant !== 'flash') { await delay(800); a.send({ type: 'gmcmd', cmd: 'award_next' }); }   // Örådet samlas går ut 0,5 s efter scenbytet
     if (vantaRost) await waitLog(l => /rost:(led|eld|sab)_komm_[1-5]/.test(l), 14000);
     else await delay(9000);
     try { a.ws.close(); } catch {}

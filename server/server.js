@@ -364,6 +364,13 @@ function centralRost(id, tillfalle, alltid = false) {
   rostSagda.add(tillfalle);
   riggSend('ecoloco/rigg/intro', 'rost:' + id);     // centralhögtalaren, ovanpå ev. bädd (hjärnan stoppar INTE musiken)
 }
+// "Örådet samlas. Hur har det gått i år?" — gatas av reglaget. Måste skickas EFTER award-scenen: hjärnan tystar
+// pågående röst vid varje scenbyte, så när den skickades före hördes den aldrig (Klara 2026-12-17). En halv sekunds
+// marginal, för varje riggmeddelande är ett eget mosquitto_pub och två samtidiga kan komma fram i fel ordning.
+function rostOradSamlas() {
+  const tillfalle = 'orad:' + engine.getState().round;
+  rostTimers.push(setTimeout(() => centralRost('orad_samlas', tillfalle), 500));
+}
 function rostTystna() { rostTimers.forEach(clearTimeout); rostTimers = []; }   // avbryt schemalagda delrepliker
 // Priset talas som en sekvens: "Årets X" → lagets namn → en slumpad kommentar, med paus emellan så de inte
 // överlappar. Hjärnan stoppar ändå en pågående röst när nästa börjar → aldrig dubbelt vid snabb stegning.
@@ -794,9 +801,9 @@ function newEngine() {
     const steps = buildCeremonySteps(lastAwards);
     if (!steps.length) { cer = null; return; }   // ingen förändring → HOPPA prisutdelningen helt (ingen scen, inga cues)
     cer = { steps, i: -1 };
-    centralRost('orad_samlas', 'orad:' + engine.getState().round);   // "Örådet samlas. Hur har det gått i år?" vid RÅDET SAMLAS — GATAS av reglaget (tyst i Mellan/Skola default)
     if (gmMode) {
       rigg.beginAwards();                                               // riggen går till award-scenen, väntar
+      rostOradSamlas();
       broadcast({ type: 'event', event: 'awardCeremony', payload: { total: cer.steps.length } });
     } else {
       startAutoCeremony();   // selfplay: stegaren öppnar scenen + broadcastar awardCeremony på sitt FÖRSTA tick
@@ -1141,6 +1148,7 @@ function startAutoCeremony() {
   cerTimer = setTimeout(function open() {
     if (!cer) return;
     rigg?.beginAwards();
+    rostOradSamlas();
     broadcast({ type: 'event', event: 'awardCeremony', payload: { total } });
     cerTimer = setTimeout(step, 3500);                                 // paus medan skärmens ÖRÅD-popup visas (3,5 s → hinner läsas som ceremoni) → sedan första priset med full tid
   }, 300);
