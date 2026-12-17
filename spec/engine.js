@@ -66,7 +66,7 @@ export const DEFAULT_CONFIG = {
   companyEventOverride: {},  // per prestations-id: { uppror: { ohalsa: 0 } }
   miljolyftNetto: 15,        // årets nettoförbättring av öhälsan som krävs för MILJÖLYFT
   prestation: null,          // null = gamla prestationsreglerna (Flash/Skola). Objekt = nya motorn med tak 1/företag/år (Mellan), se variants/mellan.js
-  gronCost: 8,       // OMBALANSERING: billigare grön satsning (var 10)
+  gronCost: 8,       // i lagets huvudråvara (Grön satsning), i pengar (Riktat grönt stöd) · OMBALANSERING: billigare grön satsning (var 10)
   gronGain: 14,      // OMBALANSERING: kollektiv satsning kan VÄNDA en kris (var 8)
   taxAmount: 20,     // OMBALANSERING: vassare maktmedel mot boven (var 15)
 
@@ -98,9 +98,9 @@ export const DEFAULT_CONFIG = {
   // Belopp för de NYA extra-förslagen. Konservativt satta — Klara/Josef får tuna.
   // (Grund-3-siffrorna ovan rörs INTE; nya förslag återanvänder dem där det går.)
   krispaketGain: 28,        // 🆘 Krispaket: öhälso-lyft (≈2×gronGain) vid lyckad kris-satsning
-  krispaketCost: 15,        // 🆘 Krispaket: ja-röstarnas insats var (dyrare än vanlig grön satsning → ett verkligt val; har man mindre betalar man allt man har)
+  krispaketCost: 15,        // 🆘 Krispaket: ja-röstarnas insats var, i lagets huvudråvara (dyrare än vanlig grön satsning → ett verkligt val; har man mindre betalar man allt man har)
   sektorskattAmount: 12,    // 🏭 Industriskatt (id sektorskatt): 🪙 som VARJE pengar-lag (Räven+Örnen) betalar; delas lika till materiallagen (Oxen+Björnen)
-  naturbruksskattAmount: 12, // 🌾 Naturbruksskatt: SPEGEL av Industriskatt — 🪙 som VARJE material-lag (Oxen+Björnen) betalar; delas lika till pengarlagen (Räven+Örnen)
+  naturbruksskattAmount: 12, // 🌾 Naturbruksskatt: SPEGEL av Industriskatt — 🧱 som VARJE material-lag (Oxen+Björnen) betalar; delas lika till pengarlagen (Räven+Örnen)
   solidaritetPengar: 15,    // 👑 Solidaritetsskatt: 🪙 som rikaste laget betalar (delas på de tre andra)
   solidaritetMaterial: 10,  // 👑 Solidaritetsskatt: 🧱 som rikaste laget betalar (delas på de tre andra)
   marknadsavtalBonus: 8,    // 📈 Marknadsavtal: 🪙 till ALLA fyra lag — men bara om EXAKT 3 röstade ja
@@ -114,7 +114,7 @@ export const DEFAULT_CONFIG = {
   alliansBoter: 8,          // 🤝 Allians: 🪙 som varje NEJ-lag betalar
   kustvaktAmount: 8,        // 🌊 Kustvakt: 🪙 som Räven + Örnen betalar var
   kustvaktOh: 10,           // 🌊 Kustvakt: öhälso-lyft
-  skogsvardAmount: 8,       // 🪵 Skogsvård: 🪙 som Oxen + Björnen betalar var (speglar kustvakt för material-laget)
+  skogsvardAmount: 8,       // 🪵 Skogsvård: 🧱 som Oxen + Björnen betalar var (speglar kustvakt för material-laget)
   skogsvardOh: 10,          // 🪵 Skogsvård: öhälso-lyft (återställd skog & mark)
   utslappAmount: 15,        // 🏭 Utsläppshandel: 🪙 som värsta boven betalar till grönaste laget
   utslappOh: -6,            // 🏭 Utsläppshandel: öhälso-smäll (köper rätten att smutsa)

@@ -79,7 +79,7 @@ PENGAR-lagen (t.ex. ${pengarArea.namn}):
 ${fmtHand(pengarArea.id)}
 
 POLITIK (ett förslag/runda, kräver 3 av 4 JA)
-  • Grön satsning: alla ja-röstare betalar ${c.gronCost} pengar → öns hälsa +${c.gronGain}.
+  • Grön satsning: alla ja-röstare betalar ${c.gronCost} i det de själva producerar (pengar eller material) → öns hälsa +${c.gronGain}.
   • Miljöskatt: värsta boven betalar ${c.taxAmount} pengar, delas lika mellan de andra.
   • Förbjud smutsigt: nästa runda kan ingen välja det smutsiga kortet.
 

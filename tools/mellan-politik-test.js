@@ -89,23 +89,23 @@ console.log('5) krispaket-eligibility inom cooperation-kvoten');
 console.log('6) Industriskatt + Naturbruksskatt: symmetriska och aldrig negativa');
 {
   // Stagea ett förslag direkt (förbi urvals-gaten) och kör _resolveProposal, som golden-testet gör.
-  function resolve(type, pengar) {
+  function resolve(type, saldo, cur = 'pengar') {
     const engine = new EcoLoco(); engine.start();
     const S = engine.getState();
-    for (const t of S.teams) t.pengar = pengar[t.id];
+    for (const t of S.teams) t[cur] = saldo[t.id];
     S.proposal = { type, by: 'aker', votes: {}, resolved: false, passed: false };
     S.teams.forEach((t, i) => { S.proposal.votes[t.id] = (i !== 3); });   // 3 ja → passerar grinden
     engine._resolveProposal();
-    return Object.fromEntries(engine.getState().teams.map(t => [t.id, t.pengar]));
+    return Object.fromEntries(engine.getState().teams.map(t => [t.id, t[cur]]));
   }
   // aker/skog = materialsektor (Oxen/Björnen); tundra/stad = pengarsektor (Räven/Örnen).
   const start = { aker: 100, skog: 100, tundra: 100, stad: 100 };
   const ind = resolve('sektorskatt', start);       // pengar→material: tundra/stad −12, aker/skog +12
-  const nat = resolve('naturbruksskatt', start);    // material→pengar: aker/skog −12, tundra/stad +12
+  const nat = resolve('naturbruksskatt', start, 'material');    // i material: aker/skog −12, tundra/stad +12
   ok(ind.tundra === 88 && ind.stad === 88 && ind.aker === 112 && ind.skog === 112, 'Industriskatt: Räven/Örnen 88, Oxen/Björnen 112');
-  ok(nat.aker === 88 && nat.skog === 88 && nat.tundra === 112 && nat.stad === 112, 'Naturbruksskatt: Oxen/Björnen 88, Räven/Örnen 112 (spegel)');
+  ok(nat.aker === 88 && nat.skog === 88 && nat.tundra === 112 && nat.stad === 112, 'Naturbruksskatt: Oxen/Björnen 88, Räven/Örnen 112 i material (spegel)');
   // Fattig betalare → golvas vid 0, blir aldrig negativ.
-  const poor = resolve('naturbruksskatt', { aker: 5, skog: 100, tundra: 100, stad: 100 });
+  const poor = resolve('naturbruksskatt', { aker: 5, skog: 100, tundra: 100, stad: 100 }, 'material');
   ok(poor.aker === 0, 'fattig betalare golvas vid 0 (betalar allt, aldrig negativt)');
 }
 

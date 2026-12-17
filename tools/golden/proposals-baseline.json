@@ -144,13 +144,13 @@
         "teams": [
           {
             "id": "aker",
-            "material": 35,
-            "pengar": 27
+            "material": 27,
+            "pengar": 35
           },
           {
             "id": "skog",
-            "material": 35,
-            "pengar": 27
+            "material": 27,
+            "pengar": 35
           },
           {
             "id": "tundra",
@@ -202,13 +202,13 @@
         "teams": [
           {
             "id": "aker",
-            "material": 35,
-            "pengar": 20
+            "material": 20,
+            "pengar": 35
           },
           {
             "id": "skog",
-            "material": 35,
-            "pengar": 20
+            "material": 20,
+            "pengar": 35
           },
           {
             "id": "tundra",
@@ -676,23 +676,23 @@
         "teams": [
           {
             "id": "aker",
-            "material": 35,
-            "pengar": 23
+            "material": 23,
+            "pengar": 35
           },
           {
             "id": "skog",
-            "material": 35,
-            "pengar": 23
+            "material": 23,
+            "pengar": 35
           },
           {
             "id": "tundra",
-            "material": 35,
-            "pengar": 47
+            "material": 47,
+            "pengar": 35
           },
           {
             "id": "stad",
-            "material": 35,
-            "pengar": 47
+            "material": 47,
+            "pengar": 35
           }
         ]
       },
@@ -792,13 +792,13 @@
         "teams": [
           {
             "id": "aker",
-            "material": 35,
-            "pengar": 27
+            "material": 27,
+            "pengar": 35
           },
           {
             "id": "skog",
-            "material": 35,
-            "pengar": 27
+            "material": 27,
+            "pengar": 35
           },
           {
             "id": "tundra",

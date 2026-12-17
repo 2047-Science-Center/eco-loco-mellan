@@ -74,7 +74,7 @@ try {
   {
     const ordf = await tillRad(), i = alla().map(b => b.m.length), o = B[ordf];
     ok(ordf === 'aker', 'Oxen är ordförande');
-    await motor({ saldon: [[5, 30], [25, 5], [4, 2], [50, 50]], val: ['gron', 'skatt', 'forbud', 'kustvakt'], oh: 50 });
+    await motor({ saldon: [[30, 5], [5, 25], [4, 2], [50, 50]], val: ['gron', 'skatt', 'forbud', 'kustvakt'], oh: 50 });
     B.skog.send({ type: 'openProposal', ptype: 'gron' }); B.skog.send({ type: 'markeraForslag', ptype: 'skatt' });
     o.send({ type: 'openProposal', ptype: 'allians' });
     for (const t of ['skatt', 'skatt', 'gron']) o.send({ type: 'markeraForslag', ptype: t });
@@ -105,16 +105,16 @@ try {
     ok(kopia.agare === null && gammal.ws.readyState === 1, 'en andra skärm får inte laget så länge den första lever');
     B.stad.send({ type: 'vote', yes: true });
     await vanta(() => pult.ev('proposalResolved').length); await delay(80); S = await motor();
-    ok(S.oh === 64 && JSON.stringify(S.teams.map(t => [t.pengar, t.material])) === '[[0,27],[17,5],[0,0],[42,50]]', 'beslutet verkställs en gång, med rätt betalning', JSON.stringify(S.teams.map(t => [t.pengar, t.material])));
+    ok(S.oh === 64 && JSON.stringify(S.teams.map(t => [t.pengar, t.material])) === '[[27,0],[5,17],[0,0],[42,50]]', 'beslutet verkställs en gång, med rätt betalning', JSON.stringify(S.teams.map(t => [t.pengar, t.material])));
     const bet = Object.fromEntries(LAG.map(x => [x, B[x].ev('oradBetalning')]));
     ok(LAG.every(x => bet[x].length === 1), 'varje lag får en betalningsuppgift');
-    ok(JSON.stringify([bet.aker[0].betalt, bet.aker[0].saknades, bet.tundra[0].betalt, bet.tundra[0].saknades, bet.skog[0].saknades]) === '[{"pengar":5,"material":3},"pengar",{"pengar":4,"material":2},"allt",null]', 'rätt belopp och rätt orsak till rätt lag', JSON.stringify(bet));
+    ok(JSON.stringify([bet.aker[0].betalt, bet.aker[0].saknades, bet.tundra[0].betalt, bet.tundra[0].saknades, bet.skog[0].saknades]) === '[{"pengar":3,"material":5},"material",{"pengar":4,"material":2},"allt",null]', 'rätt belopp och rätt orsak till rätt lag', JSON.stringify(bet));
     // återanslutning efter avgörandet: bara den egna, och inget verkställs igen
     pult.send({ type: 'gmcmd', cmd: 'pause', on: true });
     await stang(B.aker); B.aker = await skarm('aker'); const ask = await skarm(null); await vanta(() => ask.ev('oradLage').length, 2000); await delay(60); pult.send({ type: 'gmcmd', cmd: 'pause', on: false });
-    ok(B.aker.ev('oradLage')[0]?.stage === 'done' && B.aker.ev('oradLage')[0].resultat?.passed === true && B.aker.ev('oradBetalning').length === 1 && B.aker.ev('oradBetalning')[0].betalt.material === 3, 'omladdad efter avgörandet: resultatet och egen betalning igen');
+    ok(B.aker.ev('oradLage')[0]?.stage === 'done' && B.aker.ev('oradLage')[0].resultat?.passed === true && B.aker.ev('oradBetalning').length === 1 && B.aker.ev('oradBetalning')[0].betalt.material === 5, 'omladdad efter avgörandet: resultatet och egen betalning igen');
     ok(ask.ev('oradLage').length === 1 && ask.ev('oradBetalning').length === 0 && kopia.ev('oradBetalning').length === 0, 'åskådare och skärm utan lag får ingen betalning');
-    S = await motor(); ok(S.oh === 64 && S.teams[0].pengar === 0 && pult.ev('proposalResolved').length === 1, 'återanslutningen verkställer ingenting igen');
+    S = await motor(); ok(S.oh === 64 && S.teams[0].material === 0 && pult.ev('proposalResolved').length === 1, 'återanslutningen verkställer ingenting igen');
     const lackor = [...alla(), pult, ask, kopia].flatMap(b => b.raa.filter(x => /betalt|begart|saknades|uppgorelse|kalla"/.test(x)).map(x => JSON.parse(x)).filter(x => x.event !== 'oradBetalning').map(x => `${b.lag}:${x.event || x.type}`));
     ok(lackor.length === 0, 'inget annat meddelande innehåller betalningsuppgifter', lackor.join(' '));
     const mark = [...[B.skog, B.tundra, B.stad], pult, ask].some(b => b.raa.some(x => /"markerat":"/.test(x)));

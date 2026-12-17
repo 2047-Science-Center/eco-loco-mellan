@@ -30,10 +30,15 @@ for (const v of ['mellan', 'skola']) {
   console.log(`\n══ ${v} ══\n1) Betalning: angiven resurs först, resten ur den andra`);
   {
     const r = avgor(v, 'gron', [[25, 5], [5, 30], [4, 2], [0, 0]], JA4);
-    lika(r.saldo, [[17, 5], [0, 27], [0, 0], [0, 0]], 'Grön satsning: fullt, täckt med material, allt, ingenting');
+    lika(r.saldo, [[22, 0], [5, 22], [0, 0], [0, 0]], 'Grön satsning: material täckt med pengar, fullt i material, allt, ingenting');
     ok(r.oh === 64, 'Grön satsning: full effekt +14 fast två lag inte kunde betala allt');
-    const b = r.upp.teams.map(t => [t.begart.pengar, t.betalt.pengar, t.betalt.material]);
-    lika(b, [[8, 8, 0], [8, 5, 3], [8, 4, 2], [8, 0, 0]], 'uppgörelsen visar begärt och betalt per lag');
+    const b = r.upp.teams.map(t => [t.begart.pengar, t.begart.material, t.betalt.pengar, t.betalt.material]);
+    lika(b, [[0, 8, 3, 5], [0, 8, 0, 8], [8, 0, 4, 2], [8, 0, 0, 0]], 'uppgörelsen visar begärt och betalt per lag');
+    for (const [typ, n, oh] of [['gron', 8, 64], ['krispaket', 15, 38]]) {
+      const x = avgor(v, typ, [[R, R], [R, R], [R, R], [R, R]], JA3, { oh: typ === 'krispaket' ? 10 : 50 });
+      lika([x.saldo, x.oh], [[[R, R - n], [R, R - n], [R - n, R], [R, R]], oh], `${typ}: Oxen och Björnen betalar material, Räven pengar, NEJ-laget inget`);
+    }
+    lika(avgor(v, 'skogsvard', [[5, 30], [20, 3], [R, R], [R, R]], JA3).saldo, [[5, 22], [15, 0], [R, R], [R, R]], 'Skogsvård: 8 material var, brist täcks med pengar');
   }
   {
     const r = avgor(v, 'kustvakt', [[R, R], [R, R], [3, 20], [20, 3]], JA3);
@@ -47,7 +52,7 @@ for (const v of ['mellan', 'skola']) {
     lika(skatt(5, 30), [[17, 0], [27, 0], [36, 0], [0, 15]], 'Miljöskatt, 5 pengar + 30 material: 20 pengar delas ut');
     lika(skatt(4, 8), [[14, 0], [24, 0], [34, 0], [0, 0]], 'Miljöskatt, 4 + 8: allt betalas, 12 pengar delas ut');
     lika(skatt(25, 0, [[10, 0], [10, 0], [10, 0]]), [[17, 0], [17, 0], [16, 0], [5, 0]], 'lika fattiga: ordningen Oxen, Björnen, Räven');
-    lika(avgor(v, 'naturbruksskatt', [[5, 30], [40, 0], [10, 0], [12, 0]], JA3).saldo, [[0, 23], [28, 0], [22, 0], [24, 0]], 'Naturbruksskatt: 24 in och 24 ut');
+    lika(avgor(v, 'naturbruksskatt', [[5, 30], [40, 4], [10, 0], [12, 0]], JA3).saldo, [[5, 18], [32, 0], [10, 12], [12, 12]], 'Naturbruksskatt: 24 material in och 24 material ut, brist täcks med pengar');
     lika(avgor(v, 'grannskatt', [[50, 0], [2, 40], [5, 0], [6, 0]], JA3).saldo, [[38, 0], [0, 30], [17, 0], [18, 0]], 'Grannskatt: de två rikaste till de två fattigaste');
     const u = avgor(v, 'utslappshandel', [[10, 0], [R, 0], [R, 0], [5, 30]], JA3);
     lika(u.saldo, [[25, 0], [R, 0], [R, 0], [0, 20]], 'Utsläppshandel: 15 till det grönaste');
@@ -112,10 +117,10 @@ for (const v of ['mellan', 'skola']) {
 console.log('\n7) Utan inställningen gäller den gamla betalningen');
 {
   const e = new EcoLoco(); let upp = 0; e.on('proposalSettled', () => upp++); e.start(); const S = e.getState();
-  S.teams.forEach(t => { t.pengar = 3; t.material = 30; });
+  S.teams.forEach(t => { t.pengar = t.sektor === 'pengar' ? 3 : 30; t.material = t.sektor === 'pengar' ? 30 : 3; });
   S.proposal = { type: 'gron', by: 'aker', votes: {}, resolved: false, passed: false };
   LAG.forEach(id => e.vote(id, true));
-  ok(S.teams.every(t => t.pengar === 0 && t.material === 30) && upp === 0, 'naken motor: ingen fyllning och ingen uppgörelse');
+  ok(S.teams.every(t => t[t.sektor] === 0 && t.pengar + t.material === 30) && upp === 0, 'naken motor: ingen fyllning och ingen uppgörelse');
   ok(VARIANTS.flash.politics === undefined, 'Flash har ingen politikinställning');
 }
 

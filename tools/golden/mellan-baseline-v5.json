@@ -974,6 +974,50 @@
       }
     },
     {
+      "ev": "build",
+      "payload": {
+        "area": "aker",
+        "card": {
+          "asset": "aker_smutsig",
+          "gm": 9,
+          "gp": 0,
+          "km": 0,
+          "kp": 8,
+          "namn": "Storodling",
+          "oh": -6,
+          "tier": "smutsig"
+        },
+        "cost": {
+          "material": 0,
+          "pengar": 8
+        },
+        "slotIndex": 5,
+        "teamId": "aker"
+      }
+    },
+    {
+      "ev": "build",
+      "payload": {
+        "area": "skog",
+        "card": {
+          "asset": "skog_standard",
+          "gm": 7,
+          "gp": 0,
+          "km": 6,
+          "kp": 8,
+          "namn": "Sågverk",
+          "oh": -2,
+          "tier": "standard"
+        },
+        "cost": {
+          "material": 6,
+          "pengar": 8
+        },
+        "slotIndex": 5,
+        "teamId": "skog"
+      }
+    },
+    {
       "ev": "proposalOpened",
       "payload": {
         "by": "aker",
@@ -997,7 +1041,7 @@
     {
       "ev": "income",
       "payload": {
-        "material": 33,
+        "material": 42,
         "pengar": 0,
         "teamId": "aker"
       }
@@ -1005,7 +1049,7 @@
     {
       "ev": "income",
       "payload": {
-        "material": 35,
+        "material": 42,
         "pengar": 0,
         "teamId": "skog"
       }
@@ -1029,9 +1073,9 @@
     {
       "ev": "ohalsa",
       "payload": {
-        "delta": 0,
+        "delta": -8,
         "mode": "neutralt",
-        "value": 54
+        "value": 46
       }
     },
     {
@@ -1039,13 +1083,18 @@
       "payload": {
         "eld": null,
         "led": {
-          "farg": "#3F8F4A",
-          "namn": "Björnen",
-          "teamId": "skog",
-          "varde": 30
+          "farg": "#D98A3C",
+          "namn": "Räven",
+          "teamId": "tundra",
+          "varde": 33
         },
         "round": 6,
-        "sab": null
+        "sab": {
+          "farg": "#E7C24C",
+          "namn": "Oxen",
+          "teamId": "aker",
+          "varde": -6
+        }
       }
     },
     {
@@ -1059,6 +1108,50 @@
       "payload": {
         "powerTeam": "skog",
         "round": 7
+      }
+    },
+    {
+      "ev": "build",
+      "payload": {
+        "area": "tundra",
+        "card": {
+          "asset": "tundra_smutsig",
+          "gm": 0,
+          "gp": 9,
+          "km": 8,
+          "kp": 0,
+          "namn": "Oljefält",
+          "oh": -6,
+          "tier": "smutsig"
+        },
+        "cost": {
+          "material": 8,
+          "pengar": 0
+        },
+        "slotIndex": 3,
+        "teamId": "tundra"
+      }
+    },
+    {
+      "ev": "build",
+      "payload": {
+        "area": "stad",
+        "card": {
+          "asset": "stad_standard",
+          "gm": 0,
+          "gp": 7,
+          "km": 8,
+          "kp": 6,
+          "namn": "Handelsområde",
+          "oh": -2,
+          "tier": "standard"
+        },
+        "cost": {
+          "material": 8,
+          "pengar": 6
+        },
+        "slotIndex": 3,
+        "teamId": "stad"
       }
     },
     {
@@ -1085,7 +1178,7 @@
     {
       "ev": "income",
       "payload": {
-        "material": 33,
+        "material": 42,
         "pengar": 0,
         "teamId": "aker"
       }
@@ -1093,7 +1186,7 @@
     {
       "ev": "income",
       "payload": {
-        "material": 35,
+        "material": 42,
         "pengar": 0,
         "teamId": "skog"
       }
@@ -1102,7 +1195,7 @@
       "ev": "income",
       "payload": {
         "material": 0,
-        "pengar": 21,
+        "pengar": 30,
         "teamId": "tundra"
       }
     },
@@ -1110,16 +1203,16 @@
       "ev": "income",
       "payload": {
         "material": 0,
-        "pengar": 21,
+        "pengar": 28,
         "teamId": "stad"
       }
     },
     {
       "ev": "ohalsa",
       "payload": {
-        "delta": 0,
-        "mode": "neutralt",
-        "value": 54
+        "delta": -8,
+        "mode": "daligt",
+        "value": 38
       }
     },
     {
@@ -1127,13 +1220,18 @@
       "payload": {
         "eld": null,
         "led": {
-          "farg": "#3F8F4A",
-          "namn": "Björnen",
-          "teamId": "skog",
-          "varde": 35
+          "farg": "#D98A3C",
+          "namn": "Räven",
+          "teamId": "tundra",
+          "varde": 34
         },
         "round": 7,
-        "sab": null
+        "sab": {
+          "farg": "#D98A3C",
+          "namn": "Räven",
+          "teamId": "tundra",
+          "varde": -6
+        }
       }
     },
     {
@@ -1150,6 +1248,50 @@
       }
     },
     {
+      "ev": "build",
+      "payload": {
+        "area": "tundra",
+        "card": {
+          "asset": "tundra_standard",
+          "gm": 0,
+          "gp": 7,
+          "km": 8,
+          "kp": 6,
+          "namn": "Fabrik",
+          "oh": -2,
+          "tier": "standard"
+        },
+        "cost": {
+          "material": 8,
+          "pengar": 6
+        },
+        "slotIndex": 4,
+        "teamId": "tundra"
+      }
+    },
+    {
+      "ev": "build",
+      "payload": {
+        "area": "stad",
+        "card": {
+          "asset": "stad_gron",
+          "gm": 0,
+          "gp": 5,
+          "km": 14,
+          "kp": 10,
+          "namn": "Stadskvarter",
+          "oh": 3,
+          "tier": "gron"
+        },
+        "cost": {
+          "material": 14,
+          "pengar": 10
+        },
+        "slotIndex": 4,
+        "teamId": "stad"
+      }
+    },
+    {
       "ev": "proposalOpened",
       "payload": {
         "by": "tundra",
@@ -1160,8 +1302,8 @@
       "ev": "ohalsa",
       "payload": {
         "delta": 2,
-        "mode": "neutralt",
-        "value": 56
+        "mode": "daligt",
+        "value": 40
       }
     },
     {
@@ -1181,7 +1323,7 @@
     {
       "ev": "income",
       "payload": {
-        "material": 33,
+        "material": 42,
         "pengar": 0,
         "teamId": "aker"
       }
@@ -1189,7 +1331,7 @@
     {
       "ev": "income",
       "payload": {
-        "material": 35,
+        "material": 42,
         "pengar": 0,
         "teamId": "skog"
       }
@@ -1198,7 +1340,7 @@
       "ev": "income",
       "payload": {
         "material": 0,
-        "pengar": 21,
+        "pengar": 37,
         "teamId": "tundra"
       }
     },
@@ -1206,30 +1348,40 @@
       "ev": "income",
       "payload": {
         "material": 0,
-        "pengar": 21,
+        "pengar": 33,
         "teamId": "stad"
       }
     },
     {
       "ev": "ohalsa",
       "payload": {
-        "delta": 0,
+        "delta": 1,
         "mode": "neutralt",
-        "value": 56
+        "value": 41
       }
     },
     {
       "ev": "award",
       "payload": {
-        "eld": null,
+        "eld": {
+          "farg": "#8A8F96",
+          "namn": "Örnen",
+          "teamId": "stad",
+          "varde": 3
+        },
         "led": {
-          "farg": "#3F8F4A",
-          "namn": "Björnen",
-          "teamId": "skog",
-          "varde": 43
+          "farg": "#E7C24C",
+          "namn": "Oxen",
+          "teamId": "aker",
+          "varde": 50
         },
         "round": 8,
-        "sab": null
+        "sab": {
+          "farg": "#D98A3C",
+          "namn": "Räven",
+          "teamId": "tundra",
+          "varde": -2
+        }
       }
     },
     {
@@ -1242,17 +1394,17 @@
       "ev": "gameEnd",
       "payload": {
         "klimatbov": {
-          "namn": "Björnen",
-          "skada": -14,
-          "teamId": "skog"
+          "namn": "Oxen",
+          "skada": -16,
+          "teamId": "aker"
         },
-        "oh": 56,
-        "reason": "Ön nådde bara 56 — under tröskeln 60.",
+        "oh": 41,
+        "reason": "Ön nådde bara 41 — under tröskeln 60.",
         "threshold": 60,
         "winner": {
-          "kapital": 223,
-          "namn": "Björnen",
-          "teamId": "skog"
+          "kapital": 211,
+          "namn": "Oxen",
+          "teamId": "aker"
         },
         "won": false
       }
@@ -1274,9 +1426,9 @@
     "gronQueued": 0,
     "inCrisis": false,
     "krisReplaysLeft": 2,
-    "lastDelta": 0,
-    "oh": 56,
-    "ohAtYearStart": 54,
+    "lastDelta": 1,
+    "oh": 41,
+    "ohAtYearStart": 38,
     "over": true,
     "pendingOhalsa": [],
     "powerTeam": "tundra",
@@ -1294,25 +1446,23 @@
     "teams": [
       {
         "_builtThisYear": 0,
-        "_gronStreak": 1,
-        "_gronStreakYears": [
-          5
-        ],
+        "_gronStreak": 0,
+        "_gronStreakYears": [],
         "_gronThisYear": 0,
         "_prestThisYear": false,
         "_roundCards": [],
-        "_roundGain": 41,
+        "_roundGain": 50,
         "_roundOh": 0,
-        "_roundStartWealth": 170,
-        "built": 5,
+        "_roundStartWealth": 161,
+        "built": 6,
         "choice": null,
-        "dirtyBuilt": 3,
+        "dirtyBuilt": 4,
         "farg": "#E7C24C",
         "gronBuilt": 2,
         "id": "aker",
-        "impactNeg": -10,
+        "impactNeg": -16,
         "impactPos": 6,
-        "incM": 33,
+        "incM": 42,
         "incP": 0,
         "log": [
           {
@@ -1326,8 +1476,8 @@
             "round": 7
           },
           {
-            "namn": "—",
-            "oh": 0,
+            "namn": "Storodling",
+            "oh": -6,
             "round": 6
           },
           {
@@ -1356,9 +1506,9 @@
             "round": 1
           }
         ],
-        "material": 203,
+        "material": 198,
         "namn": "Oxen",
-        "pengar": 8,
+        "pengar": 13,
         "sektor": "material",
         "slots": [
           {
@@ -1380,10 +1530,14 @@
           {
             "asset": "aker_gron",
             "tier": "gron"
+          },
+          {
+            "asset": "aker_smutsig",
+            "tier": "smutsig"
           }
         ],
-        "smutsigBuilt": 1,
-        "totalImpact": -4
+        "smutsigBuilt": 2,
+        "totalImpact": -10
       },
       {
         "_builtThisYear": 0,
@@ -1392,18 +1546,18 @@
         "_gronThisYear": 0,
         "_prestThisYear": false,
         "_roundCards": [],
-        "_roundGain": 43,
+        "_roundGain": 50,
         "_roundOh": 0,
-        "_roundStartWealth": 180,
-        "built": 5,
+        "_roundStartWealth": 161,
+        "built": 6,
         "choice": null,
-        "dirtyBuilt": 3,
+        "dirtyBuilt": 4,
         "farg": "#3F8F4A",
         "gronBuilt": 2,
         "id": "skog",
-        "impactNeg": -14,
+        "impactNeg": -16,
         "impactPos": 6,
-        "incM": 35,
+        "incM": 42,
         "incP": 0,
         "log": [
           {
@@ -1417,8 +1571,8 @@
             "round": 7
           },
           {
-            "namn": "—",
-            "oh": 0,
+            "namn": "Sågverk",
+            "oh": -2,
             "round": 6
           },
           {
@@ -1447,9 +1601,9 @@
             "round": 1
           }
         ],
-        "material": 215,
+        "material": 198,
         "namn": "Björnen",
-        "pengar": 8,
+        "pengar": 13,
         "sektor": "material",
         "slots": [
           {
@@ -1471,42 +1625,44 @@
           {
             "asset": "skog_smutsig",
             "tier": "smutsig"
+          },
+          {
+            "asset": "skog_standard",
+            "tier": "standard"
           }
         ],
         "smutsigBuilt": 2,
-        "totalImpact": -8
+        "totalImpact": -10
       },
       {
         "_builtThisYear": 0,
-        "_gronStreak": 1,
-        "_gronStreakYears": [
-          3
-        ],
+        "_gronStreak": 0,
+        "_gronStreakYears": [],
         "_gronThisYear": 0,
         "_prestThisYear": false,
         "_roundCards": [],
-        "_roundGain": 29,
+        "_roundGain": 31,
         "_roundOh": 0,
-        "_roundStartWealth": 107,
-        "built": 3,
+        "_roundStartWealth": 127,
+        "built": 5,
         "choice": null,
-        "dirtyBuilt": 2,
+        "dirtyBuilt": 4,
         "farg": "#D98A3C",
         "gronBuilt": 1,
         "id": "tundra",
-        "impactNeg": -8,
+        "impactNeg": -16,
         "impactPos": 3,
         "incM": 0,
-        "incP": 21,
+        "incP": 37,
         "log": [
           {
-            "namn": "—",
-            "oh": 0,
+            "namn": "Fabrik",
+            "oh": -2,
             "round": 8
           },
           {
-            "namn": "—",
-            "oh": 0,
+            "namn": "Oljefält",
+            "oh": -6,
             "round": 7
           },
           {
@@ -1540,9 +1696,9 @@
             "round": 1
           }
         ],
-        "material": 5,
+        "material": 13,
         "namn": "Räven",
-        "pengar": 131,
+        "pengar": 145,
         "sektor": "pengar",
         "slots": [
           {
@@ -1556,40 +1712,50 @@
           {
             "asset": "tundra_gron",
             "tier": "gron"
+          },
+          {
+            "asset": "tundra_smutsig",
+            "tier": "smutsig"
+          },
+          {
+            "asset": "tundra_standard",
+            "tier": "standard"
           }
         ],
-        "smutsigBuilt": 1,
-        "totalImpact": -5
+        "smutsigBuilt": 2,
+        "totalImpact": -13
       },
       {
         "_builtThisYear": 0,
-        "_gronStreak": 0,
-        "_gronStreakYears": [],
+        "_gronStreak": 1,
+        "_gronStreakYears": [
+          8
+        ],
         "_gronThisYear": 0,
         "_prestThisYear": false,
         "_roundCards": [],
-        "_roundGain": 29,
+        "_roundGain": 17,
         "_roundOh": 0,
-        "_roundStartWealth": 135,
-        "built": 3,
+        "_roundStartWealth": 147,
+        "built": 5,
         "choice": null,
-        "dirtyBuilt": 2,
+        "dirtyBuilt": 3,
         "farg": "#8A8F96",
-        "gronBuilt": 1,
+        "gronBuilt": 2,
         "id": "stad",
-        "impactNeg": -8,
-        "impactPos": 3,
+        "impactNeg": -10,
+        "impactPos": 6,
         "incM": 0,
-        "incP": 21,
+        "incP": 33,
         "log": [
           {
-            "namn": "—",
-            "oh": 0,
+            "namn": "Stadskvarter",
+            "oh": 3,
             "round": 8
           },
           {
-            "namn": "—",
-            "oh": 0,
+            "namn": "Handelsområde",
+            "oh": -2,
             "round": 7
           },
           {
@@ -1623,9 +1789,9 @@
             "round": 1
           }
         ],
-        "material": 5,
+        "material": 7,
         "namn": "Örnen",
-        "pengar": 159,
+        "pengar": 157,
         "sektor": "pengar",
         "slots": [
           {
@@ -1639,10 +1805,18 @@
           {
             "asset": "stad_smutsig",
             "tier": "smutsig"
+          },
+          {
+            "asset": "stad_standard",
+            "tier": "standard"
+          },
+          {
+            "asset": "stad_gron",
+            "tier": "gron"
           }
         ],
         "smutsigBuilt": 1,
-        "totalImpact": -5
+        "totalImpact": -4
       }
     ],
     "usedProposals": []

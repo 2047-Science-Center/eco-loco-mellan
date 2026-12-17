@@ -60,6 +60,8 @@ Konflikten mellan **eget vinstintresse** och **tvånget att samarbeta — annars
   - *Inget förslag i tid:* rådet avslutas utan beslut och utan effekt.
   - *Exakt tre JA:* Marknadsavtal och Allians misslyckas om alla fyra röstar JA.
   - *Karens:* ett framlagt förslag erbjuds inte i nästa råd, oavsett resultat.
+  - *Vad man betalar med:* Grön satsning och Krispaket betalas i lagets huvudråvara (Räven och Örnen pengar, Oxen
+    och Björnen material). Skogsvård och Naturbruksskatt betalas i material, övriga som förslaget anger.
   - *Betalning:* räcker inte den angivna resursen tas resten 1:1 ur den andra, annars betalar laget allt det har.
     Skatter delas ut helt; udda rest går till det fattigaste laget först. Bara betalaren får notis om sin betalning.
   - *Sista året:* ett sista råd hålls efter prisutdelningen, utan framtidsförslag (två samarbetsförslag i stället).

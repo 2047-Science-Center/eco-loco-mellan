@@ -17,6 +17,7 @@
 //   resource         … shared:true → beloppet delas lika mellan målen (avrundat), t.ex. vid lika förstaplats
 //   pot              { from, to, currency|amounts, split:'floor'|'whole', toTiming?:'after' }
 //   ohalsa           { cfgKey | value, when:'immediate', perYes? }   perYes → × antal JA-röster
+//   currency: 'huvudravara' (bara resource) → varje lag betalar/får i det det självt producerar (sektor: pengar eller material)
 // Villkor (conditions): yesCountEquals · minYes · allYes (alla lag JA) · ohBelow
 //   buildRestriction { scope:'dirty'|'all'|'dirtySector', sector?, duration:'thisRound' }
 //   buildDiscount    { currency, amount, duration:'thisRound' }
@@ -124,9 +125,10 @@ function applyResource(engine, eff, ctx) {
   // shared: beloppet DELAS mellan målen (lika läge) i stället för att varje mål tar hela beloppet.
   const amt = eff.shared && targets.length ? Math.round(amount(engine, eff.amount) / targets.length) : amount(engine, eff.amount);
   for (const t of targets) {
-    if (eff.op === 'sub' && ctx.betalningar) betala(t, { [eff.currency]: amt }, ctx);
-    else if (eff.op === 'sub') t[eff.currency] = eff.floor !== undefined ? Math.max(eff.floor, t[eff.currency] - amt) : t[eff.currency] - amt;
-    else t[eff.currency] += amt;
+    const cur = eff.currency === 'huvudravara' ? t.sektor : eff.currency;
+    if (eff.op === 'sub' && ctx.betalningar) betala(t, { [cur]: amt }, ctx);
+    else if (eff.op === 'sub') t[cur] = eff.floor !== undefined ? Math.max(eff.floor, t[cur] - amt) : t[cur] - amt;
+    else t[cur] += amt;
   }
 }
 
