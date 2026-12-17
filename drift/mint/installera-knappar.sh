@@ -39,7 +39,9 @@ ta_bort_knapp() {  # <desktop-filnamn> — knapp som inte hör hemma på denna r
   return 0
 }
 
-if systemctl --user list-unit-files 2>/dev/null | grep -q '^eco-loco-server'; then
+# Inte `list-unit-files | grep -q`: med pipefail kan den ibland missa tjänsten (grep stänger röret tidigt) → spelledardatorn
+# fick bänkens ikoner (2026-12-17).
+if systemctl --user cat eco-loco-server.service >/dev/null 2>&1; then
   echo "== Lägger skrivbordsknappar (SPELLEDAR-NUC) =="
   lagg_knapp "eco-loco-starta-om.desktop"   "starta-om.sh"
   lagg_knapp "eco-loco-uppdatera.desktop"   "uppdatera.sh"

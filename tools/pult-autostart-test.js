@@ -13,7 +13,9 @@ cpSync(fileURLToPath(new URL('../drift/mint', import.meta.url)), M, { recursive:
 mkdirSync(join(H, 'repo/strateg/node_modules'), { recursive: true });
 const stub = (n, kod) => writeFileSync(join(BIN, n), '#!/bin/bash\n' + kod + '\n', { mode: 0o755 });
 for (const n of ['gio', 'update-desktop-database', 'install', 'xdg-user-dir', 'sleep', 'ss']) stub(n, 'exit 0');
-stub('systemctl', '[ -f "$HOME/server" ] && echo "eco-loco-server.service enabled"; exit 0');
+// Som på riktigt: en lång lista, där läsaren kan sluta lyssna efter träffen (det gav fel ikoner på spelledardatorn 2026-12-17).
+stub('systemctl', `if [ "$2" = cat ]; then [ -f "$HOME/server" ]; exit; fi
+[ -f "$HOME/server" ] && echo "eco-loco-server.service enabled"; seq 1 200000`);
 // svarar först på tredje försöket
 const tredje = f => `n=$(cat "$HOME/${f}" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$HOME/${f}"; [ $n -ge 3 ] || exit 7`;
 stub('curl', tredje('curl'));
