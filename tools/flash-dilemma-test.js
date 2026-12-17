@@ -48,8 +48,8 @@ console.log('2) De fyra nya dilemmans effekter');
   ok(nat.alternativ.B.effects.length === 0, 'naturreservat_flash B: ingen effekt');
 
   const lev = dilemmaById('leveransstopp_flash');
-  ok(lev.alternativ.A.effects.some(f => f.target === 'sectorMaterial' && f.currency === 'material' && f.amount === 10 && f.op === 'sub' && f.floor === 0), 'leveransstopp A: Oxen+Björnen −10 material (golv 0)');
-  ok(lev.alternativ.B.effects.some(f => f.target === 'sectorPengar' && f.currency === 'pengar' && f.amount === 10 && f.op === 'sub' && f.floor === 0), 'leveransstopp B: Räven+Örnen −10 pengar (golv 0)');
+  ok(lev.alternativ.A.effects.some(f => f.target === 'sectorMaterial' && f.currency === 'material' && f.amount === 10 && f.op === 'add'), 'leveransstopp A: Oxen+Björnen +10 material');
+  ok(lev.alternativ.B.effects.some(f => f.target === 'sectorPengar' && f.currency === 'pengar' && f.amount === 10 && f.op === 'add'), 'leveransstopp B: Räven+Örnen +10 pengar');
   ok(![...lev.alternativ.A.effects, ...lev.alternativ.B.effects].some(f => f.type === 'ohalsa'), 'leveransstopp: ingen direkt öhälsoeffekt');
   const storm = dilemmaById('stormflod');
   ok([storm.alternativ.A, storm.alternativ.B].every(a => a.effects.some(f => f.type === 'ohalsa' && f.value === 6)), 'stormflod: öhälsa +6 i båda alternativen');

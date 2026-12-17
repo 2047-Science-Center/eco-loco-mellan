@@ -107,17 +107,16 @@ export const DILEMMAS = [
   },
   { preliminary: true,
     id: 'leveransstopp_flash', namn: 'Leveransstopp',
-    text: 'En viktig transportled har blockerats och leveranserna räcker inte till alla. En förlust går inte att undvika — vem ska bära den?',
+    text: 'En viktig transportled har blockerats. Ska ön prioritera leveranser av byggmaterial eller ekonomiska resurser?',
     // Tema lånat från GM-händelsen Leveransstopp (gm-events.js) — den definitionen är OFÖRÄNDRAD.
-    // Sektorval (Klara 2026-12-16): vilken sektor bär förlusten. Ingen direkt öhälsoeffekt. Skiljer sig från vattenbrist
-    // (som handlar om vilken sektor som GYNNAS). Golv 0 → inga negativa saldon.
+    // Sektorval: bara olika mottagarsektor. Ingen direkt öhälsoeffekt (Klara 2026-12-17; var −5 i båda tidigare).
     category: 'konflikt', tags: ['economy'], eligibility: {}, bild: 'assets/dilemma/leveransstopp_flash.png',
     alternativ: {
-      A: { namn: 'Jord- och skogsbruket bär förlusten', effects: [
-        { type: 'resource', target: 'sectorMaterial', currency: 'material', amount: 10, op: 'sub', floor: 0 },
+      A: { namn: 'Prioritera material', effects: [
+        { type: 'resource', target: 'sectorMaterial', currency: 'material', amount: 10, op: 'add' },
       ] },
-      B: { namn: 'Industrin och staden bär förlusten', effects: [
-        { type: 'resource', target: 'sectorPengar', currency: 'pengar', amount: 10, op: 'sub', floor: 0 },
+      B: { namn: 'Prioritera ekonomin', effects: [
+        { type: 'resource', target: 'sectorPengar', currency: 'pengar', amount: 10, op: 'add' },
       ] },
     },
   },
