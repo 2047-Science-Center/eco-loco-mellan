@@ -1,0 +1,18 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #spola { position: absolute; inset: 0; overflow: hidden; }
+    #spola .ränder { position:absolute; left:0; top:-200px; width:1920px; height:1480px; opacity:.35;
+      background: repeating-linear-gradient(0deg, transparent 0 46px, rgba(255,255,255,.22) 46px 50px, transparent 50px 140px); }
+    #spola .sym { position:absolute; left:90px; top:70px; font-family:"Oxanium"; font-weight:800; font-size:76px; color:#F2ECDD; text-shadow:0 0 12px #fff8; }
+  </style>
+  <div id="spola" data-composition-id="spola" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div class="ränder" id="sp-r"></div><div class="sym" id="sp-s">◀◀</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#sp-r", {y:0}, {y:-180, duration:1.35, ease:"none"}, 0);
+    tl.to("#sp-s", {opacity:.2, duration:.25, yoyo:true, repeat:3, ease:"none"}, 0);
+    window.__timelines["spola"] = tl;
+  </script>
+</template>

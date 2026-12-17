@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Maktspelet slutklipp: k1f-flash-forlust. GENERERAS av slutklipp/verktyg/bygg.py ur rösten (vo/k1f-flash-forlust/). Redigera storyboarden där. -->
+    <script src="vendor/gsap.min.js"></script>
+    <script src="vendor/hyperframe.runtime.iife.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #121009; }
+      #root { position: relative; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="19.5" data-width="1920" data-height="1080">
+      <div id="bild-host" data-composition-id="bild" data-composition-src="compositions/bild.html" data-start="0" data-duration="19.5" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:1"></div>
+      <div id="ring-host" data-composition-id="ring" data-composition-src="compositions/ring.html" data-start="4.12" data-duration="4.98" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+      <div id="spola-host" data-composition-id="spola" data-composition-src="compositions/spola.html" data-start="10.77" data-duration="1.35" data-track-index="3" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:11"></div>
+      <div id="knyt-host" data-composition-id="knyt" data-composition-src="compositions/knyt.html" data-start="17.2" data-duration="2.3" data-track-index="4" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:12"></div>
+      <div id="undertext-host" data-composition-id="undertext" data-composition-src="compositions/undertext.html" data-start="0" data-duration="19.5" data-track-index="20" data-track-kind="captions" data-width="1920" data-height="1080" style="z-index:50" data-hidden></div>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

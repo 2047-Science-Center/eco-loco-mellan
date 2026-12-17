@@ -1,0 +1,333 @@
+{
+ "_info": "Rigg-cues för slutklippet k1f-flash-forlust. GENERERAS av slutklipp/verktyg/bygg.py. Samma format och topics som trailerns manus/rigg-cues.json (led/N = bänk N: 1 Oxen, 2 Björnen, 3 Räven, 4 Örnen). Ljudstart i centralhögtalaren (motsvarigheten till trailerns c00) läggs till vid integrationen i spelet.",
+ "status": "förslag, ej bänktestat",
+ "T": 19.5,
+ "saker_slackning": {
+  "nar": "vid filmslut och vid avbrott",
+  "cmds": [
+   {
+    "topic": "ecoloco/rigg/out/fx",
+    "payload": {
+     "fx": "none",
+     "speed": 50
+    }
+   },
+   {
+    "topic": "ecoloco/rigg/out/blandare",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/1",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/2",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/3",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/4",
+    "payload": "0"
+   }
+  ]
+ },
+ "cues": [
+  {
+   "id": "c00",
+   "t": 0.0,
+   "vad": "Lagen i egen färg",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 67,
+      "v": 55
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 128,
+      "s": 56,
+      "v": 34
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 30,
+      "s": 72,
+      "v": 51
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 8,
+      "v": 35
+     }
+    }
+   ]
+  },
+  {
+   "id": "c01",
+   "t": 7.618,
+   "vad": "Tråden brister: lagen släcks",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "t": 7.868,
+   "vad": "Tråden brister: lagen släcks",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "t": 8.118,
+   "vad": "Tråden brister: lagen släcks",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c04",
+   "t": 8.368,
+   "vad": "Tråden brister: lagen släcks",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c05",
+   "t": 8.6,
+   "vad": "Kallt grått: ön dog",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 210,
+      "s": 20,
+      "v": 12
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 210,
+      "s": 20,
+      "v": 12
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 210,
+      "s": 20,
+      "v": 12
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 210,
+      "s": 20,
+      "v": 12
+     }
+    }
+   ]
+  },
+  {
+   "id": "c06",
+   "t": 10.77,
+   "vad": "Tillbakaspolning: chase",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 210,
+      "s": 60,
+      "v": 30
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 210,
+      "s": 60,
+      "v": 30
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 210,
+      "s": 60,
+      "v": 30
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 210,
+      "s": 60,
+      "v": 30
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/fx",
+     "payload": {
+      "fx": "chase",
+      "speed": 80
+     }
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "t": 12.12,
+   "vad": "Grönt: en chans till",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/fx",
+     "payload": {
+      "fx": "none",
+      "speed": 50
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 140,
+      "s": 60,
+      "v": 45,
+      "puls": 25
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 140,
+      "s": 60,
+      "v": 45,
+      "puls": 25
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 140,
+      "s": 60,
+      "v": 45,
+      "puls": 25
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 140,
+      "s": 60,
+      "v": 45,
+      "puls": 25
+     }
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "t": 17.2,
+   "vad": "Lagen tänds igen, ett i taget",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 67,
+      "v": 91
+     }
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "t": 17.5,
+   "vad": "Lagen tänds igen, ett i taget",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 128,
+      "s": 56,
+      "v": 56
+     }
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "t": 17.8,
+   "vad": "Lagen tänds igen, ett i taget",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 30,
+      "s": 72,
+      "v": 85
+     }
+    }
+   ]
+  },
+  {
+   "id": "c11",
+   "t": 18.1,
+   "vad": "Lagen tänds igen, ett i taget",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 8,
+      "v": 59
+     }
+    }
+   ]
+  }
+ ]
+}

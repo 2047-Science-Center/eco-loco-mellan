@@ -1,0 +1,17 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #titel { position: absolute; inset: 0; overflow: hidden; }
+    #titel .bg { position:absolute; inset:0; background:#121009; }
+    #titel .logo { position:absolute; left:510px; top:461px; width:900px; opacity:0; filter: drop-shadow(0 0 24px #C9A94F66); }
+  </style>
+  <div id="titel" data-composition-id="titel" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div class="bg"></div><img id="ti-logo" class="logo" src="assets/img/maktspelet-logo.png" />
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#titel .bg", {opacity:0}, {opacity:1, duration:.25}, 0);
+    tl.fromTo("#ti-logo", {opacity:0, scale:1.04}, {opacity:1, scale:1, duration:1.2, ease:"power2.out"}, 0.25);
+    window.__timelines["titel"] = tl;
+  </script>
+</template>

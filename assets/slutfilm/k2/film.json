@@ -1,0 +1,53 @@
+{
+ "film": "maktspelet-k2-vinst",
+ "duration_s": 41.78,
+ "sprak": [
+  "sv"
+ ],
+ "master": "film.mp3",
+ "rigg_cues": "rigg-cues.json",
+ "repliker": [
+  {
+   "rad": "v1",
+   "text": "Uppdraget var att bli öns rikaste företag. Och ta makten som borgmästare.",
+   "start": 0.6,
+   "slut": 7.0
+  },
+  {
+   "rad": "v2",
+   "text": "En av er kommer att göra det.",
+   "start": 7.307,
+   "slut": 10.0
+  },
+  {
+   "rad": "v3",
+   "text": "Men ni gjorde något mer.",
+   "start": 10.22,
+   "slut": 12.06
+  },
+  {
+   "rad": "v4",
+   "text": "Ni höll två tankar i huvudet samtidigt: er egen vinst, och öns bästa.",
+   "start": 12.393,
+   "slut": 19.86
+  },
+  {
+   "rad": "v5",
+   "text": "Ni såg att det ena inte finns utan det andra. Ingen blir rik på en död ö.",
+   "start": 20.247,
+   "slut": 27.66
+  },
+  {
+   "rad": "v6",
+   "text": "Ni tog ansvar för ön. Och för dem som bor här.",
+   "start": 28.127,
+   "slut": 32.66
+  },
+  {
+   "rad": "v7",
+   "text": "Invånarna tackar er. Nu återstår en fråga: vem blir borgmästare?",
+   "start": 32.92,
+   "slut": 40.08
+  }
+ ]
+}
