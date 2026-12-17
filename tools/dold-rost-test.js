@@ -10,6 +10,7 @@
 // sparas före och återställs efter testet.
 
 import { spawn } from 'node:child_process';
+import { testPort, serverEnv, kravPortLedig } from './testmiljo.js';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,7 +25,8 @@ const delay = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(pred, ms = 8000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (pred()) return true; await delay(50); } return false; }
 
 async function kor(port, granskning) {
-  const env = { ...process.env, PORT: String(port) };
+  await kravPortLedig(port);
+  const env = serverEnv(port);
   if (granskning) env.ECO_GRANSKNING = '1'; else delete env.ECO_GRANSKNING;
   const srv = spawn('node', [join(HERE, '..', 'server', 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
   const log = []; srv.stdout.on('data', d => log.push(String(d))); srv.stderr.on('data', d => log.push(String(d)));
@@ -45,7 +47,7 @@ async function kor(port, granskning) {
 try {
   console.log('1) Utan testflagga: miljöfonden (ej i spelledarpanelen) går inte att öppna');
   {
-    const r = await kor(8793, false);
+    const r = await kor(testPort('dold-rost-a', 8793), false);
     ok(!r.oppnad, 'miljöfonden öppnades INTE (inte i spelledarpanelen)');
     const st = [...r.msgs].reverse().find(m => m.state)?.state;
     ok(st && !st.rostKatalog.some(x => x.id === 'miljofond') && st.rostKatalog.length === 1 && st.dilemmaKatalog.length === 7 && !st.dilemmaKatalog.some(x => x.id === 'jarnvag' || x.id === 'koncernerbjudande'), 'panelens kataloger = de åtta (7 A/B + sponsrat), utan Flash-only-poster');
@@ -54,7 +56,7 @@ try {
 
   console.log('2) Med ECO_GRANSKNING=1: hemlig röst under omröstningen, avslöjas vid avgörandet');
   {
-    const r = await kor(8794, true);
+    const r = await kor(testPort('dold-rost-b', 8794), true);
     ok(r.oppnad, 'miljöfonden öppnades via spelledaren');
     const op = r.msgs.find(m => m.event === 'proposalOpened')?.payload?.event || {};
     ok(op.dold === true && op.erbjudande === 'fond' && Array.isArray(op.utfall), 'öppnings-payload bär dold/erbjudande/utfall');

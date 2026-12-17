@@ -5,12 +5,13 @@
 //   · mitt i ett parti eller MED spelledare gör knappen/automatiken ingenting
 // Spelledarläget följer versionen: Flash utan, Mellan med.   node tools/sjalvspel-atergang-test.js
 import { spawn } from 'node:child_process';
+import { testPort, serverEnv, kravPortLedig } from './testmiljo.js';
 import { WebSocket } from 'ws';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 8797, LAG = ['aker', 'skog', 'tundra', 'stad'];
+const PORT = testPort('sjalvspel-atergang', 8797); await kravPortLedig(PORT); const LAG = ['aker', 'skog', 'tundra', 'stad'];
 let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
 const delay = ms => new Promise(r => setTimeout(r, ms));

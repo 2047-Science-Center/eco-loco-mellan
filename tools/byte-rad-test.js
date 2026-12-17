@@ -1,11 +1,12 @@
 // tools/byte-rad-test.js — REGRESSIONSTEST: byte utan täckning + byten stängs när byggtiden är slut.
 import { spawn } from 'node:child_process';
+import { testPort, serverEnv, kravPortLedig } from './testmiljo.js';
 import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { WebSocket } from 'ws';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROT = join(dirname(fileURLToPath(import.meta.url)), '..'), LAGE = join(ROT, 'data', 'spelledare-lage.json');
-const fore = existsSync(LAGE) ? readFileSync(LAGE) : null, PORT = 8798;
+const fore = existsSync(LAGE) ? readFileSync(LAGE) : null, PORT = testPort('byte-rad', 8798);
 let fel = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fel++; };
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const vanta = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await delay(30); } return false; };
