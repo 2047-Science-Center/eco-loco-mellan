@@ -208,10 +208,11 @@ let finaleSent = false;        // KRÖNING: final-cuen (win/lose) skickas EN gå
 // triggas via spelledarens ja/nej (GM PÅ) eller slumpas automatiskt med chansPerRunda (GM AV),
 // och om award-ceremonin stegas för hand eller av 10 s-klockan. Motorn får bara veta av/på via setGm().
 let gmMode = false;
-// RÖST-TOGGEL (Klara 2026-12-17): i Mellan/Skola är Centralmaktens röster AV som default, men spelledar-
-// panelen kan slå PÅ dem ("centralmeddelanden") via gmcmd {cmd:'rostAuto', on:bool}. null = följ variantens
-// default (Flash på, Mellan/Skola av); true/false = spelledaren har tvingat ett läge. Överlever nytt parti +
-// omstart (sparas i lägesfilen). Själva panelknappen byggs i en annan session; här ligger logiken + reglaget.
+// RÖST-TOGGEL (Klara 2026-12-17): reglaget gatar BARA prisceremonins röster. I Mellan/Skola är de AV som
+// default, men spelledarpanelen kan slå PÅ dem ("centralmeddelanden") via gmcmd {cmd:'rostAuto', on:bool}.
+// Öråd/kröning/kris kör ALLTID oavsett detta. null = följ variantens default (Flash på, Mellan/Skola av);
+// true/false = spelledaren har tvingat ett läge. Överlever nytt parti + omstart (sparas i lägesfilen).
+// Själva panelknappen byggs i en annan session; här ligger logiken + reglaget.
 let rostAutoOverride = null;
 // SPELLEDARLÄGET ÖVERLEVER OMSTART (Klara 2026-12-01): förr nollades "med spelledare" när servern startades om
 // (uppdatering/krasch) medan panelen fortfarande visade PÅ → STARTA dök upp på bänkarna och riggen körde filmen.
@@ -324,9 +325,11 @@ function introRensa() { if (introSkarmar.size) riggSend('ecoloco/rigg/intro', '0
 // ——— Centralmaktens röster EFTER spelstart (kröning, pris, öråd, kris) ———
 // Servern äger dessa händelser (kröningens filmklocka, prisstegningen, örådet) → den skickar repliken
 // EN gång per tillfälle till riggens centralhögtalare, så en omladdad skärm eller flera bänkar aldrig
-// kan ge dubbletter. Går på intro-kanalen (rost:<id>, ovanpå ev. bädd) via riggSend — ej gatad av
-// riggSilent: röst-av/på är ett SEPARAT reglage (rostAuto) skilt från övrig riggstyrning.
-//   rostAuto: PÅ i Flash (ingen spelledare), AV i Mellan/Skola (spelledaren slår på vid behov).
+// kan ge dubbletter. Går på intro-kanalen (rost:<id>, ovanpå ev. bädd) via riggSend — ej gatad av riggSilent.
+//   ETT reglage (rostAuto) gatar BARA prisceremonins röster (led/eld/sab: intro → lagnamn → kommentar).
+//   Allt annat — öråd ("hur har det gått i år"), kröningen och krisvarningen — kör ALLTID, oavsett reglage
+//   (Klara 2026-12-17: intro + outro + kris ska alltid höras; bara prisuppläsningen är valbar i Mellan).
+//   rostAuto: prisrösterna PÅ i Flash, AV i Mellan/Skola (spelledaren slår på dem vid behov).
 //   Nyckeln är TILLFÄLLET (pris:1:led, orad:3 …), inte bara id:t, så en replik som ska höras igen ett
 //   senare år inte tystas av dubblettspärren.
 // Introrösterna går en EGEN väg (case 'introRost', skärmdrivet) och spelas alltid — inte via detta reglage.
@@ -340,13 +343,13 @@ const ROST_SLUT = new Set([
   'kroning_oxen', 'kroning_bjornen', 'kroning_raven', 'kroning_ornen', 'kroning_ingen', 'kris',
 ]);
 const ROST_LAGKEY = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };   // lag-id → djurnyckel i ljudfilerna
-let rostAuto = false;          // live-flaggan servern läser: ska Centralmaktens röster spelas automatiskt?
+let rostAuto = false;          // live-flaggan: ska prisceremonins röster spelas automatiskt? (öråd/kröning/kris kör alltid)
 const rostAutoDefault = v => v === 'flash';                         // variantens default när ingen override satts
 const rostAutoFor = v => rostAutoOverride !== null ? rostAutoOverride : rostAutoDefault(v);
 let rostSagda = new Set();     // tillfällen som redan spelats detta parti (nollas vid nytt parti/lobby)
 let rostTimers = [];           // schemalagda delrepliker (pris-sekvens, kröningssteg) — rensas vid paus/omstart/lobby
-function centralRost(id, tillfalle) {
-  if (!rostAuto) return;                            // automatiska röster avstängda (Mellan/Skola default)
+function centralRost(id, tillfalle, alltid = false) {
+  if (!alltid && !rostAuto) return;                 // BARA prisceremonins röster gatas; öråd/kröning/kris (alltid=true) kör ändå
   if (!ROST_SLUT.has(id)) return;                   // bara vitlistade slutnycklar
   if (rostSagda.has(tillfalle)) return;             // en gång per tillfälle
   rostSagda.add(tillfalle);
@@ -714,7 +717,7 @@ function newEngine() {
   // KRIS → riggen via EN semantisk cue. Dirigenten (hjarna-stubb.py) översätter: blandare + röd puls + 15s-timer.
   // Gatas automatiskt av riggPublish i spelledarläge (ecoloco/rigg/kris är ej en AMBIENT_TOPIC) → spelledaren
   // äger då blandaren manuellt. 15s-timern och LED-looken ligger i DIRIGENTEN, inte här.
-  engine.on('crisis', p => { riggPublish('ecoloco/rigg/kris', p.on ? '1' : '0'); if (p.on) centralRost('kris', 'kris:' + engine.getState().round); });   // öhälsokris → Centralmakten varnar (en gång per runda)
+  engine.on('crisis', p => { riggPublish('ecoloco/rigg/kris', p.on ? '1' : '0'); if (p.on) centralRost('kris', 'kris:' + engine.getState().round, true); });   // öhälsokris → Centralmakten varnar ALLTID (en gång per runda, ej gatad av reglaget)
   // Företagshändelser (kriser + prestationer): pausa byggfasen ~10 s, visa händelsen, sedan resolve
   // (motorns kö processar nästa om fler ligger och väntar).
   // Företagshändelse (kris/prestation/öhälsohändelse): FRYS spelet kort (EVENT_PAUSE_MS), visa rutan, sen
@@ -770,7 +773,7 @@ function newEngine() {
     const steps = buildCeremonySteps(lastAwards);
     if (!steps.length) { cer = null; return; }   // ingen förändring → HOPPA prisutdelningen helt (ingen scen, inga cues)
     cer = { steps, i: -1 };
-    centralRost('orad_samlas', 'orad:' + engine.getState().round);   // "Örådet samlas. Hur har det gått i år?" vid RÅDET SAMLAS-skylten (serverdrivet → en gång, ej vid återanslutning)
+    centralRost('orad_samlas', 'orad:' + engine.getState().round, true);   // "Örådet samlas. Hur har det gått i år?" vid RÅDET SAMLAS — ALLTID (outro-ram, ej gatad av reglaget)
     if (gmMode) {
       rigg.beginAwards();                                               // riggen går till award-scenen, väntar
       broadcast({ type: 'event', event: 'awardCeremony', payload: { total: cer.steps.length } });
@@ -992,7 +995,7 @@ function startKroning() {
     if (x.steg === 'meddelande') rid = argatt;
     else if (x.steg === 'krona') { const lg = Array.isArray(x.lag) ? x.lag[0] : x.lag; rid = 'kroning_' + (ROST_LAGKEY[lg] || lg); }
     else if (x.steg === 'ingen') rid = 'kroning_ingen';
-    if (rid) rostTimers.push(setTimeout(() => centralRost(rid, 'kroning:' + x.steg), 300 + x.t * 1000));
+    if (rid) rostTimers.push(setTimeout(() => centralRost(rid, 'kroning:' + x.steg, true), 300 + x.t * 1000));   // kröningsrösterna ALLTID (outro, ej gatade av reglaget)
   }
   broadcast({ type: 'event', event: 'kroning', payload: { data, forbi: 0 } });
 }
@@ -1621,13 +1624,14 @@ function handleGmCmd(m) {
       broadcast(lobbyMsg());                                   // spegla valet till spelledarpanelen
       break;
     }
-    case 'rostAuto': {   // {on:bool} → spelledarpanelens "CENTRALMEDDELANDEN PÅ/AV". Flash kör rösterna
-      // automatiskt; i Mellan/Skola slår spelledaren på dem här. Verkar direkt på pågående parti OCH
-      // sätter default för nästa (överlever omstart). {on:null} → släpp tillbaka till variantens default.
+    case 'rostAuto': {   // {on:bool} → spelledarpanelens "CENTRALMEDDELANDEN PÅ/AV" (gatar BARA prisrösterna;
+      // öråd/kröning/kris kör alltid). Flash kör prisrösterna automatiskt; i Mellan/Skola slår spelledaren på
+      // dem här. Verkar direkt på pågående parti OCH sätter default för nästa (överlever omstart).
+      // {on:null} → släpp tillbaka till variantens default. Ingen rostTystna behövs: porten i centralRost
+      // stoppar redan kvarvarande prisdelrepliker, och att rensa timerkön skulle avbryta alltid-på-rösterna.
       rostAutoOverride = (m.on === null) ? null : !!m.on;
       rostAuto = rostAutoFor(runningVariant || selectedVariant);
-      if (!rostAuto) rostTystna();                     // stäng av → avbryt ev. schemalagda delrepliker direkt
-      console.log(`[spel] centralmeddelanden (röster) = ${rostAutoOverride === null ? 'default (' + (rostAuto ? 'på' : 'av') + ')' : (rostAutoOverride ? 'PÅ' : 'AV')}`);
+      console.log(`[spel] centralmeddelanden (prisröster) = ${rostAutoOverride === null ? 'default (' + (rostAuto ? 'på' : 'av') + ')' : (rostAutoOverride ? 'PÅ' : 'AV')}`);
       sparaLage();
       broadcast(lobbyMsg());                           // spegla reglaget till panelen
       break;
