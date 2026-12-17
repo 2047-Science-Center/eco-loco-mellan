@@ -352,7 +352,7 @@ const ROST_SLUT = new Set([
 const ROST_LAGKEY = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };   // lag-id → djurnyckel i ljudfilerna
 let rostAuto = false;          // live-flaggan: ska öråd + prisceremonins röster spelas automatiskt? (kröning/kris kör alltid)
 const rostAutoDefault = v => v === 'flash';                         // variantens default när ingen override satts
-const rostAutoFor = v => rostAutoOverride !== null ? rostAutoOverride : rostAutoDefault(v);
+const rostAutoFor = v => v === 'flash' ? true : (rostAutoOverride !== null ? rostAutoOverride : rostAutoDefault(v));   // Flash körs obemannat → ALLTID på; reglaget gäller bara Mellan/Skola (Klara 2026-12-17)
 let rostSagda = new Set();     // tillfällen som redan spelats detta parti (nollas vid nytt parti/lobby)
 let rostTimers = [];           // schemalagda delrepliker (pris-sekvens, kröningssteg) — rensas vid paus/omstart/lobby
 function centralRost(id, tillfalle, alltid = false) {
