@@ -23,6 +23,9 @@ firmware/paus-knapp/config.h
 # touch-paketet: per-maskin-konfig (varje NUC har sina egna USB-portar) checkas aldrig in
 drift/mint/touch/touch.env
 
+# observatörs-NUC:en (spelledare02): per-maskin-konfig (server-IP + skärmordning) checkas aldrig in
+drift/mint/overvakning.env
+
 # Hemligheter: API-nycklar m.m. i .env-filer (t.ex. strateg/server/.env) — publikt repo, aldrig in
 .env
 **/.env

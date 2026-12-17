@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Eco Loco observatörsskärmar
+Comment=Öppnar lagens spelvyer i observatörsläge (spelledare02 — fyra skärmar)
+# OBS: ersätt @HERE@ med absolut sökväg till repot, t.ex.
+#   Exec=bash "/home/eco/eco-loco-mellan/drift/mint/overvakning-kiosk.sh"
+# Autostart: kopiera den redigerade filen till ~/.config/autostart/
+Exec=bash "@HERE@/drift/mint/overvakning-kiosk.sh"
+Icon=video-display
+Terminal=false
+Categories=Game;
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=5
