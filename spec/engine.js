@@ -754,9 +754,25 @@ export class EcoLoco {
   // Varje händelse max 1 gång/spel (firedCompanyEvents). Köposter är färdigberäknade:
   //   { id, namn, text, teamId, warn, dPengar, dMaterial, ohalsa }.
   _queueCompanyEvent(post) {
+    if (this._handelseStopp) return;                // året tar slut → händelsen utlöses inte och är inte förbrukad
     this.S.firedCompanyEvents.push(post.id);
     this.S.companyEventQueue.push(post);
     if (!this.S.activeCompanyEvent) this._processNextCompanyEvent();
+  }
+  // HÄNDELSESTOPP (Klara 2026-12-17): servern slår på det när året tar slut (3 s kvar / alla klara) och av när nästa byggtid börjar.
+  // Kön NOLLSTÄLLS: det som inte hann visas har varken haft effekt eller förbrukats, och kan utlösas igen senare om villkoret
+  // stämmer då. Detsamma gäller väntande öhälsohändelser (kvalificeras på nytt vid bokslutet). Av som default (simulatorer, tester).
+  handelseStopp(on) {
+    this._handelseStopp = !!on;
+    const S = this.S; if (!S || S.over) return;
+    if (on) {
+      const bort = new Set(S.companyEventQueue.map(p => p.id));
+      S.firedCompanyEvents = S.firedCompanyEvents.filter(id => !bort.has(id));
+      S.companyEventQueue = []; S.pendingOhalsa = [];
+    } else if (S.resursbristAktiv) {                // pågående tillstånd som började i bokslutet → rutan visas nu i stället
+      const def = OHALSA_EVENTS.find(d => d.trigger.typ === 'resursbrist');
+      if (def && !S.firedCompanyEvents.includes(def.id)) this._queueOhalsa(def);
+    }
   }
   _processNextCompanyEvent() {
     if (!this.S.companyEventQueue.length) return;
@@ -1017,6 +1033,7 @@ export class EcoLoco {
     if (!this.S || this.S.over) return { ok: false, reason: 'inget aktivt parti' };
     const def = gmEventById(id);
     if (!def) return { ok: false, reason: 'okänd GM-händelse' };
+    if (this._handelseStopp) return { ok: false, reason: 'året tar slut — går att köra igen nästa år' };
     if (this.S.firedCompanyEvents.includes(id)) return { ok: false, reason: 'redan använd denna spelomgång' };
     const teams = this._gmEventTeams(def);
     this._queueCompanyEvent({ id, namn: def.namn, text: def.text, warn: def.warn, teams, ohalsa: 0 });
