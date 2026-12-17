@@ -26,6 +26,7 @@ let ws;
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/time`)).ok) break; } catch { /* startar */ } await delay(150); }
   ws = new WebSocket(`ws://127.0.0.1:${PORT}`); await new Promise(r => ws.on('open', r));
+  ws.send(JSON.stringify({ type: 'hello', lag: 'aker' })); await delay(300);   // en mänsklig bänk: utan människor löser inaktivitetsvakten rundan direkt (rena bot-bord)
   let sista = null; ws.on('message', d => { try { const m = JSON.parse(d); if (m.state) sista = m.state; } catch { /* ej json */ } });
   const gm = (cmd, x = {}) => ws.send(JSON.stringify({ type: 'gmcmd', cmd, ...x }));
   const start = async () => { gm('variant', { val: 'mellan' }); await delay(200); gm('tillrunda1'); await delay(2500); };

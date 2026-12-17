@@ -41,6 +41,7 @@ const stang = async b => { b.ws.close(); await vanta(() => b.ws.readyState === 3
 const rigg = fran => logg.slice(fran).split('\n').filter(l => l.startsWith('[rigg→]')).map(l => l.slice(8).trim());
 
 let B = {}, pult;
+setInterval(() => { const x = pult?.m.filter(y => ['awardCeremony','awardStep','awardDone'].includes(y.event)).at(-1); if (x && x.event !== 'awardDone' && pult.ws.readyState === 1) pult.send({ type: 'gmcmd', cmd: 'award_next' }); }, 60);
 const alla = () => LAG.map(l => B[l]);
 const tick = (b, steg) => b.m.filter(x => x.type === 'politicsTimer' && (!steg || x.stage === steg)).at(-1)?.left;
 async function starta(variant) {

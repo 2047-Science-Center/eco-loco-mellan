@@ -893,7 +893,7 @@ function startTimer() {
     if (timerLeft <= 10 && timerLeft > 0 && !countdownFired) { countdownFired = true; riggSend('ecoloco/rigg/countdown', 1); }
     if (timerLeft <= 0) { riggSend('ecoloco/rigg/countdown', 0); stopTimer(); forceResolve(); }
   }, 1000);
-  if (klar.size) maybeResolve();   // KLAR-tryck som gjordes i glappet efter Ö-rådet (före byggtimern) räknas nu. Bara om någon tryckt: utan skärmar skulle en omspelad runda annars lösas om och om igen i samma anrop
+  if (nagonMansklighetKlar()) maybeResolve();   // KLAR-tryck som gjordes i glappet efter Ö-rådet (före byggtimern) räknas nu. Bara om någon tryckt: utan skärmar skulle en omspelad runda annars lösas om och om igen i samma anrop
 }
 function stopTimer() {
   for (const id of [...offers.keys()]) stangOffer(id, 'tiden är slut', 'tid');
@@ -964,7 +964,7 @@ function setPaused(on) {
   riggSend('ecoloco/rigg/paus', paused ? 1 : 0);
   console.log(`[spel] paus = ${paused}`);
   if (!paused && politics?.stage === 'vote') checkBotVotes();   // en skärm kan ha tappats under pausen
-  if (!paused && klar.size && engine?._decisionSystem === 'politics') maybeResolve();   // alla hann trycka AVSLUTA ÅR före eller under pausen
+  if (!paused && nagonMansklighetKlar() && engine?._decisionSystem === 'politics') maybeResolve();   // alla hann trycka AVSLUTA ÅR före eller under pausen
 }
 
 // Prisutdelning: visa full rundtid men låt den stå stilla tills alla levande människor
@@ -1155,6 +1155,8 @@ function utanforByggtiden() {
   if (sys === 'politics') return !timerInt;
   return false;
 }
+// Har någon MÄNSKLIG spelare tryckt KLAR? (botar sätts också i klar-mängden; utan människor är every() sant och skulle avsluta året direkt.)
+function nagonMansklighetKlar() { return liveHumanIds().some(id => klar.has(id)); }
 function maybeResolve() {
   if (paused || resolvingNow || !started || !engine) return;
   if (utanforByggtiden()) return;                          // prisutdelning/Ö-råd/mellan år: inget årsslut
@@ -1301,7 +1303,7 @@ function endBuildDilemma() {                          // dilemmat avgjort → å
   // Återuppta BARA om spelledaren inte också pausat manuellt — annars stannar spelet pausat.
   broadcastPause();
   // Byggtimern (timerInt) tickar vidare av sig själv när autoPaused släppts (den stoppades aldrig).
-  if (klar.size) maybeResolve();   // KLAR-tryck som gjordes under dilemmat (och väntade) får nu avsluta året
+  if (nagonMansklighetKlar()) maybeResolve();   // KLAR-tryck som gjordes under dilemmat (och väntade) får nu avsluta året
 }
 
 // `politics` = rådets hela serverläge (null = inget politiskt råd). Skickas aldrig som helhet till någon skärm.
