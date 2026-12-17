@@ -843,6 +843,8 @@ function startaKroning(data, forbi = 0) {
   const gmNu = !!E()?.getState()?.gmMode;          // spelledarläge: spelledaren leder avslutningen (ingen knapp)
   visaKroning(data, {
     forbi,
+    rost: (id) => introRost(id),                     // Centralmaktens kröningsröster (båda varianter): "X år har gått", kröning/ingen
+    variant: realGame?.net?.variant?.selected,       // väljer ar_gatt_mellan/flash
     knapp: gmNu ? null : 'SPELA IGEN',
     onKort: () => { oradAktivt = false; rivRummet(); },
     // Online: slutrutan står kvar tills servern startat partiet ('start' stänger den på ALLA skärmar). Uteblir svaret
@@ -3181,7 +3183,10 @@ function tutSetup(name, myLag) {
 const INTRO_TERR = { aker: 'Åkermark', skog: 'Skog', tundra: 'Tundra', stad: 'Stad' };
 // Centralmakten-rösten i introt hörs i FÖRSTÄRKNINGSRIGGEN, inte i bänkarna (Klara 2026-12-16). Alla skärmar ber om
 // repliken; servern släpper igenom den första. Utan server (lokalt läge) finns ingen rigg → då spelar skärmen själv.
-function introRost(id) { const n = realGame?.net; if (n?.introRost) n.introRost(id); else audio.play(id); if (n?.introRost) audio.play(id); /* TEMP dev-fallback (Klara 2026-12-16): spela ALLTID lokalt också så rösten hörs i webbläsaren utan rigg — TA BORT före drift */ }
+// Centralmaktens röster spelas på EN plats: ansluten → servern/centralhögtalaren (riggen), aldrig på bänken.
+// Lokalt läge utan server (ingen net) spelar på skärmen så prototypen hörs. Servern släpper bara igenom
+// introröster (skärmen äger introts tidslinje); kröning/pris/öråd driver servern själv efter spelstart.
+function introRost(id) { const n = realGame?.net; if (n?.introRost) n.introRost(id); else audio.play(id); }
 async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona INTE ut mot ön — lämna täckningen kvar så ceremonin kan korsa in
   const ov = $('ov-intro');
   const a = AREAS.find(x => x.id === myLag) || AREAS[0];
@@ -3509,15 +3514,123 @@ game.on('slutdelDone', () => run(async () => {
   $('ov-slut').classList.add('open');   // tillbaka till slutskärmen
 }));
 
-// ═══ TEST: visa kröningsceremonin direkt — spel.html?local=1&kroningtest=vinst (eller =forlust) ═══
+// ═══ TEST: visa kröningsceremonin direkt — spel.html?kroningtest=vinst (eller =forlust); &variant=flash för Flash-röst ═══
 if (params.has('kroningtest')) {
   const vinst = params.get('kroningtest') !== 'forlust';
+  const kvariant = params.get('variant') === 'flash' ? 'flash' : 'mellan';
   $('ov-start').classList.remove('open');
-  setTimeout(() => visaKroning({
-    vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar: 8,
-    placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
-    bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
-  }, { knapp: 'SPELA IGEN', onKnapp: () => location.reload() }), 300);
+  const hint = document.createElement('div');
+  hint.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#060504;color:#C9A94F;font:800 32px/1.3 Oxanium,system-ui,sans-serif;letter-spacing:2px;cursor:pointer;text-align:center';
+  hint.textContent = 'Tryck för att spela outrot ▸';
+  document.body.appendChild(hint);
+  hint.addEventListener('pointerdown', () => {   // första tryck → lås upp ljudet, annars tyst outro i webbläsaren
+    audio.unlock(); hint.textContent = '…';
+    setTimeout(() => {                           // kort paus så röstfilerna hinner laddas innan första repliken (bara i testet; i riktigt spel är de redan laddade)
+      hint.remove();
+      visaKroning({
+        vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar: kvariant === 'flash' ? 4 : 8,
+        placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
+        bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
+      }, { rost: (id) => { try { audio.play(id); } catch {} }, variant: kvariant, knapp: 'SPELA IGEN', onKnapp: () => location.reload() });
+    }, 800);
+  }, { once: true });
+}
+
+// ═══ TEST: hela avslutet — öråd → prisceremoni (3 kort med röst) → kröning — med RIKTIG visuell timing ═══
+//   spel.html?avslutsprov=vinst  (eller =forlust för "ön föll");  &variant=flash för Flash-röst/år.
+//   Rösten spelas lokalt på skärmen (i riktigt spel driver servern den till centralhögtalaren).
+if (params.has('avslutsprov')) {
+  const vinst = params.get('avslutsprov') !== 'forlust';
+  const kvariant = params.get('variant') === 'flash' ? 'flash' : 'mellan';
+  const ar = kvariant === 'flash' ? 4 : 8;
+  const prov = (id) => { try { audio.play(id); } catch {} };          // PROV: rösten lokalt på skärmen
+  const paus = ms => new Promise(r => setTimeout(r, ms));
+  // PROV: vänta in att röstfilen är laddad innan den spelas, så bild och röst syncar (annars hänger
+  // ljudet efter första gången eftersom filen hämtas just då). Fallback efter maxMs → kör ändå.
+  const redo = (id, maxMs = 1600) => new Promise(r => {
+    const a = audio.sfx && audio.sfx[id];
+    if (!a || a.readyState >= 3) return r();                           // saknad eller redan laddad → kör
+    let klar = false;
+    const ok = () => { if (!klar) { klar = true; a.removeEventListener('canplaythrough', ok); r(); } };
+    a.addEventListener('canplaythrough', ok);
+    try { a.load(); } catch {}
+    setTimeout(ok, maxMs);
+  });
+  // PROV: spela en röst och vänta tills den faktiskt TYSTNAT (+ extraMs), så nästa steg aldrig krockar
+  // — oavsett om klippet startade lite sent. Tak på maxMs ifall 'ended' aldrig kommer (saknad fil m.m.).
+  const spelaVanta = (id, extraMs = 600, maxMs = 9000) => new Promise(r => {
+    const a = audio.sfx && audio.sfx[id];
+    prov(id);
+    if (!a) return setTimeout(r, extraMs);
+    let klar = false;
+    const klarnu = () => { if (!klar) { klar = true; a.removeEventListener('ended', slut); r(); } };
+    const slut = () => setTimeout(klarnu, extraMs);
+    a.addEventListener('ended', slut, { once: true });
+    setTimeout(klarnu, maxMs);
+  });
+  const NAMN = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };
+  const komm = () => 1 + Math.floor(Math.random() * 5);
+  ['ov-attract', 'ov-narrativ', 'ov-start'].forEach(id => $(id)?.classList.remove('open'));
+  const hint = document.createElement('div');
+  hint.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#060504;color:#C9A94F;font:800 30px/1.4 Oxanium,system-ui,sans-serif;letter-spacing:2px;cursor:pointer;text-align:center;padding:30px';
+  hint.innerHTML = `Tryck för att spela hela avslutet ▸<br><span style="font-size:17px;opacity:.6">öråd → prisutdelning → kröning (${vinst ? 'vinst' : 'ön föll'})</span>`;
+  document.body.appendChild(hint);
+  hint.addEventListener('pointerdown', () => {
+    audio.unlock(); hint.textContent = '…';
+    (async () => {
+      await redo('orad_samlas', 2500);       // vänta in rådet-samlas-rösten så den syncar med skylten
+      hint.remove();
+      // 1) ÖRÅD — RÅDET SAMLAS (samma skylt som i spelet)
+      prevAwardBild = '';
+      $('awardcard').className = 'awardcard prize ingen';
+      $('awardcard').innerHTML =
+        `<div class="aw-ban mid" style="--acc:var(--gold)"><div class="bar"></div>`
+        + `<div class="lg"><span class="halo"></span>${ico('orad', 150)}</div>`
+        + `<div class="info row"><div class="nm">ÖRÅD</div><div class="sub">– RÅDET SAMLAS</div></div>`
+        + `<div class="vl"><span class="lab">ÅR</span><span class="num2">${ar}</span></div></div>`;
+      await redo('orad_samlas', 3000);         // ha rösten laddad innan den spelas
+      await new Promise(res => {               // visa skylten EXAKT när rösten börjar låta (tajt sync), vänta tills den tystnat
+        const a = audio.sfx && audio.sfx['orad_samlas'];
+        const visa = () => $('ov-award').classList.add('open');
+        if (!a) { visa(); prov('orad_samlas'); return setTimeout(res, 3500); }
+        a.addEventListener('playing', visa, { once: true });
+        a.addEventListener('ended', () => setTimeout(res, 800), { once: true });   // +0,8 s efter att rösten tystnat → ingen krock med första priset
+        prov('orad_samlas');
+        setTimeout(visa, 1200);                // reservvisning om 'playing' dröjer
+        setTimeout(res, 9000);                 // tak så sekvensen aldrig fastnar
+      });
+      // 2) PRISUTDELNING — ledande → eldsjäl → sabotör (intro → lagnamn → slumpad kommentar)
+      //    Gott om tid mellan replikerna och EXTRA paus efter kommentaren så hela den hinner höras
+      //    innan nästa pris (Klara 2026-12-17).
+      const priser = [
+        { typ: 'led', w: { teamId: 'aker', namn: 'Oxen', varde: 142 } },
+        { typ: 'eld', w: { teamId: 'skog', namn: 'Björnen', varde: 23 } },
+        { typ: 'sab', w: { teamId: 'stad', namn: 'Örnen', varde: 31 } },
+      ];
+      for (const p of priser) {
+        await redo(`${p.typ}_intro`, 1200);  // ha intro-rösten redo innan kortet byts
+        await tonaUtOrad();
+        renderAwardCard(p.typ, p.w);
+        $('ov-award').classList.add('open');
+        prov(`${p.typ}_intro`);
+        await paus(2000); prov(`namn_${NAMN[p.w.teamId]}`);
+        await paus(2200); prov(`${p.typ}_komm_${komm()}`);
+        await paus(4200);                    // låt kommentaren klinga ut innan nästa pris
+      }
+      $('ov-award').classList.remove('open');
+      await paus(400);
+      // 3) KRÖNING (vinst eller "ön föll")
+      visaKroning({
+        vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar,
+        placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
+        bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
+      }, {
+        rost: prov, variant: kvariant,
+        knapp: vinst ? 'SE ÖN FÖLL ▸' : 'SE VINST ▸',
+        onKnapp: () => { location.search = `?avslutsprov=${vinst ? 'forlust' : 'vinst'}${kvariant === 'flash' ? '&variant=flash' : ''}`; },
+      });
+    })();
+  }, { once: true });
 }
 
 // ═══ TEST: öppna slutdelen direkt för genomklickning — spel.html?slutdeltest=1 ═══
