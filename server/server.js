@@ -269,6 +269,7 @@ let crisisDueRound = 0;        // ÅRSGATADE lokala kriser: senaste runda vi red
 // stund (skärmen oklickbar), sen rullar spelet vidare — INTE hela kön på en gång. Ligger flera händelser i
 // kö får de en COOLDOWN av normalt spel emellan så popups inte staplas. Rör inga regler/effekter/trösklar.
 const EVENT_PAUSE_MS = 15000;    // händelse-popupen ligger kvar (och spelet fryst) UPP TILL 15 s — ett klick (eventDismiss) löser den tidigare (Klara 2026-11-23)
+const HANDELSE_STOPP_S = 3;        // så här nära årets slut nollställs händelsekön; det som inte visats kan utlösas igen senare (Klara 2026-12-17)
 const EVENT_COOLDOWN_MS = 4000;  // normalt (ofryst) spel mellan två köade händelser
 const PROPOSE_SECS = 30, VOTE_SECS = 30;
 const POLITICS_OUTRO_MS = 5400;   // tills resultat-popupen (src/ui.js: 0,9 s + 4,2 s) har spelats; politicsDone → ÅR-banderoll (DILEMMA_YEAR_MS)
@@ -874,14 +875,11 @@ function startTimer() {
   const delaySec = (engine?.cfg?.ohalsaDelaySeconds) || 30;
   let ohalsaNextMark = delaySec;              // aktiv-tids-märke (sekunder förflutna) för nästa väntande händelse
   broadcast({ type: 'timer', left: timerLeft, full });
+  // (körs sist i startTimer, när klockan går: annars fryses spelet inte och rutorna radas upp på skärmarna)
   // ÅRSGATADE LOKALA KRISER: vid BÖRJAN av byggfasen (efter Ö-råd), köa kriser vars villkor (ackumulerad
   // skada + årskrav) redan är uppfyllda men som väntat på sitt tillåtna spelår. En gång/runda (startTimer
   // kallas även vid återupptagning efter paus/dilemma → guard mot upprepning; motorn är ändå idempotent).
   // Köade kriser presenteras via companyEvent-kön (10 s-paus), aldrig under bokslut/Ö-råd.
-  if (engine && engine.getState()?.round !== crisisDueRound) {
-    crisisDueRound = engine.getState().round;
-    engine.fireDueCrises?.();
-  }
   timerInt = setInterval(() => {
     if (paused || autoPaused) return;   // manuell ELLER dilemma-auto-paus → frys nedräkningen (ambiencen loopar vidare).
     if (visaNoll()) return;
@@ -890,7 +888,8 @@ function startTimer() {
     // aktiv byggtid som förflutit = full − timerLeft. Vid varje N-sekundersmärke: visa nästa väntande
     // öhälsohändelse (om någon finns och ingen annan händelse visas just nu). Motorn applicerar effekten då.
     const elapsedActive = full - timerLeft;
-    if (engine?.cfg?.ohalsaDelayed && elapsedActive >= ohalsaNextMark
+    if (timerLeft <= HANDELSE_STOPP_S) engine.handelseStopp(true);   // året tar slut: nollställ kön
+    else if (engine?.cfg?.ohalsaDelayed && elapsedActive >= ohalsaNextMark
         && !engine.getState().activeCompanyEvent && engine.getState().pendingOhalsa?.length) {
       const r = engine.fireNextPendingOhalsa();   // emit 'companyEvent' → companyEvent-handlern sätter autoPaused + 10 s
       if (r.ok) ohalsaNextMark += delaySec;       // nästa väntande efter ytterligare N aktiva sekunder
@@ -902,6 +901,10 @@ function startTimer() {
     if (timerLeft <= 10 && timerLeft > 0 && !countdownFired) { countdownFired = true; riggSend('ecoloco/rigg/countdown', 1); }
     if (timerLeft <= 0) { riggSend('ecoloco/rigg/countdown', 0); stopTimer(); forceResolve(); }
   }, 1000);
+  // Nytt byggår: händelser får utlösas igen, och kriser vars villkor är uppfyllda köas (motorns kö: en i taget, med normalt spel emellan).
+  const nyttAr = engine && engine.getState()?.round !== crisisDueRound;
+  engine?.handelseStopp(false);
+  if (nyttAr) { crisisDueRound = engine.getState().round; engine.fireDueCrises?.(); }
   if (nagonMansklighetKlar()) maybeResolve();   // KLAR-tryck som gjordes i glappet efter Ö-rådet (före byggtimern) räknas nu. Bara om någon tryckt: utan skärmar skulle en omspelad runda annars lösas om och om igen i samma anrop
 }
 function stopTimer() {
@@ -1197,14 +1200,14 @@ function forceOpenVotes() {
 
 // Stäng en ev. pågående företagshändelse-popup innan rundan löses → den ska aldrig ligga kvar
 // in i prisutdelning/Ö-råd. Belöningen är redan applicerad; vi nollar paus/timer, säger åt skärmarna
-// att stänga rutan och dränerar motorns kö tyst (vakten i companyEvent-hanteraren tystar emits).
+// att stänga rutan. Resten av kön nollställs (handelseStopp).
 function cancelCompanyEventPopup() {
   stangNoll();
   clearTimeout(crisisTimer); crisisTimer = null;
   clearTimeout(eventCooldownTimer); eventCooldownTimer = null;
-  if (autoPaused && engine?.getState()?.activeCompanyEvent) {
-    autoPaused = false;
-    broadcast({ type: 'event', event: 'eventClosed' });
+  engine?.handelseStopp(true);
+  if (engine?.getState()?.activeCompanyEvent) {   // även i pausen mellan två händelser, annars står den kvar som "aktiv" och låser kön resten av partiet
+    if (autoPaused) { autoPaused = false; broadcast({ type: 'event', event: 'eventClosed' }); }
     try { engine.companyEventResolved(); } catch {}
   }
 }

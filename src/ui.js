@@ -509,7 +509,8 @@ game.on('crisis', p => { const igen = (E()?.getState()?.krisAntal || 1) > 1; run
 // eventDismiss→servern→eventClosed stängs ALLA skärmar samtidigt + spelet resumas. 15,5 s failsafe.
 let _evCloseResolve = null, _evFailsafe = null;
 let _omstartNr = 0;   // räknas upp vid omstart → en händelse från det gamla partiet visas aldrig i lobbyn eller nästa parti
-game.on('eventClosed', () => { if (_evCloseResolve) _evCloseResolve(); });
+let _evStangda = 0;   // hur många gånger servern stängt händelserutan → en skärm som ligger efter visar inte en ruta som redan är stängd för alla
+game.on('eventClosed', () => { _evStangda++; if (_evCloseResolve) _evCloseResolve(); });
 // Spelledaren tryckte "ladda om alla skärmar" (t.ex. efter variant-byte) → hård omladdning.
 game.on('reloadClients', () => { try { location.reload(); } catch {} });
 function waitEventClose(el) {
@@ -531,10 +532,11 @@ function waitEventClose(el) {
   });
 }
 // #ov-event (samma kort som vanliga händelser). warn styr röd/neutral ram.
-game.on('companyEvent', p => run(async () => {
+game.on('companyEvent', p => { const stangda = _evStangda; run(async () => {
   const nr = _omstartNr;
+  if (stangda !== _evStangda) { renderMe(); renderTeams(); renderRegs(); return; }   // redan stängd medan skärmen visade annat
   await vantaPaRiggCue();   // riggens ljud + ljus går först (3 s), sedan poppar rutan upp — samma upplägg som spelledarens beslut (Klara 2026-12-16)
-  if (nr !== _omstartNr) return;
+  if (nr !== _omstartNr || stangda !== _evStangda) return;
   renderMe(); renderTeams(); renderRegs();
   // Bild per händelse-id (assets/event_<id>.png). Saknas den → generisk storm/gronafonden.
   const evFallback = p.warn ? 'assets/event_storm.png' : 'assets/event_naturenblomstrar.png';
@@ -555,7 +557,7 @@ game.on('companyEvent', p => run(async () => {
   await waitEventClose($('ov-event'));   // upp till 15 s / klick / eventClosed (synkat över alla skärmar)
   $('ov-event').classList.remove('open', 'clicklock');
   await delay(150);
-}));
+}); });
 
 // SISTA CHANSEN (Klara 2026-12-16): ön står på 0 men året är inte slut. Servern skickar den efter händelserutan, en gång per år.
 game.on('sistaChansen', () => run(async () => {
