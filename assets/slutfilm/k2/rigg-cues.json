@@ -1,0 +1,774 @@
+{
+ "_info": "Rigg-cues för slutklippet k2-vinst. GENERERAS av slutklipp/verktyg/bygg.py. Samma format och topics som trailerns manus/rigg-cues.json (led/N = bänk N: 1 Oxen, 2 Björnen, 3 Räven, 4 Örnen). Ljudstart i centralhögtalaren (motsvarigheten till trailerns c00) läggs till vid integrationen i spelet.",
+ "status": "förslag, ej bänktestat",
+ "T": 41.78,
+ "saker_slackning": {
+  "nar": "vid filmslut och vid avbrott",
+  "cmds": [
+   {
+    "topic": "ecoloco/rigg/out/fx",
+    "payload": {
+     "fx": "none",
+     "speed": 50
+    }
+   },
+   {
+    "topic": "ecoloco/rigg/out/blandare",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/1",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/2",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/3",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/4",
+    "payload": "0"
+   }
+  ]
+ },
+ "cues": [
+  {
+   "id": "c00",
+   "t": 0.0,
+   "vad": "Guld bas (borgmästaremblemet)",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 90,
+      "v": 40,
+      "puls": 35
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 46,
+      "s": 90,
+      "v": 40,
+      "puls": 35
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 46,
+      "s": 90,
+      "v": 40,
+      "puls": 35
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 46,
+      "s": 90,
+      "v": 40,
+      "puls": 35
+     }
+    }
+   ]
+  },
+  {
+   "id": "c01",
+   "t": 7.107,
+   "vad": "Väggen mörk",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "t": 7.407,
+   "vad": "Emblemväggen: skog tänds",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 128,
+      "s": 56,
+      "v": 56
+     }
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "t": 7.907,
+   "vad": "Emblemväggen: aker tänds",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 67,
+      "v": 91
+     }
+    }
+   ]
+  },
+  {
+   "id": "c04",
+   "t": 8.407,
+   "vad": "Emblemväggen: tundra tänds",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 30,
+      "s": 72,
+      "v": 85
+     }
+    }
+   ]
+  },
+  {
+   "id": "c05",
+   "t": 8.907,
+   "vad": "Emblemväggen: stad tänds",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 8,
+      "v": 59
+     }
+    }
+   ]
+  },
+  {
+   "id": "c06",
+   "t": 9.97,
+   "vad": "Lugnt grönt (ön mår bra)",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 140,
+      "s": 60,
+      "v": 45,
+      "puls": 20
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 140,
+      "s": 60,
+      "v": 45,
+      "puls": 20
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 140,
+      "s": 60,
+      "v": 45,
+      "puls": 20
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 140,
+      "s": 60,
+      "v": 45,
+      "puls": 20
+     }
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "t": 28.127,
+   "vad": "Varmt guld",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 40,
+      "s": 70,
+      "v": 55,
+      "puls": 25
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 40,
+      "s": 70,
+      "v": 55,
+      "puls": 25
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 40,
+      "s": 70,
+      "v": 55,
+      "puls": 25
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 40,
+      "s": 70,
+      "v": 55,
+      "puls": 25
+     }
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "t": 35.13,
+   "vad": "Vem blir borgmästare? Allt mörkt",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "t": 36.13,
+   "vad": "Ljuset hoppar: aker",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 67,
+      "v": 91
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "t": 36.68,
+   "vad": "Ljuset hoppar: stad",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 8,
+      "v": 59
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c11",
+   "t": 37.186,
+   "vad": "Ljuset hoppar: skog",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 128,
+      "s": 56,
+      "v": 56
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c12",
+   "t": 37.652,
+   "vad": "Ljuset hoppar: tundra",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 30,
+      "s": 72,
+      "v": 85
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c13",
+   "t": 38.08,
+   "vad": "Ljuset hoppar: stad",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 8,
+      "v": 59
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c14",
+   "t": 38.474,
+   "vad": "Ljuset hoppar: aker",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 67,
+      "v": 91
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c15",
+   "t": 38.836,
+   "vad": "Ljuset hoppar: skog",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 128,
+      "s": 56,
+      "v": 56
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c16",
+   "t": 39.17,
+   "vad": "Ljuset hoppar: stad",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 8,
+      "v": 59
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c17",
+   "t": 39.477,
+   "vad": "Ljuset hoppar: tundra",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 30,
+      "s": 72,
+      "v": 85
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c18",
+   "t": 39.759,
+   "vad": "Ljuset hoppar: skog",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 128,
+      "s": 56,
+      "v": 56
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c19",
+   "t": 40.019,
+   "vad": "Ljuset hoppar: aker",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 67,
+      "v": 91
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c20",
+   "t": 40.257,
+   "vad": "Alla fyra tända (ingen landar, kröningen tar över)",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 67,
+      "v": 91
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 128,
+      "s": 56,
+      "v": 56
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 30,
+      "s": 72,
+      "v": 85
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 8,
+      "v": 59
+     }
+    }
+   ]
+  }
+ ]
+}

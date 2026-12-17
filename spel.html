@@ -936,6 +936,9 @@
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   }
   /* ═══ KRÖNINGSCEREMONIN (Klara 2026-11-27; design/kroning-forslag.html) — logik i src/kroning.js ═══ */
+  /* SLUTFILMEN (2026-12-17) i introfilmens ram: över spelets popuper, ingen kris-glöd ovanpå; kröningen (19) täcker den */
+  body.slutfilm-pa #ov-trailer { z-index: 18; }
+  body.slutfilm-pa .krisglow, body.slutfilm-pa #stage::after { display: none !important; }
   #ov-kroning { position: absolute; inset: calc(-1 * var(--ey, 0px)) calc(-1 * var(--ex, 0px)); background: #000; z-index: 19; display: none; overflow: hidden; color: var(--text); }
   #ov-kroning.open { display: block; }
   #ov-kroning svg { display: block; }

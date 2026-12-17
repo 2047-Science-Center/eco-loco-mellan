@@ -1,0 +1,31 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #vagg-tand { position: absolute; inset: 0; overflow: hidden; }
+    #vagg-tand { background:#000; }
+    #vagg-tand .vw { position:absolute; inset:0; }
+    #vagg-tand .vb, #vagg-tand .vl { position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:cover; }
+    #vagg-tand .vl { opacity:0; mix-blend-mode:lighten; }
+    #vagg-tand .rod { position:absolute; inset:0; background: radial-gradient(ellipse at 50% 30%, #ff1a0a, #5a0000 70%); mix-blend-mode:multiply; opacity:0; }
+  </style>
+  <div id="vagg-tand" data-composition-id="vagg-tand" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div class="vw" id="vagg-tand-vw">
+      <img class="vb" src="assets/img/vagg-mork.jpg" />
+      <img class="vl" id="vagg-tand-skog" src="assets/img/vagg-skog.jpg" />
+      <img class="vl" id="vagg-tand-aker" src="assets/img/vagg-aker.jpg" />
+      <img class="vl" id="vagg-tand-tundra" src="assets/img/vagg-tundra.jpg" />
+      <img class="vl" id="vagg-tand-stad" src="assets/img/vagg-stad.jpg" />
+      <div class="rod" id="vagg-tand-rod"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#vagg-tand-vw", {opacity:0, scale:1.0}, {opacity:1, duration:.35, ease:"power1.out"}, 0);
+    tl.fromTo("#vagg-tand-vw", {scale:1.0}, {scale:1.05, duration:3.287, ease:"none", immediateRender:false}, 0);
+    tl.to("#vagg-tand-skog", {opacity:1, duration:.45, ease:"power2.out"}, 0.35);
+    tl.to("#vagg-tand-aker", {opacity:1, duration:.45, ease:"power2.out"}, 0.8);
+    tl.to("#vagg-tand-tundra", {opacity:1, duration:.45, ease:"power2.out"}, 1.25);
+    tl.to("#vagg-tand-stad", {opacity:1, duration:.45, ease:"power2.out"}, 1.7);
+    window.__timelines["vagg-tand"] = tl;
+  </script>
+</template>

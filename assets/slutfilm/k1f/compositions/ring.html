@@ -1,0 +1,38 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #ring { position: absolute; inset: 0; overflow: hidden; }
+    #ring .bg { position:absolute; inset:0; background: radial-gradient(ellipse at 50% 50%, #2a2312 0%, #121009 62%); }
+    #ring .trad { position:absolute; inset:0; }
+    #ring .trad line { stroke: #C9A94F; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 10px #C9A94F); }
+    #ring .em { position:absolute; width:250px; height:360px; }
+    #ring .em img { position:absolute; inset:0; width:250px; height:360px; object-fit:contain; filter: drop-shadow(0 14px 18px rgba(0,0,0,.7)); }
+    #ring .glod { position:absolute; left:-80px; top:-60px; width:350px; height:400px; opacity:.0; }
+    #ring .blixt { position:absolute; left:1110px; top:360px; width:120px; height:120px; border-radius:50%; background: radial-gradient(closest-side, #fff8e0, #C9A94F88, transparent); opacity:0; }
+  </style>
+  <div id="ring" data-composition-id="ring" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div class="bg"></div>
+    <svg class="trad" width="1920" height="1080" viewBox="0 0 1920 1080"><line id="ring-l0" x1="960" y1="290" x2="1420" y2="530" pathLength="1" /><line id="ring-l1" x1="1420" y1="530" x2="960" y2="770" pathLength="1" /><line id="ring-l2" x1="960" y1="770" x2="500" y2="530" pathLength="1" /><line id="ring-l3" x1="500" y1="530" x2="960" y2="290" pathLength="1" /></svg>
+    <div class="em" id="ring-em0" style="left:835px;top:110px"><div class="glod" style="background:radial-gradient(closest-side,#E7C24C66,transparent)"></div><img src="assets/img/emblem-oxen.png" /></div>
+    <div class="em" id="ring-em1" style="left:1295px;top:350px"><div class="glod" style="background:radial-gradient(closest-side,#3F8F4A66,transparent)"></div><img src="assets/img/emblem-bjornen.png" /></div>
+    <div class="em" id="ring-em2" style="left:835px;top:590px"><div class="glod" style="background:radial-gradient(closest-side,#D98A3C66,transparent)"></div><img src="assets/img/emblem-raven.png" /></div>
+    <div class="em" id="ring-em3" style="left:375px;top:350px"><div class="glod" style="background:radial-gradient(closest-side,#8A8F9666,transparent)"></div><img src="assets/img/emblem-ornen.png" /></div>
+    <div class="blixt" id="ring-blixt"></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#ring .em", {opacity:0, scale:.92}, {opacity:1, scale:1, duration:.6, ease:"power2.out", stagger:.12}, 0.05);
+    tl.to("#ring .glod", {opacity:.9, duration:.8, stagger:.12}, 0.2);
+    tl.to("#ring .trad line", {strokeDashoffset:0, duration:1.1, ease:"power2.inOut", stagger:.18}, 0.3);
+    tl.to("#ring .trad line", {strokeWidth:7, duration:.4, yoyo:true, repeat:1}, 2.2);
+    tl.fromTo("#ring-blixt", {opacity:0, scale:.4}, {opacity:1, scale:1.6, duration:.12, ease:"power4.out"}, 3.498);
+    tl.to("#ring-blixt", {opacity:0, scale:2.4, duration:.5}, 3.618);
+    tl.to("#ring .trad line", {strokeDashoffset:.55, opacity:0, duration:.7, ease:"power3.out"}, 3.498);
+    tl.to("#ring-em0", {x:0, y:-140, rotation:-6, opacity:.45, duration:1.6, ease:"power2.out"}, 3.548);
+    tl.to("#ring-em1", {x:160, y:0, rotation:5, opacity:.45, duration:1.6, ease:"power2.out"}, 3.548);
+    tl.to("#ring-em2", {x:0, y:140, rotation:-4, opacity:.45, duration:1.6, ease:"power2.out"}, 3.548);
+    tl.to("#ring-em3", {x:-160, y:0, rotation:6, opacity:.45, duration:1.6, ease:"power2.out"}, 3.548);
+    tl.to("#ring .glod", {opacity:0, duration:.6}, 3.498);
+    window.__timelines["ring"] = tl;
+  </script>
+</template>

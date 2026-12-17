@@ -204,6 +204,21 @@ def play_trailer(on):   # TRAILER-LJUD CENTRALT (skärmarna är tysta). "1" = sp
         cmd = _oneshot_cmd(path)
         if cmd: _trailer_proc = subprocess.Popen(cmd)
 
+_slutfilm_proc = None
+def play_slutfilm(payload):   # SLUTFILMENS LJUD CENTRALT (skärmarna tysta): "k1"|"k2"|"k1f"|"k2f" = spela slutfilm-<id>.mp3, annat = stoppa
+    global _slutfilm_proc
+    if _slutfilm_proc and _slutfilm_proc.poll() is None:
+        try: _slutfilm_proc.terminate()
+        except Exception: pass
+    _slutfilm_proc = None
+    kid = str(payload).strip()
+    if kid in ("k1", "k2", "k1f", "k2f"):
+        stop_ambience()                      # filmen har egen musik
+        path = resolve(f"slutfilm-{kid}.mp3")
+        if not path: print(f"[hjarna]   (slutfilmens ljud saknas: slutfilm-{kid}.mp3)"); return
+        cmd = _oneshot_cmd(path)
+        if cmd: _slutfilm_proc = subprocess.Popen(cmd)
+
 def apply_ohalsa(payload):
     global cur_mode, last_oh
     last_oh = payload
@@ -573,6 +588,8 @@ def on_semantic(topic, payload):
         apply_ambience(payload); return
     if topic == "ecoloco/rigg/trailer":    # trailer-ljud centralt (skärmarna tysta) — systemceremoni, gäller alltid
         play_trailer(payload); return
+    if topic == "ecoloco/rigg/slutfilm":   # slutfilmen före kröningen (systemceremoni, gäller alltid)
+        play_slutfilm(payload); return
     if topic == "ecoloco/rigg/final":      # vinst/förlust-finale (systemceremoni) — spelar i båda lägena
         apply_final(payload); return
     if topic == "ecoloco/rigg/kroning":    # kröningsceremonin (systemceremoni, gäller alltid)
@@ -599,7 +616,7 @@ def on_semantic(topic, payload):
 def main():
     topics = ["ecoloco/rigg/scen", "ecoloco/rigg/ohalsa", "ecoloco/rigg/award",
               "ecoloco/rigg/wave", "ecoloco/rigg/countdown", "ecoloco/rigg/ceremoni",
-              "ecoloco/rigg/kris", "ecoloco/rigg/blandare", "ecoloco/rigg/ljud", "ecoloco/rigg/paus", "ecoloco/rigg/ambience", "ecoloco/rigg/trailer", "ecoloco/rigg/final", "ecoloco/rigg/handelse", "ecoloco/rigg/intro", "ecoloco/rigg/kroning", "ecoloco/rigg/gm/#"]
+              "ecoloco/rigg/kris", "ecoloco/rigg/blandare", "ecoloco/rigg/ljud", "ecoloco/rigg/paus", "ecoloco/rigg/ambience", "ecoloco/rigg/trailer", "ecoloco/rigg/slutfilm", "ecoloco/rigg/final", "ecoloco/rigg/handelse", "ecoloco/rigg/intro", "ecoloco/rigg/kroning", "ecoloco/rigg/gm/#"]
     args = ["mosquitto_sub", "-h", BROKER, "-p", PORT, "-v"]
     for t in topics: args += ["-t", t]
     print(f"[hjarna] dirigent igång mot {BROKER}:{PORT}  (Ctrl-C för att avsluta)")

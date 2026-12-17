@@ -175,7 +175,7 @@ function makeProxy() {
                'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'tradeInfo', 'notis',
                'botTakeover', 'disconnected', 'reconnected', 'paused',
                'politicsStart', 'politicsDone', 'politicsTimer',
-               'trailer', 'trailerDone',
+               'trailer', 'trailerDone', 'slutfilm', 'slutfilmDone',
                'startWindow', 'startGo', 'startWindowCancel', 'tilllobby',
                'slutdelStart', 'slutdelQuestion', 'slutdelReveal', 'slutdelDist', 'slutdelDone', 'kroning', 'finalOrad'];
   return {
@@ -2209,6 +2209,33 @@ game.on('trailer', p => {
   if (efterTrailer) { clearTimeout(efterTrailerFailsafe); efterTrailerFailsafe = setTimeout(korEfterTrailer, (dur + 5) * 1000); }
 });
 game.on('trailerDone', () => { doljTrailer(); korEfterTrailer(); });
+
+// SLUTFILMEN (2026-12-17): spelas före kröningen (K1/K2 Mellan, K1F/K2F Flash). Samma ram som introfilmen
+// (#ov-trailer, tyst HTML-film synkad mot serverns klocka, ljudet i centralhögtalaren), men den rör INTE introflödet
+// (trailerVisad/efterTrailer). Ligger över spelets popuper och utan kris-glöden ovanpå; kröningen (z 19) täcker den sedan.
+let slutfilmFailsafe = null;
+function doljSlutfilm() {
+  clearTimeout(slutfilmFailsafe); slutfilmFailsafe = null;
+  if (!document.body.classList.contains('slutfilm-pa')) return;
+  setTimeout(() => {   // kröningen hinner öppna ovanpå → ingen glimt av spelplanen mellan filmen och kröningen
+    if (slutfilmFailsafe) return;   // en ny slutfilm har startat under tiden
+    document.body.classList.remove('slutfilm-pa'); rivTrailer();
+  }, 1200);
+}
+game.on('slutfilm', p => {
+  const src = p?.src || '';
+  if (!/\.html(\?|$)/.test(src) || !$('trailer-ram')) return;
+  clearTimeout(trailerRiv); trailerRiv = null;
+  const ov = $('ov-trailer');
+  ov.style.transition = ''; ov.style.opacity = ''; ov.classList.add('open');
+  document.body.classList.add('slutfilm-pa');
+  $('trailer-video').style.display = 'none'; $('trailer-fallback').style.display = 'none';
+  const ram = $('trailer-ram'); ram.style.display = '';
+  ramNavigera(ram, `${src}?start_at=${Number(p?.start_at) || (Date.now() + 1500)}`);
+  clearTimeout(slutfilmFailsafe);
+  slutfilmFailsafe = setTimeout(doljSlutfilm, ((p?.dur || 45) + 3) * 1000);   // dölj senast efter filmens längd
+});
+game.on('slutfilmDone', () => { clearTimeout(slutfilmFailsafe); slutfilmFailsafe = null; document.body.classList.contains('slutfilm-pa') && doljSlutfilm(); });
 
 // Trailern spelas EN gång när STARTA trycks (efter att alla anslutit), sedan fortsätter flödet
 // (tutorial → riktiga spelet) när den är klar. Servern broadcastar 'trailer' till ALLA skärmar.

@@ -133,6 +133,8 @@ const httpServer = http.createServer((req, res) => {
     // serveras 'immutable' och sparas permanent i bänkens webbläsare → filmen spelas sedan utan nedladdning.
     // Tills filmen spelas från bänkens egen disk (T3).
     ta('assets/trailer-film/assets/video/skott', /-[0-9a-f]{10}\.(mp4|webm)$/);
+    // SLUTFILMERNA (2026-12-17): samma sak, så filmen före kröningen inte laddas ner när den ska spelas.
+    for (const id of ['k1', 'k2', 'k1f', 'k2f']) ta(`assets/slutfilm/${id}/assets/video`, /-[0-9a-f]{10}\.(mp4|webm)$/);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(lista)); return;
   }
@@ -161,7 +163,7 @@ const httpServer = http.createServer((req, res) => {
   // Introfilmens klipp (44 MB) har innehållsavtryck i filnamnet (…-8c5d28ff1c.mp4) → ett nytt klipp får alltid
   // nytt namn. De får därför sparas PERMANENT i bänkarnas webbläsare: annars laddas hela filmen ner på nytt
   // vid varje visning, vilket över wifi inte hinner innan filmen ska spelas (filmen syntes inte på alla bänkar).
-  const immutable = /^\/assets\/trailer-film\/assets\/video\/.+-[0-9a-f]{10}\.(mp4|webm)$/.test(p);
+  const immutable = /^\/assets\/(trailer-film|slutfilm\/k[12]f?)\/assets\/video\/.+-[0-9a-f]{10}\.(mp4|webm)$/.test(p);
   const IMM = 'public, max-age=31536000, immutable';
   // Range-stöd (206 Partial Content) → introfilm/bakgrundsvideo spelar på Safari/iPad,
   // som skickar byte-range-förfrågningar och annars vägrar spela <video>.
@@ -913,10 +915,61 @@ function advanceCeremony() {
 // ljus + fanfar (vinnarsidan tänds för VINST, dystert rött för FÖRLUST). Final är SYSTEMCEREMONI (ungated).
 // KRÖNINGSCEREMONIN: skärmarna får datan (tidslinjen ligger i spec/kroning.js) och riggen får samma steg
 // på samma klocka (ecoloco/rigg/kroning). Systemceremoni (riggSend, ej gatad). Körs en gång per parti.
-function stoppaKroning() { kronTimers.forEach(clearTimeout); kronTimers = []; kron = null; }
+function stoppaKroning() { kronTimers.forEach(clearTimeout); kronTimers = []; kron = null; stoppaSlutfilm(); }
+// SLUTFILMEN (2026-12-17) spelas FÖRST, sedan kröningen. K1/K2 = Mellan förlust/vinst, K1F/K2F = Flash förlust/vinst.
+// Samma mönster som introfilmen: HTML-paket i assets/slutfilm/<id>/ spelas tyst och synkat (skarm.html?start_at=),
+// ljudet centralt av hjärnan (ecoloco/rigg/slutfilm = "<id>" → assets/audio/rigg/slutfilm-<id>.mp3), ljus-cues ur
+// paketets rigg-cues.json. Saknas paketet för versionen (t.ex. Skola) går spelet direkt till kröningen.
+const SLUTFILM_ID = { mellan: ['k1', 'k2'], flash: ['k1f', 'k2f'] };
+function lasSlutfilm(id) {
+  const dir = join(ROOT, 'assets', 'slutfilm', id);
+  if (!existsSync(join(dir, 'skarm.html'))) return null;
+  try {
+    const film = JSON.parse(readFileSync(join(dir, 'film.json')));
+    const fil = JSON.parse(readFileSync(join(dir, 'rigg-cues.json')));
+    let bort = 0;
+    const cues = (fil.cues || []).map(c => ({ t: Math.max(0, Number(c.t) || 0), id: c.id, label: c.vad || c.id,
+      cmds: (c.cmds || []).filter(m => trailerCmdOk(m.topic, m.payload) || (bort++, false)) })).sort((a, b) => a.t - b.t);
+    if (bort) console.warn(`[slutfilm] ${id}: ${bort} kommandon i rigg-cues.json avvisade`);
+    return { id, src: `assets/slutfilm/${id}/skarm.html`, dur: Number(film.duration_s) || 30, cues };
+  } catch (e) { console.warn(`[slutfilm] ${id}: kunde inte läsas (${e.message}) — kröningen kommer direkt`); return null; }
+}
+const SLUTFILM = Object.fromEntries(['k1', 'k2', 'k1f', 'k2f'].map(id => [id, lasSlutfilm(id)]));
+let slutfilm = null;   // { id, src, dur, start_at, timers } medan slutfilmen spelas
+function stoppaSlutfilm() {
+  if (!slutfilm) return;
+  slutfilm.timers.forEach(clearTimeout); slutfilm = null;
+  riggSend('ecoloco/rigg/slutfilm', '0');
+  fireTrailerCue(TRAILER_SLACK);
+  broadcast({ type: 'event', event: 'slutfilmDone' });
+}
+function slutfilmPayload() { return { src: slutfilm.src, dur: slutfilm.dur, start_at: slutfilm.start_at }; }
 function startKroning() {
+  if (kron || finaleSent || slutfilm || !lastGameEnd || !engine) return;
+  const id = (SLUTFILM_ID[runningVariant] || [])[lastGameEnd.won ? 1 : 0];
+  const f = id && SLUTFILM[id];
+  if (!f) { korKroning(); return; }
+  stopTimer();
+  const startAt = Date.now() + TRAILER_LEDTID_MS;
+  const vid = t => Math.max(0, startAt + Math.round(t * 1000) - Date.now());
+  slutfilm = { ...f, start_at: startAt, timers: [] };
+  console.log(`[slutfilm] ${id} (${runningVariant}, ${lastGameEnd.won ? 'vinst' : 'förlust'}) om ${TRAILER_LEDTID_MS} ms — ${f.dur} s, ${f.cues.length} ljus-cues`);
+  riggSend('ecoloco/rigg/scen', 'slut');                 // släck ambiens + sidor innan filmen
+  broadcast({ type: 'event', event: 'slutfilm', payload: slutfilmPayload() });
+  slutfilm.timers.push(setTimeout(() => riggSend('ecoloco/rigg/slutfilm', id), vid(0)));
+  for (const cue of f.cues) slutfilm.timers.push(setTimeout(() => fireTrailerCue(cue.cmds), vid(cue.t)));
+  slutfilm.timers.push(setTimeout(() => {
+    slutfilm = null;
+    riggSend('ecoloco/rigg/slutfilm', '0');
+    broadcast({ type: 'event', event: 'slutfilmDone' });
+    console.log(`[slutfilm] ${id} klar → kröningen`);
+    korKroning();
+  }, vid(f.dur + 0.3)));
+}
+function korKroning() {
   if (kron || finaleSent || !lastGameEnd || !engine) return;
   finaleSent = true;
+  slutMs = 0;                                            // slutrutans återgångsklocka räknas från kröningen, inte från filmen
   stopTimer();
   const data = kroningData(engine.getState(), lastGameEnd);
   kron = { data, start: Date.now() };
@@ -1312,6 +1365,7 @@ wss.on('connection', ws => {
         // Sent ansluten / omladdad sida mitt i prisutdelningen → landa på det pris rummet visar nu.
         if (started && cer) resumeAwards(ws);
         // Sent ansluten under/efter kröningen → samma ceremoni (efter några sekunder direkt till slutrutan).
+        if (slutfilm && phase !== 'slutdel') send(ws, { type: 'event', event: 'slutfilm', payload: slutfilmPayload() });   // mitt i slutfilmen → samma ställe i filmen
         if (kron && phase !== 'slutdel') send(ws, { type: 'event', event: 'kroning', payload: { data: kron.data, forbi: (Date.now() - kron.start) / 1000 } });
         // (trailern triggas nu av STARTA-knappen/fönstret, inte av anslutning — se playTrailer + klientens startEfterTrailer)
         break;

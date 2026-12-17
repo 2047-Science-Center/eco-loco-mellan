@@ -1,0 +1,27 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #raknare { position: absolute; inset: 0; overflow: hidden; }
+    #raknare .rad { position:absolute; left:0; right:0; top:70px; display:flex; justify-content:center; gap:34px; }
+    #raknare .r { width:330px; height:96px; display:flex; align-items:center; gap:16px; padding:0 22px; background:rgba(18,16,9,.82); border:2px solid; border-radius:6px; opacity:0; }
+    #raknare .r img { height:70px; width:48px; object-fit:contain; }
+    #raknare .r span { font-family:"Oxanium"; font-weight:700; font-size:54px; font-variant-numeric: tabular-nums; }
+  </style>
+  <div id="raknare" data-composition-id="raknare" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div class="rad">
+    <div class="r" id="rk0" style="border-color:#E7C24C"><img src="assets/img/emblem-oxen.png" /><span id="rk0-n" style="color:#E7C24C">0</span></div>
+    <div class="r" id="rk1" style="border-color:#3F8F4A"><img src="assets/img/emblem-bjornen.png" /><span id="rk1-n" style="color:#3F8F4A">0</span></div>
+    <div class="r" id="rk2" style="border-color:#D98A3C"><img src="assets/img/emblem-raven.png" /><span id="rk2-n" style="color:#D98A3C">0</span></div>
+    <div class="r" id="rk3" style="border-color:#8A8F96"><img src="assets/img/emblem-ornen.png" /><span id="rk3-n" style="color:#8A8F96">0</span></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.to("#raknare .r", {opacity:1, duration:.35, stagger:.1}, 0.1);
+    const o0 = {v:1200}; tl.to(o0, {v:18450, duration:1.54, ease:"power1.in", onUpdate:() => { document.getElementById("rk0-n").textContent = Math.round(o0.v).toLocaleString("sv-SE"); }}, 0.2);
+    const o1 = {v:980}; tl.to(o1, {v:16210, duration:1.54, ease:"power1.in", onUpdate:() => { document.getElementById("rk1-n").textContent = Math.round(o1.v).toLocaleString("sv-SE"); }}, 0.2);
+    const o2 = {v:1430}; tl.to(o2, {v:21980, duration:1.54, ease:"power1.in", onUpdate:() => { document.getElementById("rk2-n").textContent = Math.round(o2.v).toLocaleString("sv-SE"); }}, 0.2);
+    const o3 = {v:1110}; tl.to(o3, {v:17340, duration:1.54, ease:"power1.in", onUpdate:() => { document.getElementById("rk3-n").textContent = Math.round(o3.v).toLocaleString("sv-SE"); }}, 0.2);
+    window.__timelines["raknare"] = tl;
+  </script>
+</template>

@@ -1,0 +1,387 @@
+{
+ "_info": "Rigg-cues för slutklippet k1-forlust. GENERERAS av slutklipp/verktyg/bygg.py. Samma format och topics som trailerns manus/rigg-cues.json (led/N = bänk N: 1 Oxen, 2 Björnen, 3 Räven, 4 Örnen). Ljudstart i centralhögtalaren (motsvarigheten till trailerns c00) läggs till vid integrationen i spelet.",
+ "status": "förslag, ej bänktestat",
+ "T": 34.04,
+ "saker_slackning": {
+  "nar": "vid filmslut och vid avbrott",
+  "cmds": [
+   {
+    "topic": "ecoloco/rigg/out/fx",
+    "payload": {
+     "fx": "none",
+     "speed": 50
+    }
+   },
+   {
+    "topic": "ecoloco/rigg/out/blandare",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/1",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/2",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/3",
+    "payload": "0"
+   },
+   {
+    "topic": "ecoloco/rigg/out/spot/4",
+    "payload": "0"
+   }
+  ]
+ },
+ "cues": [
+  {
+   "id": "c00",
+   "t": 0.0,
+   "vad": "Kall blå bas, rummet mörkt",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 210,
+      "s": 70,
+      "v": 15,
+      "puls": 20
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 210,
+      "s": 70,
+      "v": 15,
+      "puls": 20
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 210,
+      "s": 70,
+      "v": 15,
+      "puls": 20
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 210,
+      "s": 70,
+      "v": 15,
+      "puls": 20
+     }
+    }
+   ]
+  },
+  {
+   "id": "c01",
+   "t": 3.8,
+   "vad": "Emblemväggen: skog tänds",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 128,
+      "s": 56,
+      "v": 56
+     }
+    }
+   ]
+  },
+  {
+   "id": "c02",
+   "t": 4.25,
+   "vad": "Emblemväggen: aker tänds",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 67,
+      "v": 91
+     }
+    }
+   ]
+  },
+  {
+   "id": "c03",
+   "t": 4.7,
+   "vad": "Emblemväggen: tundra tänds",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 30,
+      "s": 72,
+      "v": 85
+     }
+    }
+   ]
+  },
+  {
+   "id": "c04",
+   "t": 5.15,
+   "vad": "Emblemväggen: stad tänds",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 8,
+      "v": 59
+     }
+    }
+   ]
+  },
+  {
+   "id": "c05",
+   "t": 16.89,
+   "vad": "Tråden brister: lagen släcks ett i taget",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c06",
+   "t": 17.19,
+   "vad": "Tråden brister: lagen släcks ett i taget",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c07",
+   "t": 17.49,
+   "vad": "Tråden brister: lagen släcks ett i taget",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c08",
+   "t": 17.79,
+   "vad": "Tråden brister: lagen släcks ett i taget",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c09",
+   "t": 20.62,
+   "vad": "Staden släcks: dov blå",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 215,
+      "s": 60,
+      "v": 12,
+      "puls": 10
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 215,
+      "s": 60,
+      "v": 12,
+      "puls": 10
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 215,
+      "s": 60,
+      "v": 12,
+      "puls": 10
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 60,
+      "v": 12,
+      "puls": 10
+     }
+    }
+   ]
+  },
+  {
+   "id": "c10",
+   "t": 28.01,
+   "vad": "Väggen: alla lag tända i rött flimmer",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 100,
+      "v": 60,
+      "blink": 60
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 100,
+      "v": 60,
+      "blink": 60
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 100,
+      "v": 60,
+      "blink": 60
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 100,
+      "v": 60,
+      "blink": 60
+     }
+    }
+   ]
+  },
+  {
+   "id": "c11",
+   "t": 29.16,
+   "vad": "Väggen: skog slocknar",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c12",
+   "t": 29.71,
+   "vad": "Väggen: aker slocknar",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c13",
+   "t": 30.26,
+   "vad": "Väggen: tundra slocknar",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c14",
+   "t": 30.81,
+   "vad": "Väggen: stad slocknar",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 0,
+      "s": 0,
+      "v": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "c15",
+   "t": 32.74,
+   "vad": "Titel: lagen svagt i egen färg",
+   "cmds": [
+    {
+     "topic": "ecoloco/rigg/out/led/1",
+     "payload": {
+      "h": 46,
+      "s": 67,
+      "v": 27
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/2",
+     "payload": {
+      "h": 128,
+      "s": 56,
+      "v": 17
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/3",
+     "payload": {
+      "h": 30,
+      "s": 72,
+      "v": 26
+     }
+    },
+    {
+     "topic": "ecoloco/rigg/out/led/4",
+     "payload": {
+      "h": 215,
+      "s": 8,
+      "v": 18
+     }
+    }
+   ]
+  }
+ ]
+}
