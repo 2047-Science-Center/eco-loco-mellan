@@ -17,7 +17,7 @@
 export const MANUS = {
   // ── Före spelåren ──
   lobby_tom:    { alltid: { gor: 'Väntar på lag: välj lag på minst en spelskärm.' } },
-  lobby:        { alltid: { gor: 'Kolla att lagen är anslutna och tryck sedan STARTA SPELET.' } },
+  lobby:        { alltid: { gor: 'Lagen anslutna? Mellan/Skola: läs intro i fliken MANUS. Tryck sedan STARTA SPELET.' } },
   film:         { alltid: { gor: 'Film, information och roller. Centralmakten talar, du är tyst.' } },
   ovning:       { alltid: { gor: 'Lagen övar. Spelet börjar när alla är redo.' } },
 
