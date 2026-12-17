@@ -1,0 +1,37 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #vagg-slack { position: absolute; inset: 0; overflow: hidden; }
+    #vagg-slack { background:#000; }
+    #vagg-slack .vw { position:absolute; inset:0; }
+    #vagg-slack .vb, #vagg-slack .vl { position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:cover; }
+    #vagg-slack .vl { opacity:0; mix-blend-mode:lighten; }
+    #vagg-slack .rod { position:absolute; inset:0; background: radial-gradient(ellipse at 50% 30%, #ff1a0a, #5a0000 70%); mix-blend-mode:multiply; opacity:0; }
+  </style>
+  <div id="vagg-slack" data-composition-id="vagg-slack" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div class="vw" id="vagg-slack-vw">
+      <img class="vb" src="assets/img/vagg-mork.jpg" />
+      <img class="vl" id="vagg-slack-skog" src="assets/img/vagg-skog.jpg" />
+      <img class="vl" id="vagg-slack-aker" src="assets/img/vagg-aker.jpg" />
+      <img class="vl" id="vagg-slack-tundra" src="assets/img/vagg-tundra.jpg" />
+      <img class="vl" id="vagg-slack-stad" src="assets/img/vagg-stad.jpg" />
+      <div class="rod" id="vagg-slack-rod"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#vagg-slack-vw", {opacity:0, scale:1.0}, {opacity:1, duration:.35, ease:"power1.out"}, 0);
+    tl.fromTo("#vagg-slack-vw", {scale:1.0}, {scale:1.05, duration:4.73, ease:"none", immediateRender:false}, 0);
+    tl.to("#vagg-slack .vl", {opacity:1, duration:.3}, 0.05);
+    tl.to("#vagg-slack-rod", {opacity:.75, duration:.12, yoyo:true, repeat:17, ease:"none"}, 0.3);
+    tl.to("#vagg-slack-skog", {opacity:.15, duration:.05, yoyo:true, repeat:3, ease:"none"}, 0.9);
+    tl.to("#vagg-slack-skog", {opacity:0, duration:.12}, 1.15);
+    tl.to("#vagg-slack-aker", {opacity:.15, duration:.05, yoyo:true, repeat:3, ease:"none"}, 1.45);
+    tl.to("#vagg-slack-aker", {opacity:0, duration:.12}, 1.7);
+    tl.to("#vagg-slack-tundra", {opacity:.15, duration:.05, yoyo:true, repeat:3, ease:"none"}, 2.0);
+    tl.to("#vagg-slack-tundra", {opacity:0, duration:.12}, 2.25);
+    tl.to("#vagg-slack-stad", {opacity:.15, duration:.05, yoyo:true, repeat:3, ease:"none"}, 2.55);
+    tl.to("#vagg-slack-stad", {opacity:0, duration:.12}, 2.8);
+    window.__timelines["vagg-slack"] = tl;
+  </script>
+</template>

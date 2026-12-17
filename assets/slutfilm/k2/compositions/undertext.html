@@ -1,0 +1,22 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #undertext { position: absolute; inset: 0; overflow: hidden; }
+    .ut { position:absolute; left:0; right:0; bottom:64px; text-align:center; }
+    .ut span { display:inline-block; padding:8px 26px 10px; background:rgba(18,16,9,.82); color:#F2ECDD; font-family:"Oxanium"; font-weight:600; font-size:50px; line-height:1.2; }
+  </style>
+  <div id="undertext" data-composition-id="undertext" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div id="ut-v1" class="clip ut" data-start="0.5" data-duration="6.75"><span>Uppdraget var att bli öns rikaste företag. Och ta makten som borgmästare.</span></div>
+    <div id="ut-v2" class="clip ut" data-start="7.207" data-duration="3.043"><span>En av er kommer att göra det.</span></div>
+    <div id="ut-v3" class="clip ut" data-start="10.12" data-duration="2.19"><span>Men ni gjorde något mer.</span></div>
+    <div id="ut-v4" class="clip ut" data-start="12.293" data-duration="7.817"><span>Ni höll två tankar i huvudet samtidigt: er egen vinst, och öns bästa.</span></div>
+    <div id="ut-v5" class="clip ut" data-start="20.147" data-duration="7.763"><span>Ni såg att det ena inte finns utan det andra. Ingen blir rik på en död ö.</span></div>
+    <div id="ut-v6" class="clip ut" data-start="28.027" data-duration="4.883"><span>Ni tog ansvar för ön. Och för dem som bor här.</span></div>
+    <div id="ut-v7" class="clip ut" data-start="32.82" data-duration="7.51"><span>Invånarna tackar er. Nu återstår en fråga: vem blir borgmästare?</span></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    window.__timelines["undertext"] = tl;
+  </script>
+</template>

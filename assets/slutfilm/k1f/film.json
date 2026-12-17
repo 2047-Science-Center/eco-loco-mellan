@@ -1,0 +1,35 @@
+{
+ "film": "maktspelet-k1f-flash-forlust",
+ "duration_s": 19.5,
+ "sprak": [
+  "sv"
+ ],
+ "master": "film.mp3",
+ "rigg_cues": "rigg-cues.json",
+ "repliker": [
+  {
+   "rad": "ff1",
+   "text": "Invånarna kastade ut politikerna och släppte in er.",
+   "start": 0.6,
+   "slut": 4.52
+  },
+  {
+   "rad": "ff2",
+   "text": "Men ni tänkte var och en på ert eget.",
+   "start": 4.78,
+   "slut": 8.16
+  },
+  {
+   "rad": "ff3",
+   "text": "Ön klarade det inte.",
+   "start": 8.6,
+   "slut": 11.0
+  },
+  {
+   "rad": "ff4",
+   "text": "Men ön ger er en chans till. Samarbeta, och försök igen.",
+   "start": 11.22,
+   "slut": 17.8
+  }
+ ]
+}

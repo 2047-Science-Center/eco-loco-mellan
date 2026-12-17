@@ -1,0 +1,28 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #delad { position: absolute; inset: 0; overflow: hidden; }
+    #delad { background:#121009; }
+    #delad .half { position:absolute; top:0; width:960px; height:1080px; object-fit:cover; }
+    #delad .streck { position:absolute; left:957px; top:0; width:6px; height:1080px; background:#C9A94F; box-shadow:0 0 18px #C9A94F; }
+    #delad .etikett { position:absolute; top:90px; width:960px; text-align:center; font-family:"Oxanium"; font-weight:700; font-size:46px; letter-spacing:6px; color:#F2ECDD; text-shadow:0 3px 14px #000; opacity:0; }
+    #delad .tal { font-size:84px; color:#C9A94F; letter-spacing:2px; margin-top:6px; font-variant-numeric: tabular-nums; }
+    #delad .matare { width:420px; height:30px; margin:28px auto 0; border:3px solid #F2ECDD; border-radius:4px; background:rgba(0,0,0,.45); overflow:hidden; }
+    #delad .fyll { height:100%; width:100%; background:linear-gradient(90deg,#2A9E64,#7FD39A); transform-origin:left center; transform:scaleX(.15); }
+  </style>
+  <div id="delad" data-composition-id="delad" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <video id="dv-v" class="clip half" src="assets/video/ny-07b-f2df05fe44.mp4" data-start="0" data-duration="7.854" data-media-start="0" data-playback-rate="0.624" data-track-index="1" muted playsinline style="left:0"></video>
+    <video id="dv-h" class="clip half" src="assets/video/ny-04a-7c00ba1623.mp4" data-start="0" data-duration="7.854" data-media-start="0" data-playback-rate="0.624" data-track-index="2" muted playsinline style="left:960px"></video>
+    <div class="streck"></div>
+    <div class="etikett" id="dv-e1" style="left:0">ER VINST<div class="tal" id="dv-tal">0</div></div>
+    <div class="etikett" id="dv-e2" style="left:960px">ÖNS BÄSTA<div class="matare"><div class="fyll" id="dv-fyll"></div></div></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.to("#dv-e1", {opacity:1, duration:.4}, 0.3);
+    tl.to("#dv-e2", {opacity:1, duration:.4}, 0.6);
+    const ov = {v:2400}; tl.to(ov, {v:48600, duration:6.654, ease:"power1.inOut", onUpdate:() => { document.getElementById("dv-tal").textContent = Math.round(ov.v).toLocaleString("sv-SE"); }}, 0.5);
+    tl.to("#dv-fyll", {scaleX:.92, duration:6.654, ease:"power1.inOut"}, 0.7);
+    window.__timelines["delad"] = tl;
+  </script>
+</template>
