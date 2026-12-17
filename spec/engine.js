@@ -294,11 +294,12 @@ export class EcoLoco {
   // Kombinerad BESLUTSPOOL för Flashs Ö-råd (Slice 4b): A/B-dilemman (dilemmas.js) + ALLA
   // 'rost'-erbjudandehändelser (events.js) — framtida rost-händelser ingår automatiskt (inga manuella
   // id:n). Varje innehållsobjekt stannar i sin bank; vi bygger bara en urvals-vy med `_kind`.
-  // cfg.dilemma.pool (variant) FILTRERAR poolen till en EXPLICIT id-lista (Flash = exakt 8 beslut);
+  // cfg.dilemma.pool (variant) FILTRERAR poolen till en EXPLICIT id-lista (Flash = 16 beslut);
   // utelämnad → hela banken. Urvalet respekterar eligibility/taggar (cfg.dilemma.selection). Lagras {id, kind}.
   // GRANSKNING (Klara 2026-12-07): poster med `granskning: true` är DOLDA i aktivt spel (varken pool eller
-  // GM) tills de godkänts. cfg.granskningTest (servern: env ECO_GRANSKNING) slår på dem för lokalt test:
-  //   true   → läggs TILL i poolen (Flash: de 8 aktiva + granskningsposterna)
+  // GM) tills de godkänts. En variant som listar posten i sin egen pool har godkänt den för SITT Ö-råd (Flash 2026-12-16);
+  // spelledarens pult och slump i Mellan/Skola är fortfarande spärrade. cfg.granskningTest (servern: env ECO_GRANSKNING) slår på dem för lokalt test:
+  //   true   → läggs TILL i poolen (Flash har redan alla 16 i sin pool)
   //   'only' → poolen = BARA granskningsposterna (snabbt att testa dem i tur och ordning)
   _decisionPool() {
     const poolIds = this.cfg.dilemma && Array.isArray(this.cfg.dilemma.pool) ? this.cfg.dilemma.pool : null;
@@ -306,7 +307,7 @@ export class EcoLoco {
     const all = [
       ...DILEMMAS.map(d => ({ id: d.id, category: d.category, tags: d.tags, eligibility: d.eligibility, granskning: !!d.granskning, _kind: 'dilemma' })),
       ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, category: e.category, tags: e.tags, eligibility: e.eligibility, granskning: !!e.granskning, _kind: 'event' })),
-    ].filter(p => !p.granskning || test);
+    ].filter(p => !p.granskning || test || poolIds?.includes(p.id));
     if (test === 'only') return all.filter(p => p.granskning);
     return poolIds ? all.filter(p => poolIds.includes(p.id) || p.granskning) : all;
   }
@@ -1048,7 +1049,9 @@ export class EcoLoco {
     if (_gr && _gr.granskning && !this.cfg.granskningTest) return { ok: false, reason: 'under granskning (ej aktiverad)' };
     const cur = this.S.proposal;
     if (cur && !cur.resolved) return { ok: false, reason: 'ett beslut i taget' };
-    const kind = choice.kind || (this._decisionPool().find(p => p.id === choice.id)?._kind) || 'dilemma';
+    const panel = this.cfg.gmPanel;       // spelledarpanelens urval (spec/config/gm-panel.js): utanför listan kan inget aktiveras från panelen
+    if (panel && !this.cfg.granskningTest && !panel.some(p => p.id === choice.id)) return { ok: false, reason: 'inte i spelledarpanelen' };   // (granskningTest = lokalt testläge, aldrig i drift)
+    const kind = choice.kind || panel?.find(p => p.id === choice.id)?.kind || (this._decisionPool().find(p => p.id === choice.id)?._kind) || 'dilemma';
     const res = this.openOradDecision({ id: choice.id, kind });
     if (res && res.ok) this.S.gmDecisionsUsed.push(choice.id);
     return res;
@@ -1056,7 +1059,8 @@ export class EcoLoco {
   // Välj (utan att öppna) ett ej-använt beslut ur de befintliga bankerna. Servern använder detta för
   // att slumpa och sedan sätta upp sitt röst-/pausflöde. SLUMPEN SKER BARA på GM:s aktiva handling.
   gmPickRandomDecision(rng = Math.random) {
-    const pool = this._decisionPool().filter(p => !this.S.gmDecisionsUsed.includes(p.id));
+    const alla = this.cfg.gmPanel ? this.cfg.gmPanel.map(p => ({ id: p.id, _kind: p.kind })) : this._decisionPool();   // panelens urval styr även slumpen
+    const pool = alla.filter(p => !this.S.gmDecisionsUsed.includes(p.id));
     if (!pool.length) return null;
     const pick = pool[Math.floor(rng() * pool.length)];
     return { id: pick.id, kind: pick._kind };

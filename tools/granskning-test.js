@@ -1,6 +1,6 @@
 // tools/granskning-test.js — RIKTAT test för de nya besluten under granskning (Klara 2026-12-07):
-// sex A/B-dilemman + två generella erbjudanden (miljöfond, klimatavtal). Verifierar:
-//   • granskningsposter DOLDA i aktivt spel (Flash-pool + GM), PÅ med cfg.granskningTest (true|'only')
+// sex A/B-dilemman + två generella erbjudanden (godkända 2026-12-16) (miljöfond, klimatavtal). Verifierar:
+//   • AKTIVA i Flash-poolen (Klara 2026-12-16), DOLDA för spelledaren (GM) i Mellan/Skola, PÅ med cfg.granskningTest (true|'only')
 //   • delade förstaplatser (richestShared/worstPolluterShared) → kostnaden delas, lagordningen avgör inte
 //   • man betalar det man har (golv 0) · "Förorenaren betalar" visas inte om ingen förorenat
 //   • miljöfonden: öhälsa +4 per JA, bara JA-lagen betalar · klimatavtalet: bara vid 4/4 JA
@@ -47,28 +47,35 @@ function erbjudande(e, id, votes, forceResolve = false) {
   return r;
 }
 
-console.log('1) Dolda i aktivt spel');
+console.log('1) Godkända 2026-12-16: aktiva i Flash; spelledarpanelen (Mellan/Skola) styrs av gm-panel.js, inte av granskningsflaggor');
 {
   const e = flash();
   const pool = e._decisionPool().map(p => p.id);
-  ok(pool.length === 8, `Flash-poolen är fortfarande exakt 8 (nu ${pool.length})`);
-  ok(![...NYA_D, ...NYA_E].some(id => pool.includes(id)), 'inga granskningsposter i Flash-poolen');
-  const mellan = new EcoLoco({ ...VARIANTS.mellan, seed: 1 }); mellan.start();
-  ok(!mellan._decisionPool().some(p => p.granskning), 'inga granskningsposter i Mellans GM-pool (slumpa beslut)');
-  mellan.setGm?.(true);
-  const r = mellan.gmOpenDecision({ id: 'stormflod', kind: 'dilemma' });
-  ok(!r.ok && /granskning/.test(r.reason || ''), `spelledaren kan inte öppna en granskningspost (${r.reason})`);
-  ok(DILEMMAS.filter(d => d.granskning).length === 6 && EVENTS.filter(x => x.granskning).length === 2, '6 dilemman + 2 erbjudanden märkta granskning');
+  ok(pool.length === 16, `Flash-poolen är de 8 tidigare + 8 nya = 16 (nu ${pool.length})`);
+  ok([...NYA_D, ...NYA_E].every(id => pool.includes(id)), 'alla nya beslut finns i Flash-poolen');
+  ok(DILEMMAS.filter(d => d.granskning).length === 0 && EVENTS.filter(x => x.granskning).length === 0, 'inga poster är längre märkta granskning (alla åtta godkända)');
+  const m2 = new EcoLoco({ ...VARIANTS.mellan, seed: 1 }); m2.start(); m2.getState().oh = 30;
+  ok(m2.gmOpenDecision({ id: 'stormflod', kind: 'dilemma' }).ok, 'panelen kan öppna stormflod (i panelen, eligible)');
+  for (const id of ['fororenaren_betalar', 'jarnvag']) {
+    const m = new EcoLoco({ ...VARIANTS.mellan, seed: 1 }); m.start();
+    ok(!m.gmOpenDecision({ id, kind: 'dilemma' }).ok, `${id} är Flash-only och kan inte aktiveras från spelledarpanelen`);
+  }
+  for (const id of ['miljofond', 'klimatavtal']) {
+    const m = new EcoLoco({ ...VARIANTS.mellan, seed: 1 }); m.start();
+    ok(!m.gmOpenDecision({ id, kind: 'event' }).ok, `${id} kan inte aktiveras från spelledarpanelen`);
+  }
 }
 
-console.log('2) Lokalt testläge (cfg.granskningTest)');
+console.log('2) Granskningsmekanismen finns kvar för framtida poster (cfg.granskningTest)');
 {
-  const t = flash({ granskningTest: true })._decisionPool().map(p => p.id);
-  ok(t.length === 16, `granskningTest=true → de 8 aktiva + 8 nya = 16 (nu ${t.length})`);
-  const o = flash({ granskningTest: 'only' })._decisionPool().map(p => p.id).sort();
-  ok(eq(o, [...NYA_D, ...NYA_E].sort()), `granskningTest='only' → bara de 8 nya`);
-  const m = new EcoLoco({ ...VARIANTS.mellan, seed: 1, granskningTest: true }); m.start();
-  ok(m.gmOpenDecision({ id: 'jarnvag', kind: 'dilemma' }).ok, 'i testläge kan spelledaren öppna en granskningspost');
+  ok(flash({ granskningTest: true })._decisionPool().length === 16, 'granskningTest=true ändrar inte poolen när inget är flaggat');
+  ok(flash({ granskningTest: 'only' })._decisionPool().length === 0, "granskningTest='only' → tom pool (inga flaggade poster)");
+  // temporär flagga på en post: dold för en variant utan egen pool-lista, aktiv i Flash (poolen namnger den)
+  const d = DILEMMAS.find(x => x.id === 'jarnvag'); d.granskning = true;
+  try {
+    ok(flash({ granskningTest: 'only' })._decisionPool().map(p => p.id).join() === 'jarnvag', "'only' ger bara den flaggade posten");
+    ok(flash()._decisionPool().some(p => p.id === 'jarnvag'), 'Flash (pool namnger posten) har den aktiv trots flaggan');
+  } finally { delete d.granskning; }
 }
 
 const T = () => flash({ granskningTest: true });
@@ -98,7 +105,7 @@ console.log('3) Turistboomen · Järnvägen · Vattenbristen · Övergivna indus
 console.log('4) Stormfloden — rikast = totalt kapital, delas vid lika, betala det man har');
 {
   let e = T(); lage(e, { pengar: [20, 20, 20, 30] }); dilemma(e, 'stormflod', 'A');
-  ok(eq(P(e), [20, 20, 20, 14]) && e.getState().oh === 52, `A: Örnen (rikast) −16, ö +12 (${P(e)})`);
+  ok(eq(P(e), [20, 20, 20, 14]) && e.getState().oh === 46, `A: Örnen (rikast) −16, ö +6 (${P(e)})`);
   e = T(); lage(e, { pengar: [10, 20, 20, 20], material: [40, 20, 20, 20] }); dilemma(e, 'stormflod', 'A');
   ok(eq(P(e), [0, 20, 20, 20]), `rikast räknas på pengar+material: Oxen (10+40) betalar det den har → 0 (${P(e)})`);
   e = T(); lage(e, { pengar: [30, 20, 20, 30] }); dilemma(e, 'stormflod', 'A');
@@ -106,9 +113,11 @@ console.log('4) Stormfloden — rikast = totalt kapital, delas vid lika, betala 
   e = T(); lage(e, { pengar: [30, 30, 30, 20] }); dilemma(e, 'stormflod', 'A');
   ok(eq(P(e), [25, 25, 25, 20]), `tre delar förstaplatsen → 16/3 ≈ 5 var (${P(e)})`);
   e = T(); lage(e); dilemma(e, 'stormflod', 'B');
-  ok(eq(P(e), [16, 16, 16, 16]) && e.getState().oh === 52, 'B: alla −4, ö +12');
-  e = T(); lage(e, { oh: 50 });
+  ok(eq(P(e), [16, 16, 16, 16]) && e.getState().oh === 46, 'B: alla −4, ö +6 (stormflod: samma öhälsa i båda alternativen)');
+  e = T(); lage(e, { oh: 45 });
   ok(!e.openOradDecision({ id: 'stormflod', kind: 'dilemma' }).ok, 'visas inte när öhälsan ≥ 45');
+  e = T(); lage(e, { oh: 44 });
+  ok(e.openOradDecision({ id: 'stormflod', kind: 'dilemma' }).ok, 'visas när öhälsan är 44 (< 45)');
 }
 
 console.log('5) Förorenaren betalar — mest miljöskada, delas vid lika, visas inte om ingen förorenat');

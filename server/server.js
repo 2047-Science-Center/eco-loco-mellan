@@ -27,7 +27,7 @@ import { lasSokvag, publikFil } from './publika-filer.js';
 import { buildSlutdel } from '../spec/slutdel.js';
 import { kroningData, kroningSteg, kroningLangd } from '../spec/kroning.js';
 import { buildEngineConfig, isValidVariant, VARIANT_IDS, phaseTimers, medSpelledare } from './variant-config.js';
-import { DILEMMAS } from '../spec/content/dilemmas.js';
+import { DILEMMAS, dilemmaById } from '../spec/content/dilemmas.js';
 import { GM_EVENTS } from '../spec/content/gm-events.js';
 import { execFile, spawn } from 'node:child_process';
 
@@ -395,9 +395,18 @@ function claimKinds() { return Object.fromEntries(TEAMS.map(id => [id, claims[id
 const GRANSKNING_TEST = process.env.ECO_GRANSKNING ? (process.env.ECO_GRANSKNING === 'only' ? 'only' : true) : false;
 if (GRANSKNING_TEST) console.log(`⚠ GRANSKNINGSLÄGE (${GRANSKNING_TEST}): dolda dilemman/erbjudanden är PÅ — endast för lokalt test`);
 const synlig = x => !x.granskning || GRANSKNING_TEST;
-const DILEMMA_KATALOG = DILEMMAS.filter(d => !d.flashOnly && synlig(d)).map(d => ({ id: d.id, namn: d.namn }));
+const LEGACY_DILEMMA_KATALOG = DILEMMAS.filter(d => !d.flashOnly && synlig(d)).map(d => ({ id: d.id, namn: d.namn }));
 const GM_KATALOG = GM_EVENTS.map(e => ({ id: e.id, namn: e.namn }));                              // 4 direkta GM-händelser
-const ROST_KATALOG = EVENTS.filter(e => e.typ === 'rost' && synlig(e)).map(e => ({ id: e.id, namn: e.rubrik })); // ja/nej-omröstningar (sponsrat m.fl.)
+const LEGACY_ROST_KATALOG = EVENTS.filter(e => e.typ === 'rost' && synlig(e)).map(e => ({ id: e.id, namn: e.rubrik })); // ja/nej-omröstningar (sponsrat m.fl.)
+// SPELLEDARPANELENS KATALOGER (Klara 2026-12-16): har varianten cfg.gmPanel (spec/config/gm-panel.js) byggs BÅDA katalogerna ur den listan
+// (exakt åtta, i listans ordning) — annars (Flash) gäller de gamla filtren ovan. Beräknas per meddelande: följer vald/pågående variant.
+function panelKataloger(cfg) {
+  const p = cfg && cfg.gmPanel;
+  if (!p) return { dilemma: LEGACY_DILEMMA_KATALOG, rost: LEGACY_ROST_KATALOG };
+  const namn = (kind, id) => kind === 'event' ? EVENTS.find(e => e.id === id)?.rubrik : dilemmaById(id)?.namn;
+  const lista = kind => p.filter(x => x.kind === kind && namn(kind, x.id)).map(x => ({ id: x.id, namn: namn(kind, x.id) }));
+  return { dilemma: lista('dilemma'), rost: lista('event') };
+}
 // Motor-config + granskningsflaggan (bara när servern startats i testläge).
 const engineCfg = () => ({ ...buildEngineConfig(manifest.config || {}, selectedVariant), ...(GRANSKNING_TEST ? { granskningTest: GRANSKNING_TEST } : {}) });
 // DOLD omröstning (erbjudande med dold:true): skicka bara ATT ett lag röstat (null), inte VAD, tills
@@ -415,7 +424,7 @@ function variantInfo() { return { selected: selectedVariant, running: runningVar
 // Lobby-config: även utan igångsatt parti ska varje send() bära en GILTIG config (vald variants),
 // annars blir reader.cfg = undefined i klienten och init-koden (E().cfg.rounds) kastar → döda knappar.
 function lobbyCfg() { return engineCfg(); }
-function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, rostAuto, rostAutoOverride, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
+function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, rostAuto, rostAutoOverride, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: panelKataloger(engine.cfg).dilemma, gmKatalog: GM_KATALOG, rostKatalog: panelKataloger(engine.cfg).rost } : null })); }
 function broadcast(obj) { for (const ws of wss.clients) send(ws, obj); }
 function lobbyMsg() {
   return { type: 'lobby', started, spelledare: gmMode, rostAuto: rostAutoFor(selectedVariant), rostAutoOverride,   // rostAuto = så panelen kan spegla röst-reglaget redan i lobbyn (variantens default, eller spelledarens override) · rostAutoOverride = null/true/false så panelen vet om det är tvingat · spelledare på → klienterna gömmer STARTA · gm → pultens reglage
@@ -1135,11 +1144,21 @@ function forceResolve() {
   mockOpponentsAct(engine, humanIds());
   engine.endRound();
 }
-// Mellan/Skola: bokslutet hör till byggtiden (byggtimern går); AVSLUTA ÅR i glappet före den sparas till startTimer(). Utan spärren löstes ett helt år tyst om sista
-// skärmen tappade kontakten, eller alla tryckte AVSLUTA, mitt i örådet. Flash (dilemman) är oförändrad.
-function utanforByggtiden() { return engine?._decisionSystem === 'politics' && !timerInt; }
+// UTANFÖR BYGGTIDEN (2026-12-16): prisutdelning, Ö-råd/dilemma och tiden mellan år har ingen byggtimer. Där får varken KLAR-tryck
+// eller anslutningsbyten utlösa ett årsslut — annars körs engine.endRound() mitt i ett pågående Ö-råd och ett helt spelår hoppas över
+// (Flash: dilemma; Mellan/Skola: politik). Samma namn/syfte som hjälpfunktionen på politik/orad (bea276b) — denna version täcker BÅDA
+// beslutssystemen; vid integration väljs den här (den innehåller politik-villkoret oförändrat).
+function utanforByggtiden() {
+  if (!engine) return false;
+  const sys = engine._decisionSystem;
+  if (sys === 'dilemma') return !!((dilemma && !dilemma.buildPhase) || cer || !timerInt);
+  if (sys === 'politics') return !timerInt;
+  return false;
+}
 function maybeResolve() {
-  if (paused || resolvingNow || !started || !engine || utanforByggtiden()) return;
+  if (paused || resolvingNow || !started || !engine) return;
+  if (utanforByggtiden()) return;                          // prisutdelning/Ö-råd/mellan år: inget årsslut
+  if (dilemma) return;                                     // spelledarens dilemma pågår/visar resultat → endBuildDilemma kör maybeResolve när det är klart
   const p = engine.getState().proposal;
   if (p && !p.resolved) return;                            // röstning pågår
   if (liveHumanIds().every(id => klar.has(id))) { stopTimer(); forceResolve(); }
@@ -1258,6 +1277,9 @@ function gmCueAv() {                                  // omstart/nytt parti mitt
 }
 function startGmDecision(choice) {
   if (!engine || nollT || phase !== 'spel' || resolvingNow || engine.getState().over || engine.getState().finalOrad) return false;
+  // FASVALIDERING (2026-12-16): ett spelledardilemma får bara starta i byggfasen — inte under pågående Ö-råd (politik/dilemma),
+  // prisutdelning eller mellan år (ingen byggtimer). Avvisas HÄR, före motorn → dilemmat förbrukas inte och inget tillstånd ändras.
+  if (!started || politics || dilemma || cer || !timerInt) { console.warn(`[spel] beslut '${choice?.id}' avvisat: fel spelfas (${politics ? 'Ö-råd' : dilemma ? 'dilemma pågår' : cer ? 'prisutdelning' : !timerInt ? 'ingen byggfas' : 'ej startat'})`); return false; }
   const cur = engine.getState().proposal;
   if (cur && !cur.resolved) return false;            // ett beslut i taget
   gmCueAv(); gmCueKo = [];                           // håll beslutets ljus/ljud tills svepet är klart (gmCueStart)
@@ -1279,6 +1301,7 @@ function endBuildDilemma() {                          // dilemmat avgjort → å
   // Återuppta BARA om spelledaren inte också pausat manuellt — annars stannar spelet pausat.
   broadcastPause();
   // Byggtimern (timerInt) tickar vidare av sig själv när autoPaused släppts (den stoppades aldrig).
+  if (klar.size) maybeResolve();   // KLAR-tryck som gjordes under dilemmat (och väntade) får nu avsluta året
 }
 
 // `politics` = rådets hela serverläge (null = inget politiskt råd). Skickas aldrig som helhet till någon skärm.

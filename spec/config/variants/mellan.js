@@ -8,6 +8,7 @@
 
 import { DELAD_BALANS_MELLAN_SKOLA } from '../shared-balance.js';
 import { DELAD_POLITIK_MELLAN_SKOLA, DELADE_ORADSTIDER_MELLAN_SKOLA } from '../shared-politics.js';
+import { GM_PANEL } from '../gm-panel.js';
 
 export default {
   id: 'mellan',
@@ -42,6 +43,9 @@ export default {
     proposals: 'all',
     dilemmas: 'gm',                   // dilemman återanvänds som spelledarstyrda händelser
   },
+
+  // Spelledarpanelens urval av dilemman/erbjudanden (exakt åtta) — se spec/config/gm-panel.js.
+  gmPanel: GM_PANEL,
 
   // ── Onboarding-standard ──
   mode: 'tutorial',          // dagens Mellan-standard

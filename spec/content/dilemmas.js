@@ -3,18 +3,17 @@
 // Delar effektsystemet (spec/effects.js) och urvalet (spec/systems/proposal-selector.js) med
 // politikbanken, men har egen interaktionsform (A/B-omröstning).
 //
-// ⚠ PRELIMINÄRT INNEHÅLL (alla fyra, `preliminary: true`): skapade för att verifiera arkitekturen,
-// balansvärden är preliminära. Gås igenom i den kommande INNEHÅLLSGRANSKNINGEN. OBS: `koncernerbjudande`
-// överlappar TEMATISKT den befintliga 'rost'-händelsen `sponsrat` (events.js) — granskningen avgör om
-// det ska behållas, tas bort eller slås ihop. Det ursprungliga erbjudande-beslutet ÄR `sponsrat` och
-// ligger kvar i events.js (individuell ja/nej); det dubbleras inte här.
+// ⚠ PRELIMINÄRT INNEHÅLL (`preliminary: true`): balansvärden är preliminära. Det ursprungliga erbjudande-beslutet
+// ÄR `sponsrat` (events.js, individuell ja/nej). Det kollektiva dilemmat `koncernerbjudande` överlappade det
+// och är BORTTAGET (Klara 2026-12-16); `assets/dilemma/koncernerbjudande.png` behålls (används av sponsrat-rutan).
 //
 // Samma dilemma-definition återanvänds i två sammanhang (INTE två kopior):
 //   • Flash: automatiskt under Ö-rådet (decisionSystem:'dilemma'). FLASHS AKTIVA POOL är EXPLICIT listad
-//     i spec/config/variants/flash.js (dilemma.pool) — exakt 8 beslut. Motorn filtrerar _decisionPool()
-//     mot den listan, så koncernerbjudande (nedan) är UTE ur Flash men kvar i banken för GM.
-//   • Mellan/Skola: som spelledarstyrd händelse (GM anropar openDilemma(id)). GM-katalogen byggs i
-//     server.js av dilemman som INTE är flashOnly → de fyra Flash-only-dilemman nedan syns aldrig i GM.
+//     i spec/config/variants/flash.js (dilemma.pool) — 16 beslut (13 A/B + 3 JA/NEJ). Motorn filtrerar
+//     _decisionPool() mot den listan.
+//   • Mellan/Skola: som spelledarstyrd händelse (GM anropar openDilemma(id)). SPELLEDARPANELENS urval (exakt åtta)
+//     styrs av config: spec/config/gm-panel.js (importeras av mellan.js, skola.js, motorn, servern och panelen) —
+//     INTE av flaggorna här. `flashOnly` är en extra spärr för poster som aldrig ska visas i någon panel.
 //
 // Fält:
 //   id          stabilt ID. ÄNDRA ALDRIG.
@@ -23,29 +22,15 @@
 //   tags        beskrivande etiketter (flera möjliga).
 //   eligibility presentationsvillkor (samma schema som politik: {} / {always} / {ohBelow} / {notLastRound}).
 //   flashOnly   true → beslutet hör BARA till Flash (hålls ur GM-katalogen i Mellan/Skola). Utelämnat = bankgemensamt.
-//   granskning  true → DOLT i aktivt spel (Flash-pool + GM) tills godkänt. Lokalt test: ECO_GRANSKNING=1|only.
+//   granskning  true → DOLT i aktivt spel (GM; Flash bara om posten står i variantens pool) tills godkänt. Lokalt test: ECO_GRANSKNING=1|only.
 //   bild        valfri bild-nyckel.
 //   alternativ  { A:{namn, effects}, B:{namn, effects} } — effekter per väg (se spec/effects.js).
 
 export const DILEMMAS = [
   { preliminary: true,
-    id: 'koncernerbjudande', namn: 'Ett erbjudande ni knappast kan tacka nej till',
-    text: 'En koncern vill investera stort i ön — mot att ni blundar för lite smuts.',
-    category: 'erbjudande', tags: ['economy'], eligibility: {}, bild: 'assets/dilemma/koncernerbjudande.png',
-    alternativ: {
-      A: { namn: 'Ta pengarna', effects: [
-        { type: 'resource', target: 'all', currency: 'pengar', amount: 15, op: 'add' },
-        { type: 'ohalsa', value: -6, when: 'immediate' },
-      ] },
-      B: { namn: 'Tacka nej', effects: [
-        { type: 'ohalsa', value: 2, when: 'immediate' },
-      ] },
-    },
-  },
-  { preliminary: true,
     id: 'algblomning', namn: 'Algblomningen sprider sig',
     text: 'Vattnet grumlas av giftiga alger. Sanera tillsammans nu, eller hoppas att det driver bort?',
-    category: 'kris', tags: ['environment', 'crisis'], eligibility: { ohBelow: 45 }, bild: 'assets/dilemma/algblomning.png',
+    category: 'kris', tags: ['environment', 'crisis'], eligibility: { ohBelow: 55 }, bild: 'assets/dilemma/algblomning.png',   // under 55 i alla versioner (Klara 2026-12-17; var 45 — ön startar på 50)
     alternativ: {
       A: { namn: 'Sanera gemensamt', effects: [
         { type: 'resource', target: 'all', currency: 'pengar', amount: 6, op: 'sub', floor: 0 },
@@ -88,8 +73,8 @@ export const DILEMMAS = [
 
   // ── FLASH-ONLY (2026-11-19): nya dilemman ENBART för Flashs beslutspool (flash.js dilemma.pool).
   // `flashOnly: true` håller dem UTE ur GM-katalogen i Mellan/Skola (server bygger den av !flashOnly).
-  // Koncernerbjudandet togs ur Flashs pool (överlappade sponsrat) men ligger kvar ovan för GM-bruk. ──
-  { preliminary: true, flashOnly: true,
+  // (Koncernerbjudandet är borttaget 2026-12-16.) ──
+  { preliminary: true,
     id: 'urskog', namn: 'Den sista urskogen',
     text: 'En orörd urskog har upptäckts på ön. Skogen innehåller värdefullt virke, men en avverkning skulle skada naturen.',
     category: 'mojlighet', tags: ['economy'], eligibility: {}, bild: 'assets/dilemma/urskog.png',
@@ -124,16 +109,14 @@ export const DILEMMAS = [
     id: 'leveransstopp_flash', namn: 'Leveransstopp',
     text: 'En viktig transportled har blockerats. Ska ön prioritera leveranser av byggmaterial eller ekonomiska resurser?',
     // Tema lånat från GM-händelsen Leveransstopp (gm-events.js) — den definitionen är OFÖRÄNDRAD.
-    // Sektorval: båda vägarna har SAMMA miljökostnad (−5), bara olika mottagarsektor.
+    // Sektorval: bara olika mottagarsektor. Ingen direkt öhälsoeffekt (Klara 2026-12-17; var −5 i båda tidigare).
     category: 'konflikt', tags: ['economy'], eligibility: {}, bild: 'assets/dilemma/leveransstopp_flash.png',
     alternativ: {
       A: { namn: 'Prioritera material', effects: [
         { type: 'resource', target: 'sectorMaterial', currency: 'material', amount: 10, op: 'add' },
-        { type: 'ohalsa', value: -5, when: 'immediate' },
       ] },
       B: { namn: 'Prioritera ekonomin', effects: [
         { type: 'resource', target: 'sectorPengar', currency: 'pengar', amount: 10, op: 'add' },
-        { type: 'ohalsa', value: -5, when: 'immediate' },
       ] },
     },
   },
@@ -153,11 +136,12 @@ export const DILEMMAS = [
     },
   },
 
-  // ── UNDER GRANSKNING (2026-12-07, Klara): sex nya kollektiva dilemman. `granskning: true` → DOLDA i
-  // aktivt spel (Flash-pool + spelledarpanel) tills godkända; lokalt test via ECO_GRANSKNING=1|only.
+  // ── GODKÄNDA 2026-12-16 (Klara): sex nya kollektiva dilemman (granskningsflaggan borttagen). Flash använder alla;
+  // spelledarpanelen visar bara de som står i spec/config/gm-panel.js (turistboom, vattenbrist, stormflod). Granskningsmekanismen
+  // (`granskning: true`, ECO_GRANSKNING) finns kvar för framtida nya poster.
   // Balansvärden preliminära — justeras bara efter genomgång med Klara. Kostnader: golv 0 (man betalar
   // det man har). Rikast = totalt kapital. Lika förstaplats → kostnaden delas (…Shared + shared:true). ──
-  { preliminary: true, granskning: true,
+  { preliminary: true,
     id: 'turistboom', namn: 'Turistboomen',
     text: 'Turisterna strömmar till ön! Ska ni bygga stora lyxhotell eller satsa på naturvänlig turism?',
     category: 'mojlighet', tags: ['economy'], eligibility: {}, bild: 'assets/dilemma/turistboom.png',
@@ -172,23 +156,23 @@ export const DILEMMAS = [
       ] },
     },
   },
-  { preliminary: true, granskning: true,
+  { preliminary: true,
     id: 'stormflod', namn: 'Stormfloden',
     text: 'En kraftig storm har översvämmat öns kust. Skyddsvallar måste byggas – men vem ska betala?',
-    // Samma totalkostnad (16) och miljönytta (+12) i A och B — dilemmat handlar om rättvis fördelning.
+    // Samma totalkostnad (16) och miljönytta (+6) i A och B — dilemmat handlar om rättvis fördelning.
     category: 'kris', tags: ['environment', 'crisis'], eligibility: { ohBelow: 45 }, bild: 'assets/dilemma/stormflod.png',
     alternativ: {
       A: { namn: 'Låt det rikaste företaget betala', effects: [
         { type: 'resource', target: 'richestShared', currency: 'pengar', amount: 16, op: 'sub', floor: 0, shared: true },
-        { type: 'ohalsa', value: 12, when: 'immediate' },
+        { type: 'ohalsa', value: 6, when: 'immediate' },
       ] },
       B: { namn: 'Dela på kostnaden', effects: [
         { type: 'resource', target: 'all', currency: 'pengar', amount: 4, op: 'sub', floor: 0 },
-        { type: 'ohalsa', value: 12, when: 'immediate' },
+        { type: 'ohalsa', value: 6, when: 'immediate' },
       ] },
     },
   },
-  { preliminary: true, granskning: true,
+  { preliminary: true, flashOnly: true,
     id: 'fororenaren_betalar', namn: 'Förorenaren betalar',
     text: 'Föroreningar har upptäckts i öns vattendrag. Ska den största förorenaren betala för saneringen eller ska alla bidra?',
     // Samma totalkostnad (12) och miljönytta (+8). Visas bara om något företag har förorenat (anyPolluted).
@@ -204,7 +188,7 @@ export const DILEMMAS = [
       ] },
     },
   },
-  { preliminary: true, granskning: true,
+  { preliminary: true, flashOnly: true,
     id: 'jarnvag', namn: 'Den nya järnvägen',
     text: 'En ny järnväg ska förbättra öns transporter. Den billigaste vägen går genom ett värdefullt naturområde.',
     category: 'konflikt', tags: ['economy', 'environment'], eligibility: {}, bild: 'assets/dilemma/jarnvag.png',
@@ -219,7 +203,7 @@ export const DILEMMAS = [
       ] },
     },
   },
-  { preliminary: true, granskning: true,
+  { preliminary: true,
     id: 'vattenbrist', namn: 'Vattenbristen',
     text: 'Efter en lång torka håller öns vatten på att ta slut. Vilka verksamheter ska prioriteras?',
     // Sektorkonflikt: samma miljökostnad (−4) i båda vägarna. Visas oavsett öhälsa (Klara 2026-12-07).
@@ -235,7 +219,7 @@ export const DILEMMAS = [
       ] },
     },
   },
-  { preliminary: true, granskning: true,
+  { preliminary: true,
     id: 'overgiven_industri', namn: 'Den övergivna industrin',
     text: 'Ett gammalt industriområde står övergivet. Ska ni återvinna byggnadsmaterialet eller återställa området till natur?',
     // Båda vägarna är positiva för miljön — målkonflikt cirkulär ekonomi vs naturrestaurering.

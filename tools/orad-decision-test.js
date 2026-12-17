@@ -76,8 +76,8 @@ console.log('5) Undvik samma beslut två år i rad (perRound 1)');
 
 console.log('6) Tillåt upprepning om inget annat giltigt alternativ finns');
 {
-  // Taggfilter 'crisis' → bara algblomning matchar (enda crisis-taggade). Enda giltiga → måste upprepas.
-  const e = new EcoLoco({ seed: 1, decisionSystem: 'dilemma', dilemma: { perRound: 1, selection: { tags: ['crisis'] } } });
+  // Pool algblomning+oljefynd + taggfilter 'crisis' → bara algblomning matchar. Enda giltiga → måste upprepas.
+  const e = new EcoLoco({ seed: 1, decisionSystem: 'dilemma', dilemma: { perRound: 1, pool: ['algblomning', 'oljefynd'], selection: { tags: ['crisis'] } } });
   e.cfg.ohStart = 10; e.start();
   const a = e.getState().decisionChoices[0]?.id;
   e.getState().round++; e._rollRoundDecisions();

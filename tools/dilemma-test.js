@@ -30,40 +30,40 @@ console.log('1) Bank-sanity');
   ok(DILEMMAS.every(d => Array.isArray(d.alternativ.A.effects) && Array.isArray(d.alternativ.B.effects)), 'A/B har effektlistor');
 }
 
-console.log('2) Utfall A verkställer A-effekterna (koncernerbjudande: alla +15 pengar, ö −6)');
+console.log('2) Utfall A verkställer A-effekterna (turistboom A: Tundra+Stad +10 pengar, ö −6)');
 {
   const e = new EcoLoco(); e.start();
-  const oh0 = e.getState().oh, p0 = e.team('aker').pengar;
-  const { events, S } = runDilemma(e, 'koncernerbjudande', ['A', 'A', 'A', 'B']);   // 3 A → A vinner
+  const oh0 = e.getState().oh, p0 = e.team('tundra').pengar, a0 = e.team('aker').pengar;
+  const { events, S } = runDilemma(e, 'turistboom', ['A', 'A', 'A', 'B']);   // 3 A → A vinner
   ok(S.proposal.outcome === 'A', 'utfall A (3 mot 1)');
-  ok(e.team('aker').pengar === p0 + 15, 'alla lag +15 pengar');
+  ok(e.team('tundra').pengar === p0 + 10 && e.team('stad').pengar >= 10 && e.team('aker').pengar === a0, 'pengar-sektorn +10, material-sektorn oförändrad');
   ok(S.oh === oh0 - 6, 'öhälsa −6');
   ok(events.some(x => x.ev === 'dilemmaResolved' && x.payload.outcome === 'A'), 'dilemmaResolved med outcome A');
 }
 
-console.log('3) Utfall B verkställer B-effekterna (koncernerbjudande B: ö +2, inga pengar)');
+console.log('3) Utfall B verkställer B-effekterna (turistboom B: alla +4 pengar, ö +2)');
 {
   const e = new EcoLoco(); e.start();
   const oh0 = e.getState().oh, p0 = e.team('aker').pengar;
-  const { S } = runDilemma(e, 'koncernerbjudande', ['B', 'B', 'B', 'A']);   // 3 B → B vinner
+  const { S } = runDilemma(e, 'turistboom', ['B', 'B', 'B', 'A']);   // 3 B → B vinner
   ok(S.proposal.outcome === 'B', 'utfall B');
-  ok(e.team('aker').pengar === p0, 'inga pengar ändrade (B saknar resurs-effekt)');
+  ok(e.team('aker').pengar === p0 + 4, 'alla +4 pengar');
   ok(S.oh === oh0 + 2, 'öhälsa +2');
 }
 
 console.log('4) Oavgjort 2–2 → A vinner (preliminär regel)');
 {
   const e = new EcoLoco(); e.start();
-  const { S } = runDilemma(e, 'koncernerbjudande', ['A', 'A', 'B', 'B']);
+  const { S } = runDilemma(e, 'turistboom', ['A', 'A', 'B', 'B']);
   ok(S.proposal.outcome === 'A', '2–2 → A');
 }
 
-console.log('5) Eligibility styr dilemma-urvalet (algblomning: ohBelow 45)');
+console.log('5) Eligibility styr dilemma-urvalet (algblomning: ohBelow 55)');
 {
   const ids = S => S.decisionChoices.map(c => c.id);   // decisionChoices = [{id, kind}]
-  const hi = new EcoLoco({ seed: 1, decisionSystem: 'dilemma', dilemma: { perRound: 10 } }); hi.cfg.ohStart = 50; hi.start();
+  const hi = new EcoLoco({ seed: 1, decisionSystem: 'dilemma', dilemma: { perRound: 10 } }); hi.cfg.ohStart = 60; hi.start();
   const lo = new EcoLoco({ seed: 1, decisionSystem: 'dilemma', dilemma: { perRound: 10 } }); lo.cfg.ohStart = 30; lo.start();
-  ok(!ids(hi.getState()).includes('algblomning'), 'öhälsa 50 → algblomning UTE');
+  ok(!ids(hi.getState()).includes('algblomning'), 'öhälsa 60 → algblomning UTE');
   ok(ids(lo.getState()).includes('algblomning'), 'öhälsa 30 → algblomning INNE');
 }
 
@@ -71,7 +71,7 @@ console.log('6) Samma dilemma via Ö-råd (auto-urval) OCH som GM-händelse → 
 {
   // Ö-råd-väg: plocka ett A/B-DILEMMA (kind='dilemma') ur beslutspoolen (som kan innehålla rost-händelser).
   const oracl = new EcoLoco({ seed: 5, decisionSystem: 'dilemma' }); oracl.start();
-  const picked = oracl.getState().decisionChoices.find(c => c.kind === 'dilemma')?.id || 'koncernerbjudande';
+  const picked = oracl.getState().decisionChoices.find(c => c.kind === 'dilemma')?.id || 'turistboom';
   ok(oracl._decisionSystem === 'dilemma', 'Ö-råd: decisionSystem=dilemma');
   const rA = runDilemma(oracl, picked, ['A', 'A', 'A', 'B']);
   // GM-väg: vanlig politik-motor (default) men GM aktiverar SAMMA dilemma-id direkt.
@@ -95,7 +95,7 @@ console.log('8) openDilemma: okänt id / dubbelöppning avvisas');
 {
   const e = new EcoLoco(); e.start();
   ok(e.openDilemma('finns-inte').ok === false, 'okänt dilemma avvisas');
-  ok(e.openDilemma('koncernerbjudande').ok === true, 'giltigt dilemma öppnas');
+  ok(e.openDilemma('turistboom').ok === true, 'giltigt dilemma öppnas');
   ok(e.openDilemma('oljefynd').ok === false, 'andra dilemmat avvisas medan ett är öppet');
 }
 

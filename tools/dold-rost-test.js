@@ -43,12 +43,12 @@ async function kor(port, granskning) {
 }
 
 try {
-  console.log('1) Utan testflagga: granskningsposten går inte att öppna');
+  console.log('1) Utan testflagga: miljöfonden (ej i spelledarpanelen) går inte att öppna');
   {
     const r = await kor(8793, false);
-    ok(!r.oppnad, 'miljöfonden öppnades INTE (dold i aktivt spel)');
+    ok(!r.oppnad, 'miljöfonden öppnades INTE (inte i spelledarpanelen)');
     const st = [...r.msgs].reverse().find(m => m.state)?.state;
-    ok(st && !st.rostKatalog.some(x => x.id === 'miljofond') && !st.dilemmaKatalog.some(x => x.id === 'stormflod'), 'katalogerna saknar granskningsposterna');
+    ok(st && !st.rostKatalog.some(x => x.id === 'miljofond') && st.rostKatalog.length === 1 && st.dilemmaKatalog.length === 7 && !st.dilemmaKatalog.some(x => x.id === 'jarnvag' || x.id === 'koncernerbjudande'), 'panelens kataloger = de åtta (7 A/B + sponsrat), utan Flash-only-poster');
     r.ws.close(); r.srv.kill('SIGKILL'); await delay(300);
   }
 
