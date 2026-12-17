@@ -592,14 +592,14 @@
    "rader": [
     {
      "ar": 1,
-     "beslut": "naturreservat_flash",
-     "utfall": "A",
-     "oh": 62,
+     "beslut": "miljofond",
+     "utfall": "beslut",
+     "oh": 66,
      "pengar": [
-      35,
-      35,
-      35,
-      35
+      30,
+      30,
+      30,
+      30
      ],
      "material": [
       35,
@@ -610,14 +610,14 @@
     },
     {
      "ar": 2,
-     "beslut": "fororenaren_betalar",
+     "beslut": "bra_skord_flash",
      "utfall": "B",
-     "oh": 58,
+     "oh": 64,
      "pengar": [
-      24,
-      24,
-      33,
-      33
+      22,
+      22,
+      31,
+      31
      ],
      "material": [
       36,
@@ -630,12 +630,12 @@
      "ar": 3,
      "beslut": "vattenbrist",
      "utfall": "A",
-     "oh": 42,
+     "oh": 48,
      "pengar": [
-      16,
-      16,
-      41,
-      41
+      14,
+      14,
+      39,
+      39
      ],
      "material": [
       54,
@@ -646,14 +646,14 @@
     },
     {
      "ar": 4,
-     "beslut": "jarnvag",
+     "beslut": "fororenaren_betalar",
      "utfall": "B",
-     "oh": 36,
+     "oh": 44,
      "pengar": [
-      4,
-      4,
-      52,
-      52
+      3,
+      3,
+      51,
+      51
      ],
      "material": [
       69,
@@ -665,7 +665,7 @@
    ],
    "slut": {
     "over": true,
-    "oh": 30,
+    "oh": 38,
     "ar": 4
    }
   },
@@ -756,14 +756,14 @@
    "rader": [
     {
      "ar": 1,
-     "beslut": "miljofond",
-     "utfall": "beslut",
-     "oh": 66,
+     "beslut": "markkonflikt",
+     "utfall": "A",
+     "oh": 45,
      "pengar": [
-      30,
-      30,
-      30,
-      30
+      45,
+      35,
+      35,
+      35
      ],
      "material": [
       35,
@@ -774,14 +774,14 @@
     },
     {
      "ar": 2,
-     "beslut": "klimatavtal",
-     "utfall": "beslut",
-     "oh": 54,
+     "beslut": "jarnvag",
+     "utfall": "B",
+     "oh": 39,
      "pengar": [
-      22,
-      22,
-      31,
-      31
+      33,
+      23,
+      32,
+      32
      ],
      "material": [
       36,
@@ -794,12 +794,12 @@
      "ar": 3,
      "beslut": "oljefynd",
      "utfall": "A",
-     "oh": 34,
+     "oh": 19,
      "pengar": [
-      14,
-      14,
-      51,
-      51
+      25,
+      15,
+      52,
+      52
      ],
      "material": [
       44,
@@ -812,12 +812,12 @@
      "ar": 4,
      "beslut": "urskog",
      "utfall": "B",
-     "oh": 26,
+     "oh": 11,
      "pengar": [
-      6,
-      6,
-      66,
-      66
+      17,
+      7,
+      67,
+      67
      ],
      "material": [
       59,
@@ -829,7 +829,7 @@
    ],
    "slut": {
     "over": true,
-    "oh": 20,
+    "oh": 2,
     "ar": 4
    }
   }

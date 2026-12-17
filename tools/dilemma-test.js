@@ -58,12 +58,12 @@ console.log('4) Oavgjort 2–2 → A vinner (preliminär regel)');
   ok(S.proposal.outcome === 'A', '2–2 → A');
 }
 
-console.log('5) Eligibility styr dilemma-urvalet (algblomning: ohBelow 45)');
+console.log('5) Eligibility styr dilemma-urvalet (algblomning: ohBelow 55)');
 {
   const ids = S => S.decisionChoices.map(c => c.id);   // decisionChoices = [{id, kind}]
-  const hi = new EcoLoco({ seed: 1, decisionSystem: 'dilemma', dilemma: { perRound: 10 } }); hi.cfg.ohStart = 50; hi.start();
+  const hi = new EcoLoco({ seed: 1, decisionSystem: 'dilemma', dilemma: { perRound: 10 } }); hi.cfg.ohStart = 60; hi.start();
   const lo = new EcoLoco({ seed: 1, decisionSystem: 'dilemma', dilemma: { perRound: 10 } }); lo.cfg.ohStart = 30; lo.start();
-  ok(!ids(hi.getState()).includes('algblomning'), 'öhälsa 50 → algblomning UTE');
+  ok(!ids(hi.getState()).includes('algblomning'), 'öhälsa 60 → algblomning UTE');
   ok(ids(lo.getState()).includes('algblomning'), 'öhälsa 30 → algblomning INNE');
 }
 

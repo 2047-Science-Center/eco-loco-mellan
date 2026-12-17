@@ -30,7 +30,7 @@ export const DILEMMAS = [
   { preliminary: true,
     id: 'algblomning', namn: 'Algblomningen sprider sig',
     text: 'Vattnet grumlas av giftiga alger. Sanera tillsammans nu, eller hoppas att det driver bort?',
-    category: 'kris', tags: ['environment', 'crisis'], eligibility: { ohBelow: 45 }, bild: 'assets/dilemma/algblomning.png',
+    category: 'kris', tags: ['environment', 'crisis'], eligibility: { ohBelow: 55 }, bild: 'assets/dilemma/algblomning.png',   // under 55 i alla versioner (Klara 2026-12-17; var 45 — ön startar på 50)
     alternativ: {
       A: { namn: 'Sanera gemensamt', effects: [
         { type: 'resource', target: 'all', currency: 'pengar', amount: 6, op: 'sub', floor: 0 },
@@ -160,7 +160,7 @@ export const DILEMMAS = [
     id: 'stormflod', namn: 'Stormfloden',
     text: 'En kraftig storm har översvämmat öns kust. Skyddsvallar måste byggas – men vem ska betala?',
     // Samma totalkostnad (16) och miljönytta (+6) i A och B — dilemmat handlar om rättvis fördelning.
-    category: 'kris', tags: ['environment', 'crisis'], eligibility: { ohBelow: 55 }, bild: 'assets/dilemma/stormflod.png',   // under 55 i alla versioner (Klara 2026-12-17; var 45 — ön startar på 50)
+    category: 'kris', tags: ['environment', 'crisis'], eligibility: { ohBelow: 45 }, bild: 'assets/dilemma/stormflod.png',
     alternativ: {
       A: { namn: 'Låt det rikaste företaget betala', effects: [
         { type: 'resource', target: 'richestShared', currency: 'pengar', amount: 16, op: 'sub', floor: 0, shared: true },

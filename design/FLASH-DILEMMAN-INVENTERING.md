@@ -116,7 +116,7 @@ någon balansering.*
 - **Ändrade effekter** (gäller i alla versioner):
   - `stormflod`: öhälsa **+6** i båda alternativen (var +12). Villkor (öhälsa < 45), betalning, rikaste-regeln och delad förstaplats oförändrade.
   - `leveransstopp_flash` (A/B-dilemmat; den direkta spelledarhändelsen Leveransstopp är OFÖRÄNDRAD): **bara miljöeffekten borttagen** (Klara 2026-12-17) — A Åker+Skog +10 material, B Tundra+Stad +10 pengar, ingen direkt öhälsoeffekt (var −5 i båda). Text och alternativnamn som tidigare.
-  - `stormflod`: villkoret ändrat till öhälsa **under 55** i alla versioner (Klara 2026-12-17; var 45, ön startar på 50). Algblomning kvar på under 45.
+  - `algblomning`: villkoret ändrat till öhälsa **under 55** i alla versioner (Klara 2026-12-17; var 45, ön startar på 50). Stormfloden kvar på under 45 (en tidigare anteckning samma dag gav den 55 av misstag och backades).
   - Övriga dilemmans effekter oförändrade.
 - **Tekniska felrättningar:** (1) KLAR/anslutningsbyten kunde köra `endRound()` under prisutdelning/Ö-råd → ett helt spelår hoppades över; (2) servern validerade inte fas för spelledardilemman. Se `tools/flash-dilemma-ar-test.js`, `tools/gm-dilemma-fas-test.js`.
 - **Tester:** `tools/golden-flash-dilemman-test.js` (+ `tools/golden/flash-dilemman-baseline.json`) spelar varje Flash-beslut med varje utfall och tre seedade partier. Äldre inventeringstext ovan är historik (koncernerbjudandet i 6.1 är numera borttaget).

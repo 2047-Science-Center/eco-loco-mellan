@@ -64,16 +64,16 @@ console.log('3) Urval: ett beslut/år, fyra OLIKA per parti, villkor respekteras
 {
   let fourDistinct = true, noNatLast = true, noAlgAtStart = true;
   for (let seed = 1; seed <= 80; seed++) {
-    const e = flashEngine(seed); e.start();
+    const e = flashEngine(seed); e.cfg.ohStart = 60; e.start();                       // öh 60 ≥ 55 → algblomning ej eligible år 1
     const picks = [e.getState().decisionChoices[0]?.id];   // år 1 (round 1)
     for (let y = 0; y < 3; y++) { buildYear(e); picks.push(e.getState().decisionChoices[0]?.id); }   // år 2,3,4
     if (new Set(picks).size !== 4) fourDistinct = false;
     if (picks[3] === 'naturreservat_flash') noNatLast = false;        // round 4 = sista året
-    if (picks[0] === 'algblomning') noAlgAtStart = false;            // round 1: öh=50 ≥ 45 → ej eligible
+    if (picks[0] === 'algblomning') noAlgAtStart = false;            // round 1: öh=60 ≥ 55 → ej eligible
   }
   ok(fourDistinct, '80 partier: alltid fyra OLIKA beslut (ett per år)');
   ok(noNatLast, 'naturreservat_flash dyker ALDRIG upp sista året (round 4)');
-  ok(noAlgAtStart, 'algblomning dyker aldrig upp vid öhälsa 50 (kräver <45)');
+  ok(noAlgAtStart, 'algblomning dyker aldrig upp vid öhälsa 60 (kräver <55)');
 }
 
 console.log('4) Historik nollställs per parti (samma beslut kan återkomma i nytt parti)');
@@ -138,16 +138,18 @@ console.log('7) Spelledarpanelen (Mellan/Skola) = exakt de åtta i gm-panel.js, 
   ok([...seen].every(id => want.includes(id)) && seen.size >= 6, `slumpen väljer bara bland de åtta (${seen.size} olika sedda)`);
 }
 
-console.log('7b) Stormfloden: gräns under 55 i panelen (Mellan/Skola) och i Flash; algblomning oförändrad (under 45)');
+console.log('7b) Gränser: algblomning under 55 och stormflod under 45 — i panelen (Mellan/Skola) och i Flash');
 {
-  for (const [oh, vantas] of [[54, true], [55, false]]) {
+  const kor = (id, oh) => {
     const m = new EcoLoco({ ...VARIANTS.mellan, seed: 5 }); m.start(); m.getState().oh = oh;
-    ok(m.gmOpenDecision({ id: 'stormflod', kind: 'dilemma' }).ok === vantas, `panelen: stormflod vid öhälsa ${oh} ${vantas ? 'går' : 'nekas'}`);
     const f = new EcoLoco({ ...VARIANTS.flash, seed: 5, autoEventAtStart: false }); f.start(); f.getState().proposal = null; f.getState().oh = oh;
-    ok(f.openOradDecision({ id: 'stormflod', kind: 'dilemma' }).ok === vantas, `Flash: stormflod vid öhälsa ${oh} ${vantas ? 'går' : 'nekas'}`);
+    return [m.gmOpenDecision({ id, kind: 'dilemma' }).ok, f.openOradDecision({ id, kind: 'dilemma' }).ok];
+  };
+  for (const [id, gran] of [['algblomning', 55], ['stormflod', 45]]) {
+    const under = kor(id, gran - 1), pa = kor(id, gran);
+    ok(under[0] && under[1], `${id} vid öhälsa ${gran - 1} går (panelen + Flash)`);
+    ok(!pa[0] && !pa[1], `${id} vid öhälsa ${gran} nekas (panelen + Flash)`);
   }
-  const a = new EcoLoco({ ...VARIANTS.mellan, seed: 5 }); a.start(); a.getState().oh = 45;
-  ok(a.gmOpenDecision({ id: 'algblomning', kind: 'dilemma' }).ok === false, 'algblomning vid öhälsa 45 nekas fortfarande (gräns 45)');
 }
 
 console.log('8) Röstregler (Flash dilemmaStrict): uteblivna räknas inte, oavgjort = inget beslut');

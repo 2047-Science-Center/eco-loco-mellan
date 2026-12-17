@@ -114,10 +114,10 @@ console.log('4) Stormfloden — rikast = totalt kapital, delas vid lika, betala 
   ok(eq(P(e), [25, 25, 25, 20]), `tre delar förstaplatsen → 16/3 ≈ 5 var (${P(e)})`);
   e = T(); lage(e); dilemma(e, 'stormflod', 'B');
   ok(eq(P(e), [16, 16, 16, 16]) && e.getState().oh === 46, 'B: alla −4, ö +6 (stormflod: samma öhälsa i båda alternativen)');
-  e = T(); lage(e, { oh: 55 });
-  ok(!e.openOradDecision({ id: 'stormflod', kind: 'dilemma' }).ok, 'visas inte när öhälsan ≥ 55');
-  e = T(); lage(e, { oh: 54 });
-  ok(e.openOradDecision({ id: 'stormflod', kind: 'dilemma' }).ok, 'visas när öhälsan är 54 (< 55)');
+  e = T(); lage(e, { oh: 45 });
+  ok(!e.openOradDecision({ id: 'stormflod', kind: 'dilemma' }).ok, 'visas inte när öhälsan ≥ 45');
+  e = T(); lage(e, { oh: 44 });
+  ok(e.openOradDecision({ id: 'stormflod', kind: 'dilemma' }).ok, 'visas när öhälsan är 44 (< 45)');
 }
 
 console.log('5) Förorenaren betalar — mest miljöskada, delas vid lika, visas inte om ingen förorenat');
