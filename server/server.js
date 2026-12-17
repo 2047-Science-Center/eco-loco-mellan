@@ -1478,6 +1478,10 @@ wss.on('connection', ws => {
         else send(ws, { type: 'tradeInfo', kod: res.ok ? 'bytt' : 'fel', from: o.from, give: o.get, giveCur: o.getCur, get: o.give, getCur: o.giveCur });   // sett från den som sa ja
         break;
       }
+      case 'tradeKomponerar': {   // ÖVERVAKNING: avsändaren komponerar ett byte → spegla till observatörer av AVSÄNDARLAGET
+        if (lag) tillObservatorer(lag, { type: 'tradeKomponerar', from: lag, open: !!m.open, wait: !!m.wait, to: m.to, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur });
+        break;
+      }
       case 'tradeCancel': {   // AVBRYT medan man väntar → förfrågan försvinner hos det andra laget (annars kan de godkänna den ändå)
         stangOffers(o => o.fromWs === ws, 'avbruten', 'avbruten');
         break;

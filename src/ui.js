@@ -146,7 +146,7 @@ async function makeOnline() {
   // de direkta realGame.net.*-anropen i vyn (rord/claim/tutIdle m.fl.) blir no-op. Läsningar passerar.
   const SKICKA = new Set(['claim', 'startGame', 'startWindow', 'enterTutorial', 'tutReady', 'tutIdle', 'tutBeat',
     'rord', 'selectCard', 'trade', 'openProposal', 'politicsSkip', 'vote', 'klar', 'awardsKlara', 'eventDismiss',
-    'pause', 'spelaIgen', 'tradeOffer', 'tradeAnswer', 'tradeCancel', 'podiumAnswer', 'intro', 'introRost',
+    'pause', 'spelaIgen', 'tradeOffer', 'tradeAnswer', 'tradeCancel', 'tradeKomponerar', 'podiumAnswer', 'intro', 'introRost',
     'rigCue', 'rigcmd', 'gmcmd', 'playTrailer', 'skipTrailer', '_send', '_request']);
   const netUt = OBSERVE
     ? new Proxy(net, { get(t, k) { if (SKICKA.has(k)) return () => {}; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } })
@@ -199,7 +199,7 @@ function makeProxy() {
                'dilemmaOpened', 'dilemmaResolved',
                'income', 'ohalsa', 'award', 'awardCeremony', 'awardStep', 'awardDone',
                'event', 'eventClosed', 'reloadClients', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
-               'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'tradeInfo', 'notis',
+               'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'tradeInfo', 'tradeKomponerar', 'notis',
                'botTakeover', 'disconnected', 'reconnected', 'paused',
                'politicsStart', 'politicsDone', 'politicsTimer',
                'trailer', 'trailerDone',
@@ -308,6 +308,16 @@ if (OBSERVE) {
   ['timer', 'ohalsa', 'build', 'roundStart', 'roundEnd', 'award', 'awardDone', 'event', 'eventClosed',
    'proposalOpened', 'proposalResolved', 'dilemmaOpened', 'dilemmaResolved', 'crisis', 'roundReplay',
    'lobby', 'tilllobby', 'gameEnd'].forEach(ev => game.on(ev, () => obsEnsure()));
+  // Spegla AVSÄNDARENS byteskomponering: bytesrutan medan laget bygger ett förslag / väntar på svar.
+  game.on('tradeKomponerar', m => {
+    if (!m || m.from !== OBS_LAG) return;                 // bara det lag den här skärmen speglar
+    if (!m.open) { $('ov-trade').classList.remove('open'); return; }
+    tradePartner = m.to; giveAmt = m.give; getAmt = m.get; giveCur = m.giveCur; getCur = m.getCur;
+    renderTradeLabels(); renderTradeModal(); tradeWaitUI(!!m.wait, m.to);   // renderTradeAmts (inuti) emitKompar ej i observatörsläge
+    $('ov-trade').classList.add('open');
+  });
+  // Stäng den speglade komponeringsrutan vid fasbyten (avsändarens bulk-rensningar fångas inte annars).
+  ['roundEnd', 'resolveStart', 'tilllobby', 'gameEnd'].forEach(ev => game.on(ev, () => $('ov-trade')?.classList.remove('open')));
 }
 
 // ═══════════════ Karta + skala ═══════════════
@@ -1434,6 +1444,17 @@ function renderTradeModal() {
 function renderTradeAmts() {
   $('give-amt').textContent = '−' + giveAmt; $('give-amt').style.color = curCol(giveCur);
   $('get-amt').textContent = '+' + getAmt;   $('get-amt').style.color = curCol(getCur);
+  emitKomp(true);   // ÖVERVAKNING: spegla komponeringen (öppen + nuvarande val) till observatörer av laget
+}
+// ÖVERVAKNING: tala om vad DEN HÄR skärmen komponerar i bytesrutan. Debouncat (håll-rulla på +/−),
+// stängning skickas direkt. No-op i observatörsläget (vyn är skrivskyddad) och lokalt.
+let _kompT = null;
+function emitKomp(open, wait = false) {
+  if (OBSERVE || !ONLINE || !game.me) return;
+  clearTimeout(_kompT);
+  if (!open) { try { realGame.net?.tradeKomponerar?.({ open: false }); } catch {} return; }
+  const p = { open: true, wait, to: tradePartner, give: giveAmt, giveCur, get: getAmt, getCur };
+  _kompT = setTimeout(() => { try { realGame.net?.tradeKomponerar?.(p); } catch {} }, 80);
 }
 // ⇄ Byt håll: ge det du annars skulle få (och tvärtom). Partnerlistan rankas efter getCur → ritas om.
 $('trade-swap').addEventListener('click', () => {
@@ -1442,7 +1463,7 @@ $('trade-swap').addEventListener('click', () => {
   renderTradeLabels(); renderTradeModal();   // renderTradeLabels sätter pilens rotation efter nya giveCur
 });
 $('btn-trade').addEventListener('click', () => { audio.play('ui_tap'); openTrade(); });
-$('btn-trade-cancel').addEventListener('click', () => { audio.play('ui_close'); $('ov-trade').classList.remove('open'); });
+$('btn-trade-cancel').addEventListener('click', () => { audio.play('ui_close'); $('ov-trade').classList.remove('open'); emitKomp(false); });
 // Ta tillbaka laget efter bot-övertagande → claim (servern låter en människa återta en bot mitt i spel).
 $('btn-bot-tillbaka').addEventListener('click', () => { audio.play('ui_tap'); const lag = game.me || params.get('lag'); if (lag) game.claim(lag); });
 // − / + : ett tryck = 1. Håll in → räknar upp/ner allt snabbare tills man släpper (Klara 2026-12-16).
@@ -1469,7 +1490,7 @@ function tradeWaitUI(on, partnerId) {
     $('trade-wait-txt').innerHTML = `VÄNTAR PÅ ${teamName(partnerId).toUpperCase()}<span class="dd"><i></i><i></i><i></i></span>`;
   }
 }
-$('btn-trade-cancel2').addEventListener('click', () => { audio.play('ui_close'); game.tradeCancel(); $('ov-trade').classList.remove('open'); });
+$('btn-trade-cancel2').addEventListener('click', () => { audio.play('ui_close'); game.tradeCancel(); $('ov-trade').classList.remove('open'); emitKomp(false); });
 // Stor resultatruta mitt på skärmen: grön BYTT! / röd NEJ TACK (ej under övningen — den har egna rutor).
 async function showTradeResult(ok, partnerId, b = { give: giveAmt, giveCur, get: getAmt, getCur }) {
   const c = $('traderes-card');
@@ -1510,14 +1531,14 @@ $('btn-trade-go').addEventListener('click', async () => {
   go.disabled = true;
   // Byte med ett MÄNSKLIGT lag → servern frågar dem, svaret kan dröja → väntrad med AVBRYT. (Botar svarar direkt.)
   const partnerHuman = ONLINE && lastLobby?.claims?.[tradePartner] === 'human';
-  if (partnerHuman) tradeWaitUI(true, tradePartner);
+  if (partnerHuman) { tradeWaitUI(true, tradePartner); emitKomp(true, true); }   // ÖVERVAKNING: spegla väntläget
   const partner = tradePartner, b = { give: giveAmt, giveCur, get: getAmt, getCur };
   const res = await game.trade(partner, giveAmt, giveCur, getAmt, getCur);
   go.disabled = false; tradeWaitUI(false);
   if (!res.ok && res.kod === 'avbruten') return;              // laget tryckte själv AVBRYT → rutan är redan stängd
-  if (res.kod === 'upptagen') { audio.play('ui_close'); goKnapp(partner); return; }   // syns i knappen, rutan ligger kvar
+  if (res.kod === 'upptagen') { audio.play('ui_close'); goKnapp(partner); emitKomp(true); return; }   // syns i knappen, rutan ligger kvar (väntläget av)
   // ALLA andra utgångar: bytesrutan stängs direkt. Stor ruta för BYTT!, NEJ TACK och HAR INTE RÅD, annars en liten rad vid kartan.
-  $('ov-trade').classList.remove('open');
+  $('ov-trade').classList.remove('open'); emitKomp(false);
   if (!res.ok) {
     const why = res.why || '';
     const utanRad = res.utanRad || (/mottagaren/.test(why) ? partner : /täckning/.test(why) ? game.me : null);   // lokalt läge saknar kod

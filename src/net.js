@@ -121,6 +121,7 @@ export class ServerNet {
     return p.then(r => { this._tradeReq.delete(id); return r; });
   }
   tradeCancel() { this._send({ type: 'tradeCancel' }); }                 // AVBRYT medan man väntar på svar
+  tradeKomponerar(p) { this._send({ type: 'tradeKomponerar', ...p }); }   // ÖVERVAKNING: vad avsändaren håller på att komponera (öppen/val/väntar/stängd) → speglas till observatörer
   tradeAnswer(offerId, accept) { this._send({ type: 'tradeAnswer', offerId, accept }); }
   openProposal(ptype) { this._send({ type: 'openProposal', ptype }); }
   politicsSkip() { this._send({ type: 'politicsSkip' }); }   // ÖRÅD: ordföranden valde INGET FÖRSLAG
