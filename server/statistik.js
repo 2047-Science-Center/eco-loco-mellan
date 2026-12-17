@@ -17,13 +17,14 @@
 //   • (valfritt) omstart till lobby utan avslut: stat.avbrytParti();   // då loggas inget
 // ──────────────────────────────────────────────────────────────────────────────────────────────────
 
-import { mkdirSync, appendFileSync, existsSync, writeFileSync } from 'node:fs';
+import { mkdirSync, appendFileSync, existsSync, writeFileSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR_DEFAULT = join(dirname(fileURLToPath(import.meta.url)), '..', 'data', 'statistik');
 // ECO_STATISTIK_FIL låter test/drift peka om filen; annars data/statistik/partier.csv i detta träd.
 const FIL = process.env.ECO_STATISTIK_FIL || join(DIR_DEFAULT, 'partier.csv');
+const FIL_SAMMANFATTNING = join(dirname(FIL), 'sammanfattning.csv');   // snabböversikt, skrivs om vid varje avslut
 const SEP = ';';
 const KOLUMNER = [
   'datum', 'starttid', 'variant',
@@ -73,8 +74,70 @@ export function avslutaParti({ manniskorKvar = null, utfall = '', ar = '' } = {}
     mkdirSync(dirname(FIL), { recursive: true });
     if (!existsSync(FIL)) writeFileSync(FIL, 'sep=;\n' + KOLUMNER.join(SEP) + '\n');   // header en gång (Excel-vänlig)
     appendFileSync(FIL, KOLUMNER.map(k => falt(rad[k])).join(SEP) + '\n');
+    uppdateraSammanfattning();   // skriv om snabböversikten
+  } catch { /* statistik får aldrig krascha spelet */ }
+}
+
+// ─── Snabböversikt: en rad per variant + en TOTALT-rad, omskriven vid varje avslut ──────────────────
+const SAM_KOL = [
+  'variant', 'antal_partier',
+  'total_tid_s', 'total_tid_hhmmss',   // sammanlagd speltid (alla partier av varianten)
+  'snitt_langd_s', 'snitt_langd_mmss',
+  'snitt_lag_start', 'snitt_lag_slut', // snitt mänskliga lag vid start resp. slut
+  'lag_blev_bot_totalt',               // totalt antal lag som lämnade → bot
+  'vinster', 'forluster',
+];
+const hhmmss = s => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`; };
+const snitt1 = (summa, antal) => antal ? (summa / antal).toFixed(1).replace('.', ',') : '';   // komma-decimal för svensk Excel
+
+function aggregera(rader) {   // rader = datarader (objekt) → { variant|'TOTALT': aggregat }
+  const g = {};
+  const lagg = (nyckel, r) => {
+    const a = g[nyckel] || (g[nyckel] = { antal: 0, tid: 0, lagStartSum: 0, lagStartN: 0, lagSlutSum: 0, lagSlutN: 0, bot: 0, vinster: 0, forluster: 0 });
+    a.antal++;
+    a.tid += Number(r.langd_s) || 0;
+    if (r.lag_start_manniska !== '') { a.lagStartSum += Number(r.lag_start_manniska) || 0; a.lagStartN++; }
+    if (r.lag_slut_manniska !== '') { a.lagSlutSum += Number(r.lag_slut_manniska) || 0; a.lagSlutN++; }
+    a.bot += Number(r.lag_blev_bot) || 0;
+    if (r.utfall === 'vinst') a.vinster++;
+    else if (r.utfall === 'forlust') a.forluster++;
+  };
+  for (const r of rader) { lagg(r.variant || 'okand', r); lagg('TOTALT', r); }
+  return g;
+}
+
+function laesDatarader() {   // läs partier.csv → objekt per datarad (hoppar sep=; + header)
+  if (!existsSync(FIL)) return [];
+  const rader = readFileSync(FIL, 'utf8').trim().split('\n');
+  const start = rader.findIndex(l => l.startsWith('datum' + SEP));   // header-raden
+  if (start < 0) return [];
+  return rader.slice(start + 1).filter(Boolean).map(linje => {
+    const f = linje.split(SEP);
+    return Object.fromEntries(KOLUMNER.map((k, i) => [k, f[i] ?? '']));
+  });
+}
+
+export function uppdateraSammanfattning() {
+  try {
+    const g = aggregera(laesDatarader());
+    const ordning = Object.keys(g).filter(k => k !== 'TOTALT').sort().concat(g.TOTALT ? ['TOTALT'] : []);
+    const rader = ordning.map(nyckel => {
+      const a = g[nyckel];
+      const o = {
+        variant: nyckel, antal_partier: a.antal,
+        total_tid_s: a.tid, total_tid_hhmmss: hhmmss(a.tid),
+        snitt_langd_s: a.antal ? Math.round(a.tid / a.antal) : '',
+        snitt_langd_mmss: a.antal ? mmss(Math.round(a.tid / a.antal)) : '',
+        snitt_lag_start: snitt1(a.lagStartSum, a.lagStartN),
+        snitt_lag_slut: snitt1(a.lagSlutSum, a.lagSlutN),
+        lag_blev_bot_totalt: a.bot, vinster: a.vinster, forluster: a.forluster,
+      };
+      return SAM_KOL.map(k => falt(o[k])).join(SEP);
+    });
+    mkdirSync(dirname(FIL_SAMMANFATTNING), { recursive: true });
+    writeFileSync(FIL_SAMMANFATTNING, 'sep=;\n' + SAM_KOL.join(SEP) + '\n' + rader.join('\n') + (rader.length ? '\n' : ''));
   } catch { /* statistik får aldrig krascha spelet */ }
 }
 
 // Endast för test/inspektion.
-export const _internt = { get fil() { return FIL; }, get aktivt() { return aktivt; }, KOLUMNER };
+export const _internt = { get fil() { return FIL; }, get sammanfattning() { return FIL_SAMMANFATTNING; }, get aktivt() { return aktivt; }, KOLUMNER, SAM_KOL };

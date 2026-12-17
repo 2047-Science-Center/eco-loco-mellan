@@ -36,6 +36,17 @@ r = rader();
 ok(r.length === 4, 'andra partiet lägger till en rad (header skrivs inte om)');
 ok(r[3].split(';')[2] === 'mellan', 'andra raden märkt variant=mellan');
 
+// 2b) Sammanfattningen: en rad per variant + en TOTALT-rad
+const samRader = () => existsSync(stat._internt.sammanfattning) ? readFileSync(stat._internt.sammanfattning, 'utf8').trim().split('\n') : [];
+let s = samRader();
+ok(s[0] === 'sep=;' && s[1].startsWith('variant;antal_partier;'), 'sammanfattning har Excel-hint + header');
+const sObj = Object.fromEntries(s.slice(2).map(l => [l.split(';')[0], l.split(';')]));
+ok(!!sObj.flash && !!sObj.mellan && !!sObj.TOTALT, 'rader för flash, mellan och TOTALT finns');
+ok(sObj.TOTALT[1] === '2', 'TOTALT: antal_partier = 2');
+ok(Number(sObj.TOTALT[2]) >= 1, `TOTALT: total tid i sekunder summeras (${sObj.TOTALT[2]} s)`);
+ok(sObj.TOTALT[9] === '1' && sObj.TOTALT[10] === '1', 'TOTALT: 1 vinst, 1 förlust');
+ok(sObj.flash[8] === '1', 'flash-raden: lag_blev_bot_totalt = 1');
+
 // 3) avslutaParti utan pågående parti → ingen extra rad, ingen krasch
 stat.avslutaParti({ utfall: 'vinst' });
 ok(rader().length === 4, 'avslut utan pågående parti skriver inget');
