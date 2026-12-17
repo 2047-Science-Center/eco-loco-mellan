@@ -1526,26 +1526,30 @@ function openTradeIncoming(m) {
 // — inget förslag har särskild status. Ordnade per kategori (future/cooperation/polluter/sector).
 function propDefs() {
   const c = E().cfg, bov = E().worstPolluter(), rik = E().richest(), gron = E()._greenest();
+  // tx = väljarens korta mening: all information, plus i grönt och minus i rött. Omröstningen visar rader (propKons).
+  const pg = n => `<span class="nb">${n} ${ico('pengar', 26)}</span>`, mt = n => `<span class="nb">${n} ${ico('material', 26)}</span>`;
+  const oh = n => `<span class="nb">Öns hälsa <b class="${n > 0 ? 'up' : 'down'}">${n > 0 ? '+' : '−'}${Math.abs(n)}</b></span>`;
+  const EXAKT = 'Exakt tre JA krävs, annars händer inget.';
   return [
     // ── FRAMTIDA (future) ──
-    { type: 'forbud', pic: ico('forbud', 64), rubrik: 'Förbjud smutsig', ja: 'JA — förbjud smutsig' },
-    { type: 'naturreservat', pic: ico('naturreservat', 64), rubrik: 'Naturreservat', ja: 'JA — pausa för naturen' },
+    { type: 'forbud', pic: ico('forbud', 64), rubrik: 'Förbjud smutsig', tx: `Ingen får bygga smutsigt nästa år.`, ja: 'JA — förbjud smutsig' },
+    { type: 'naturreservat', pic: ico('naturreservat', 64), rubrik: 'Naturreservat', tx: `Ingen får bygga nästa år.<br>${oh(c.naturreservatOh)}`, ja: 'JA — pausa för naturen' },
     // ── SAMARBETE (cooperation) ──
-    { type: 'gron', pic: ico('gron', 64), rubrik: 'Grön satsning', ja: `JA — jag betalar ${c.gronCost} ${ico('pengar', 14)}` },
-    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', ja: `JA — jag betalar ${c.krispaketCost} ${ico('pengar', 14)}` },
-    { type: 'marknadsavtal', pic: ico('marknadsavtal', 64), rubrik: 'Marknadsavtal', ja: 'JA — jag är med' },
-    { type: 'gronstod', pic: ico('gronstod', 64), rubrik: 'Riktat grönt stöd', ja: `JA — jag skänker ${c.gronCost} ${ico('pengar', 14)}` },
-    { type: 'allians', pic: ico('allians', 64), rubrik: 'Allians', ja: `JA — gå med` },
+    { type: 'gron', pic: ico('gron', 64), rubrik: 'Grön satsning', tx: `Alla som röstar JA betalar ${pg(c.gronCost)}.<br>${oh(c.gronGain)}`, ja: `JA — jag betalar ${c.gronCost} ${ico('pengar', 14)}` },
+    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', tx: `Alla som röstar JA betalar ${pg(c.krispaketCost)}.<br>${oh(c.krispaketGain)}`, ja: `JA — jag betalar ${c.krispaketCost} ${ico('pengar', 14)}` },
+    { type: 'marknadsavtal', pic: ico('marknadsavtal', 64), rubrik: 'Marknadsavtal', tx: `Alla företag får ${pg(c.marknadsavtalBonus)}. ${oh(c.marknadsavtalOh)}<br>${EXAKT}`, ja: 'JA — jag är med' },
+    { type: 'gronstod', pic: ico('gronstod', 64), rubrik: 'Riktat grönt stöd', tx: `JA-lagen betalar ${pg(c.gronCost)} var till grönaste laget (${gron.namn}).<br>${oh(c.gronstodOh)}`, ja: `JA — jag skänker ${c.gronCost} ${ico('pengar', 14)}` },
+    { type: 'allians', pic: ico('allians', 64), rubrik: 'Allians', tx: `JA-lagen får ${pg(c.alliansBonus)} var, NEJ-laget betalar ${pg(c.alliansBoter)}.<br>${EXAKT}`, ja: `JA — gå med` },
     // ── BOVEN (polluter) ──
-    { type: 'skatt', pic: ico('skatt', 64), rubrik: 'Miljöskatt', ja: 'JA — beskatta boven' },
-    { type: 'utslappshandel', pic: ico('utslappshandel', 64), rubrik: 'Utsläppshandel', ja: 'JA' },
-    { type: 'solidaritet', pic: ico('solidaritet', 64), rubrik: 'Solidaritetsskatt', ja: 'JA — beskatta rikaste' },
-    { type: 'grannskatt', pic: ico('grannskatt', 64), rubrik: 'Grannskatt', ja: 'JA — ta från de rika' },
+    { type: 'skatt', pic: ico('skatt', 64), rubrik: 'Miljöskatt', tx: `Värsta boven (${bov.namn}) betalar ${pg(c.taxAmount)},<br>som delas mellan de andra lagen.`, ja: 'JA — beskatta boven' },
+    { type: 'utslappshandel', pic: ico('utslappshandel', 64), rubrik: 'Utsläppshandel', tx: `Boven (${bov.namn}) betalar ${pg(c.utslappAmount)} till grönaste laget (${gron.namn}).<br>${oh(c.utslappOh)}`, ja: 'JA' },
+    { type: 'solidaritet', pic: ico('solidaritet', 64), rubrik: 'Solidaritetsskatt', tx: `Rikaste laget (${rik.namn}) betalar ${pg(c.solidaritetPengar)} och ${mt(c.solidaritetMaterial)},<br>som delas mellan de andra lagen.`, ja: 'JA — beskatta rikaste' },
+    { type: 'grannskatt', pic: ico('grannskatt', 64), rubrik: 'Grannskatt', tx: `De två rikaste betalar ${pg(c.grannskattAmount)} var<br>till de två fattigaste.`, ja: 'JA — ta från de rika' },
     // ── SEKTORKONFLIKT (sector) ──
-    { type: 'sektorskatt', pic: ico('sektorskatt', 64), rubrik: 'Industriskatt', ja: 'JA — beskatta industrin' },
-    { type: 'naturbruksskatt', pic: ico('naturbruksskatt', 64), rubrik: 'Naturbruksskatt', ja: 'JA — beskatta naturbruket' },
-    { type: 'kustvakt', pic: ico('kustvakt', 64), rubrik: 'Kustvakt', ja: 'JA — skydda kusten' },
-    { type: 'skogsvard', pic: ico('skogsvard', 64), rubrik: 'Skogsvård', ja: 'JA — återställ naturen' },
+    { type: 'sektorskatt', pic: ico('sektorskatt', 64), rubrik: 'Industriskatt', tx: `Räven och Örnen betalar ${pg(c.sektorskattAmount)} var<br>till Oxen och Björnen.`, ja: 'JA — beskatta industrin' },
+    { type: 'naturbruksskatt', pic: ico('naturbruksskatt', 64), rubrik: 'Naturbruksskatt', tx: `Oxen och Björnen betalar ${pg(c.naturbruksskattAmount)} var<br>till Räven och Örnen.`, ja: 'JA — beskatta naturbruket' },
+    { type: 'kustvakt', pic: ico('kustvakt', 64), rubrik: 'Kustvakt', tx: `Räven och Örnen betalar ${pg(c.kustvaktAmount)} var för stormskydd.<br>${oh(c.kustvaktOh)}`, ja: 'JA — skydda kusten' },
+    { type: 'skogsvard', pic: ico('skogsvard', 64), rubrik: 'Skogsvård', tx: `Oxen och Björnen betalar ${pg(c.skogsvardAmount)} var för att vårda skogen.<br>${oh(c.skogsvardOh)}`, ja: 'JA — återställ naturen' },
   ];
 }
 // Rundans valbara förslag — ALLTID ur server-auktoritativ spelstatus (S.proposalChoices), aldrig
@@ -1650,7 +1654,7 @@ function openPolitikval(power, markerat = null) {
   $('choose-sub').innerHTML = kanLagga ? 'Markera ett kort. Inget läggs fram förrän du trycker på knappen.' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
   $('proplist').innerHTML = visibleProps().map(p => `<div class="propcard propchoice${kanLagga ? '' : ' readonly'}" data-type="${p.type}"${kanLagga ? '' : ' aria-disabled="true"'}>
       <div class="pic">${p.pic}</div>
-      <div class="tx"><div class="pt">${p.rubrik}</div><div class="kons">${propKons(p.type)}</div></div>
+      <div class="tx"><div class="pt">${p.rubrik}</div>${p.tx}</div>
     </div>`).join('');
   if (kanLagga) document.querySelectorAll('#proplist .propchoice').forEach(el =>
     el.addEventListener('click', () => {

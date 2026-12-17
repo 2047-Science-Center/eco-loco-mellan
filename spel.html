@@ -679,17 +679,14 @@
   #ov-vote.pk .kons .sep { color: var(--dim); } #ov-vote.pk .kons .arr { color: var(--gold); font-size: 30px; }
   #ov-vote.pk .kons .cond { font-size: 22px; color: var(--text); font-weight: 700; }
   #ov-vote.pk .kons .ke { margin-top: 6px; }
-  /* Väljarens kort visar samma rader som omröstningen, men tätare: fyra kort ska få plats på skärmen. */
-  #ov-choose .propcard { padding: 12px 22px; gap: 24px; margin-bottom: 14px; }
+  /* Väljarens kort: rubrik + en kort mening (propDefs.tx) */
+  #ov-choose .propcard { padding: 14px 22px; gap: 24px; margin-bottom: 14px; }
   #ov-choose .propcard .pic { flex: none; display: flex; } #ov-choose .propcard .pic svg { width: 88px; height: 88px; }
-  #ov-choose .propcard .tx { flex: 1; min-width: 0; line-height: 1.2; }
-  #ov-choose .pt { font-size: 28px; font-weight: 800; margin-bottom: 6px; color: var(--text); }
-  #ov-choose .kons { display: flex; flex-direction: column; gap: 3px; }
-  #ov-choose .kons .r { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; font-size: 22px; font-weight: 700; }
-  #ov-choose .kons .who { display: flex; align-items: center; gap: 8px; }
-  #ov-choose .kons b { font-family: var(--font-num); font-size: 29px; }
-  #ov-choose .kons .sy, #ov-choose .kons .isl { display: flex; } #ov-choose .kons svg { width: 28px; height: 28px; }
-  #ov-choose .kons .up { color: var(--led-green); } #ov-choose .kons .down { color: var(--led-red); } #ov-choose .kons .arr { color: var(--gold); font-size: 26px; }
+  #ov-choose .propcard .tx { flex: 1; min-width: 0; font-size: 24px; line-height: 1.4; }
+  #ov-choose .pt { font-size: 28px; font-weight: 800; line-height: 1.2; margin-bottom: 4px; color: var(--text); }
+  #ov-choose .nb { white-space: nowrap; } #ov-choose .nb svg { vertical-align: -5px; }
+  #ov-choose .propcard .tx b { font-family: var(--font-num); font-size: 29px; line-height: 1; }
+  #ov-choose .propcard .tx .up { color: var(--led-green); } #ov-choose .propcard .tx .down { color: var(--led-red); }
   @keyframes awb-in { from { opacity: 0; transform: translate(-50%, 46px); } to { opacity: 1; transform: translate(-50%, 0); } }
   @keyframes awb-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   @keyframes awb-logo { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: none; } }
