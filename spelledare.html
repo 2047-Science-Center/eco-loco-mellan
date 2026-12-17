@@ -156,6 +156,17 @@
   .kol3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex:1}
   .note{font-size:13px;color:var(--dim);line-height:1.5}
 
+  /* MANUS-rutan (representantens manus) */
+  #p-manus{width:800px;max-height:610px;overflow:auto;right:180px;top:62px;color:var(--text);font-size:15px;line-height:1.5}
+  #p-manus .mtabs{display:flex;gap:6px;margin:8px 0 10px}
+  #p-manus .mtabs button{flex:1;padding:9px 4px;border-radius:9px;border:2px solid var(--edge2);background:var(--panel);color:var(--dim);font:inherit;font-weight:800;font-size:13px;letter-spacing:.5px}
+  #p-manus .mtabs button.sel{border-color:var(--gold);color:var(--gold)}
+  #p-manus .mpane{display:none} #p-manus .mpane.sel{display:block}
+  #p-manus .lage{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#000;border:1px solid var(--edge2);margin-left:8px;letter-spacing:.5px}
+  #p-manus .tal{border:2px solid var(--gold);border-radius:10px;padding:10px 14px;font-size:19px;line-height:1.55;background:#14110b}
+  #p-manus .tal p{margin:7px 0} #p-manus .regi{color:var(--dim);font-size:13px;font-style:italic}
+  #p-manus table{border-collapse:collapse;width:100%;font-size:14px} #p-manus td{border-top:1px solid var(--edge2);padding:5px 6px;vertical-align:top} #p-manus td:first-child{color:var(--dim);width:30%;font-weight:700}
+  #p-manus .aldrig{margin-top:10px;border:2px solid var(--red);border-radius:9px;padding:7px 10px;font-size:13.5px;color:var(--text)}
   /* popupar */
   .popup{display:none;position:absolute;right:290px;top:70px;z-index:6;width:440px;background:var(--panel2);border:2px solid var(--edge2);border-radius:12px;padding:13px;font-size:13px;line-height:1.6;color:var(--dim);box-shadow:0 14px 40px #000}
   .popup.visa{display:block}
@@ -201,6 +212,7 @@
     <div class="s"><small>TIMER</small><b class="num" id="st-timer">--:--</b></div>
     <div class="spacer"></div>
     <button class="chip" id="ver-chip" data-pop="p-ver">VERSION</button>
+    <button class="chip" data-pop="p-manus">MANUS</button>
     <button class="chip" data-pop="p-mer">COACH &amp; SVAR</button>
     <button class="chip hjalp" id="hjalp">? SÅ GÖR DU</button>
     <div class="flikar">
@@ -214,6 +226,61 @@
     <div id="ver-banner">Hämtar…</div>
     <div id="ver-body"></div>
   </div>
+  <div class="popup" id="p-manus">
+    <b>MANUS</b> — Centralmaktens representant <span class="lage" id="manus-lage" title="Centralmeddelanden (hur Centralmakten talar under spelåren)">CENTRALMAKTEN: –</span>
+    <div class="mtabs"><button class="sel" data-mt="intro">INTRO</button><button data-mt="repl">REPLIKER</button><button data-mt="fraga">FRÅGOR</button><button data-mt="ur">GÅ UR ROLLEN</button></div>
+    <div class="mpane sel" data-mp="intro">
+      <div class="tal">
+        <p class="regi">[Vänta tills det är tyst. Lyft blicken.]</p>
+        <p><b>Välkomna.</b></p>
+        <p>Jag är Centralmaktens representant. Mitt uppdrag är att övervaka och samordna det arbete som utförs här.</p>
+        <p>Ni har kallats hit av en anledning.</p>
+        <p>Inom kort tilldelas ni ert uppdrag. Det kommer att kräva strategi, samarbete — och förmågan att fatta svåra beslut.</p>
+        <p>Vilka beslut ni fattar är upp till er.</p>
+        <p class="regi">[Kort paus.]</p>
+        <p>Centralmakten informerar nu om läget. Jag ber om er fulla uppmärksamhet.</p>
+      </div>
+      <p class="note" style="margin-top:8px">Tryck sedan <b>STARTA SPELET</b> och stå stilla och tyst. Introfilm, information, roller, kris, kröning och avslutning är <b>alltid Centralmaktens</b>.</p>
+    </div>
+    <div class="mpane" data-mp="repl">
+      <p class="note"><b>Läge PÅ:</b> Centralmakten säger Örådet och priserna, du är tyst. <b>Läge AV:</b> du säger dem. Krisvarningen är alltid Centralmaktens. Händelser har ingen röst.</p>
+      <table>
+        <tr><td>Ett år börjar</td><td>"Ett nytt år börjar." · "År [N]. Ön väntar."</td></tr>
+        <tr><td>Tidsvarning</td><td>"Tiden går." · "Centralmakten ber er avsluta byggandet."</td></tr>
+        <tr><td>Prisintro</td><td>"Årets ledande företag." · "Årets eldsjäl." · "Årets sabotör." + lagnamn (Oxen, Björnen, Räven, Örnen)</td></tr>
+        <tr><td>Ledande</td><td>"Rikast i år." · "Mest kapital av alla." · "Pengarna talar."</td></tr>
+        <tr><td>Eldsjäl</td><td>"Fint jobbat i år." · "Ön tackar." · "Oväntat ansvarsfullt."</td></tr>
+        <tr><td>Sabotör</td><td>"Inte er finaste insats." · "Ön minns det här." · "Centralmakten noterar det."</td></tr>
+        <tr><td>Örådet</td><td>"Örådet samlas. Hur har det gått i år?" · "Ordföranden har ordet." · "Alla röstar nu."</td></tr>
+        <tr><td>Beslut</td><td>"Beslutet står." · "Beslutet föll."</td></tr>
+        <tr><td>Händelse</td><td>"Centralmakten har noterat en händelse." (sedan tyst)</td></tr>
+        <tr><td>Dilemma / omröstning</td><td>"Ett beslut kräver era röster." · "Rösta nu."</td></tr>
+        <tr><td>Efter kris</td><td>"Ön andas ut."</td></tr>
+        <tr><td>Paus</td><td>"Ett ögonblick."</td></tr>
+      </table>
+    </div>
+    <div class="mpane" data-mp="fraga">
+      <table>
+        <tr><td>"Vad ska vi göra?"</td><td>"Det avgör ni."</td></tr>
+        <tr><td>"Hur vinner man?"</td><td>"Centralmakten följer era beslut."</td></tr>
+        <tr><td>"Hur ringer man?"</td><td>Visa tyst på skärmen: "Så här."</td></tr>
+        <tr><td>"Vad händer om …?"</td><td>"Det får ni se."</td></tr>
+        <tr><td>Fastnat</td><td>"Vad behöver ni?"</td></tr>
+      </table>
+      <div class="aldrig"><b>Aldrig strategisk rådgivning.</b> Säg aldrig "bör", "borde", "rekommenderar", "smart", "bäst". Visa <i>var</i> man trycker, inte vad man ska göra. Du tar aldrig ställning till ett lags val.</div>
+    </div>
+    <div class="mpane" data-mp="ur">
+      <p><b>Gå ur karaktären kort och tydligt</b> (ordinarie röst) vid:</p>
+      <ul style="margin:4px 0 8px 18px;padding:0">
+        <li><b>Tekniskt fel</b> (skärm hängd, inget ljud, rigg): "Ett ögonblick, vi justerar något."</li>
+        <li><b>Säkerhet, oro, ett barn som mår dåligt</b>, någon som vill avbryta.</li>
+        <li>Någon som inte förstår trots att du visat.</li>
+      </ul>
+      <p><b>Signal:</b> slå av röstförvrängningen (eller lyft handen). Gå in i rollen igen när det är löst.</p>
+      <p class="note"><b>Avslutning:</b> efter kröningen tystnad, stäng av röstförvrängningen och säg: "Tack för i dag." Ingen separat reflektion i Mellan.</p>
+    </div>
+  </div>
+
   <div class="popup" id="p-mer">
     <b>Coach-iPaden</b> — skriv in i Chrome på iPaden (liggande):
     <code id="coach-url">http://…:8790</code>
@@ -381,6 +448,17 @@ $$('[data-pop]').forEach(b => b.onclick = () => {
   const p = $('#' + b.dataset.pop), visa = !p.classList.contains('visa');
   $$('.popup').forEach(x => x.classList.remove('visa')); p.classList.toggle('visa', visa);
 });
+
+// ——— MANUS-rutan: flikar + visning av Centralmaktens läge (skrivskyddat) ———
+$$('#p-manus .mtabs button').forEach(b => b.onclick = () => {
+  $$('#p-manus .mtabs button').forEach(x => x.classList.toggle('sel', x === b));
+  $$('#p-manus .mpane').forEach(p => p.classList.toggle('sel', p.dataset.mp === b.dataset.mt));
+});
+function manusLage() {
+  const ra = net.reader?.S?.rostAuto, el = $('#manus-lage');
+  el.textContent = ra === true ? 'CENTRALMAKTEN: PÅ (den talar under spelåren)' : ra === false ? 'CENTRALMAKTEN: AV (du talar under spelåren)' : 'CENTRALMAKTEN: –';
+}
+setInterval(manusLage, 1000);
 
 // ——— toast + bekräfta-knapp ———
 let tTimer;
