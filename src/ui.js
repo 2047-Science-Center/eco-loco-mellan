@@ -1529,7 +1529,7 @@ function propDefs() {
   // tx = väljarens korta mening: all information, plus i grönt och minus i rött. Omröstningen visar rader (propKons).
   const pg = n => `<span class="nb">${n} ${ico('pengar', 26)}</span>`, mt = n => `<span class="nb">${n} ${ico('material', 26)}</span>`;
   const oh = n => `<span class="nb">Öns hälsa <b class="${n > 0 ? 'up' : 'down'}">${n > 0 ? '+' : '−'}${Math.abs(n)}</b></span>`;
-  const egen = n => `<span class="nb">${n} ${ico('pengar', 26)} eller ${ico('material', 26)}</span> (det de själva producerar)`;
+  const egen = n => `<span class="nb">${n} ${ico('pengar', 26)}/${ico('material', 26)}</span>`;   // lagets egen huvudråvara; JA-knappen visar vilken
   const min = E().team(game.me)?.sektor || 'pengar';   // vår egen huvudråvara, på JA-knappen
   const EXAKT = 'Exakt tre JA krävs, annars händer inget.';
   return [
@@ -1537,8 +1537,8 @@ function propDefs() {
     { type: 'forbud', pic: ico('forbud', 64), rubrik: 'Förbjud smutsig', tx: `Ingen får bygga smutsigt nästa år.`, ja: 'JA — förbjud smutsig' },
     { type: 'naturreservat', pic: ico('naturreservat', 64), rubrik: 'Naturreservat', tx: `Ingen får bygga nästa år.<br>${oh(c.naturreservatOh)}`, ja: 'JA — pausa för naturen' },
     // ── SAMARBETE (cooperation) ──
-    { type: 'gron', pic: ico('gron', 64), rubrik: 'Grön satsning', tx: `JA-lagen betalar ${egen(c.gronCost)}.<br>${oh(c.gronGain)}`, ja: `JA — jag betalar ${c.gronCost} ${ico(min, 26)}` },
-    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', tx: `JA-lagen betalar ${egen(c.krispaketCost)}.<br>${oh(c.krispaketGain)}`, ja: `JA — jag betalar ${c.krispaketCost} ${ico(min, 26)}` },
+    { type: 'gron', pic: ico('gron', 64), rubrik: 'Grön satsning', tx: `Alla som röstar JA betalar ${egen(c.gronCost)}.<br>${oh(c.gronGain)}`, ja: `JA — jag betalar ${c.gronCost} ${ico(min, 26)}` },
+    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', tx: `Alla som röstar JA betalar ${egen(c.krispaketCost)}.<br>${oh(c.krispaketGain)}`, ja: `JA — jag betalar ${c.krispaketCost} ${ico(min, 26)}` },
     { type: 'marknadsavtal', pic: ico('marknadsavtal', 64), rubrik: 'Marknadsavtal', tx: `Alla företag får ${pg(c.marknadsavtalBonus)}. ${oh(c.marknadsavtalOh)}<br>${EXAKT}`, ja: 'JA — jag är med' },
     { type: 'gronstod', pic: ico('gronstod', 64), rubrik: 'Riktat grönt stöd', tx: `JA-lagen betalar ${pg(c.gronCost)} var till grönaste laget (${gron.namn}).<br>${oh(c.gronstodOh)}`, ja: `JA — jag skänker ${c.gronCost} ${ico('pengar', 14)}` },
     { type: 'allians', pic: ico('allians', 64), rubrik: 'Allians', tx: `JA-lagen får ${pg(c.alliansBonus)} var, NEJ-laget betalar ${pg(c.alliansBoter)}.<br>${EXAKT}`, ja: `JA — gå med` },
