@@ -74,6 +74,11 @@ try {
   // ingen slutröst får läcka på fel kanal (ljud) eller som okänd nyckel
   ok(!/rost:(namn_aker|namn_skog|namn_tundra|namn_stad)/.test(flog), 'lagnamn skickas med djurnyckel (oxen/bjornen/…), inte lag-id');
 
+  // ——— FLASH + reglaget AV (kvar från ett Mellan-parti) → rösterna går ändå ut: Flash körs obemannat ———
+  console.log('Flash + centralmeddelanden AV (kvar från Mellan):');
+  const falog = await korParti(8955, 'flash', { vantaRost: true, rost: false });
+  ok(antal(falog, 'orad_samlas') === 1 && rostRader(falog, /rost:(led|eld|sab)_intro/).length >= 1, 'reglaget kan inte tysta Flash');
+
   // ——— MELLAN: default = öråd + prisröster AV ———
   console.log('Mellan (default: öråd + prisröster av):');
   const mlog = await korParti(8953, null, { rost: null });   // null = följ variant → Mellan: av

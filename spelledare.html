@@ -47,6 +47,12 @@
   /* "gör så här nu" */
   .nu-rad{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-radius:11px;background:#2a2410;border:2px solid var(--gold);font-size:16px;font-weight:700;flex:0 0 auto;white-space:nowrap;overflow:hidden}
   .nu-rad i{font-style:normal;font-size:11px;font-weight:800;letter-spacing:2px;background:var(--gold);color:#1a1710;border-radius:6px;padding:4px 8px}
+  /* manusstödet: repliken till vänster, instruktionen till höger. Två rader ryms i samma höjd som förut */
+  .nu-rad #nu-sag,.nu-rad #nu-txt{white-space:normal;line-height:1.2;max-height:38px;overflow:hidden}
+  .nu-rad #nu-sag{flex:1.7}
+  .nu-rad.sag #nu-txt{flex:1;font-size:13px;color:var(--dim);border-left:2px solid var(--edge2);padding-left:12px}
+  .nu-rad.lang #nu-sag{font-size:14px}
+  .chip.cm{font-size:11px;padding:6px 11px;margin:0 -6px 0 auto;flex:0 0 auto;background:var(--panel3)} .chip.cm.pa{color:var(--green);border-color:#2c5e3d} .chip.cm.av{color:var(--gold);border-color:var(--gold)}
   .nu-rad.varning{background:#3d2320;border-color:var(--red)} .nu-rad.varning i{background:var(--red)}
 
   /* de fyra lagen */
@@ -182,7 +188,7 @@
   .bubbla .fot span{font:700 13px var(--font-num);color:var(--dim)}
   .bubbla .fot .btn{min-height:40px;padding:4px 16px;font-size:14px}
 
-  #toast{position:absolute;left:50%;top:72px;transform:translateX(-50%) translateY(-10px);z-index:25;white-space:nowrap;
+  #toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(-10px);z-index:25;white-space:nowrap;
     background:var(--panel2);border:2px solid var(--gold);color:var(--gold);font-weight:800;padding:12px 20px;
     border-radius:12px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -227,7 +233,7 @@
 
   <!-- ── VY: SPELLEDARE ── -->
   <section class="view sel" data-view="spelledare">
-    <div class="nu-rad" id="nu-rad"><i>NU</i><span id="nu-txt">Ansluter…</span></div>
+    <div class="nu-rad" id="nu-rad"><i id="nu-tagg">NU</i><span id="nu-sag" hidden></span><span id="nu-txt">Ansluter…</span><button class="chip cm" id="cm-btn" hidden>CENTRALMAKTEN: –</button></div>
     <div class="lag" id="lag-list"></div>
     <div class="kolumner">
 
@@ -362,6 +368,8 @@ import { GM_EVENTS } from './spec/content/gm-events.js';
 import { PROPOSALS } from './spec/content/proposals.js';
 import { proposalEligible } from './spec/systems/proposal-selector.js';
 import { kopplaLas, oppnaObemannat } from './src/pult-las.js';
+import { Spelledarstod } from './src/spelledarstod.js';
+import { kroningLangd } from './spec/kroning.js';
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const R = 'ecoloco/rigg/';
@@ -397,6 +405,9 @@ function confirmAct(b, fn) {
 
 // ——— lokal paneltillstånd ———
 let gmOn = false, paused = false, ansluten = false;
+let cmPa = false;           // Centralmaktens meddelanden PÅ/AV (servern äger valet; Flash = alltid på)
+const stod = new Spelledarstod({ forslagNamn: id => PROPOSALS.find(x => x.id === id)?.namn || 'ett förslag', dilemma: id => DILEMMAS.find(x => x.id === id),
+  kroningSek: d => { try { return kroningLangd(d); } catch { return 60; } } });   // manusstödet: moment → text (texterna: spec/content/spelledarmanus.js)
 let timerLeft = null;
 let award = null;           // {typ,w,i,total} under ceremoni
 let polKvar = null;         // sekunder kvar av förslag/omröstning
@@ -450,6 +461,7 @@ net.on('reconnected', () => { ansluten = true; render(); });
 ['timer','roundStart','ohalsa','roundEnd','gameEnd','lobby','notis','voteUpdate','paused',
  'event','award','awardCeremony','awardStep','awardDone','tilllobby','tillattract','trailer','trailerDone','start','startGo','startWindow',
  'klarUpdate','tutReadyUpdate','politicsStart','politicsTimer','politicsDone','finalOrad','dilemmaOpened','proposalOpened','proposalResolved',
+ 'companyEvent','eventClosed','crisis','oradUtanForslag','kroning',
  'slutdelStart','slutdelQuestion','slutdelReveal','slutdelDist','slutdelDone'].forEach(ev => net.on(ev, p => onEvent(ev, p)));
 
 const first = await net.connect(null);   // åskådare (inget lag)
@@ -460,14 +472,15 @@ skala();
 render();
 
 function onEvent(ev, p) {
-  if (ev === 'lobby') { const g = p.spelledare; if (typeof g === 'boolean') gmOn = g; }   // i lobbyn finns ingen motor-state än
+  if (ev === 'lobby') { const g = p.spelledare; if (typeof g === 'boolean') gmOn = g; if (typeof p.rostAuto === 'boolean') cmPa = p.rostAuto; }   // i lobbyn finns ingen motor-state än
+  stod.hant(ev, p || {});
   if (ev === 'klarUpdate') { roundKlar = new Set(p.klar || []); }
   else if (ev === 'tutReadyUpdate') { tutKlara = new Set(p.klara || []); }
   else if (ev === 'roundStart') { roundKlar = new Set(); }
   else if (ev === 'tilllobby' || ev === 'tillattract' || ev === 'startGo') { roundKlar = new Set(); tutKlara = new Set(); }
   if (ev === 'timer') { timerLeft = p.left; }   // OBS: timer.paused=true kommer även under prisutdelningen → driv INTE paus härifrån, bara från äkta paused-eventet
   else if (ev === 'paused') { paused = !!p.paused; if (p.left !== undefined) timerLeft = p.left; }
-  else if (ev === 'awardCeremony') { award = { i: -1, total: p.total }; toast('Prisutdelning startad'); }
+  else if (ev === 'awardCeremony') { award = { i: -1, total: p.total }; }
   else if (ev === 'awardStep') { award = p; }
   else if (ev === 'awardDone' || ev === 'politicsStart') { award = null; polKvar = null; }
   else if (ev === 'politicsTimer') { polKvar = p.left; }
@@ -491,6 +504,7 @@ function render() {
   const inSpel = !!s.started && !over;
   const foreSpel = ph === 'lobby' || ph === 'intro' || ph === 'tutorial';
   if (typeof s.gmMode === 'boolean') gmOn = s.gmMode;          // servern är auktoritativ när state finns
+  if (!foreSpel && typeof s.rostAuto === 'boolean') cmPa = s.rostAuto;
 
   // topprad
   $('#st-dot').classList.toggle('off', !ansluten);
@@ -598,20 +612,23 @@ function render() {
   $('#k-pris').classList.toggle('nu', !!award || pol);
   $('#k-om').classList.toggle('nu', ph !== 'lobby' && over && !award);
 
-  // "gör så här nu"
-  const sag = pris ? (vinnare ? `Säg: ”${pris.titel} är ${vinnare.namn}!”` : 'Säg: ”Ingen sabotör i år, ön andas ut!”') : null;
-  $('#nu-txt').textContent = !ansluten ? 'Ingen kontakt med servern. Vänta, panelen försöker igen.'
-    : paused ? 'Spelet är pausat. Tryck FORTSÄTT när ni är redo.'
-    : award ? (sag ? sag + (gmOn ? ' Tryck sedan nästa.' : '') : gmOn ? 'Prisutdelning: tryck VISA FÖRSTA PRISET.' : 'Prisutdelningen går av sig själv.')
-    : ph === 'lobby' ? (ingaLag ? 'Väntar på lag: välj lag på minst en spelskärm.' : 'Kolla att lagen är anslutna och tryck sedan STARTA SPELET.')
-    : ph === 'intro' ? 'Filmen spelas på skärmarna.'
-    : ph === 'tutorial' ? 'Lagen övar. Spelet börjar när alla är redo.'
-    : ph === 'slutdel' ? 'Slutdelen pågår. Stega den under fliken SKOLA.'
-    : pol ? 'Politiskt beslut: lagen sköter det själva på sina skärmar.'
-    : orad ? 'Öråd: lagen beslutar på sina skärmar.'
-    : over ? 'Spelet är slut. Tryck Ny grupp eller Spela igen när ni är klara.'
-    : gmOn ? 'Spelet rullar av sig självt. Vill du påverka finns dina val i ruta 2.'
-    : 'Spelet går helt av sig självt.';
+  // Centralmaktens meddelanden PÅ/AV: vem som kommunicerar. Finns inte i Flash (alltid på, ingen spelledare).
+  const cm = $('#cm-btn');
+  cm.hidden = flash; cm.disabled = !ansluten;
+  cm.textContent = 'CENTRALMAKTEN: ' + (cmPa ? 'PÅ' : 'AV');
+  cm.classList.toggle('pa', cmPa); cm.classList.toggle('av', !cmPa);
+
+  // "gör så här nu" + manusstödet: repliken (SÄG) och instruktionen för momentet, ur spec/content/spelledarmanus.js
+  const m = !ansluten ? { gor: 'Ingen kontakt med servern. Vänta, panelen försöker igen.' }
+    : paused ? { gor: 'Spelet är pausat. Tryck FORTSÄTT när ni är redo.' }
+    : !gmOn && award ? { gor: 'Prisutdelningen går av sig själv.' }
+    : !gmOn && ph === 'spel' && !over ? { gor: 'Spelet går helt av sig självt.' }
+    : stod.text(stod.moment({ fas: ph, slut: over, finnsLag: !ingaLag, pris: award, orad: pol, s }), cmPa);
+  $('#nu-tagg').textContent = m.sag ? 'SÄG' : 'NU';
+  $('#nu-sag').hidden = !m.sag; $('#nu-sag').textContent = m.sag ? `”${m.sag}”` : '';
+  $('#nu-txt').hidden = !m.gor; $('#nu-txt').textContent = m.gor || '';
+  $('#nu-rad').classList.toggle('sag', !!m.sag); $('#nu-rad').classList.toggle('lang', (m.sag || '').length > 85);
+  $('#nu-rad').dataset.moment = m.id || '';
   $('#nu-rad').classList.toggle('varning', !ansluten || paused);
 
   // slutdel
@@ -650,6 +667,10 @@ function renderDist(p) {
 
 // ——— spel-kommandon ———
 $('#award-btn').onclick = () => { net.gmcmd({ cmd: 'award_next' }); };
+$('#cm-btn').onclick    = () => {                                  // byter bara vem som talar; spelets gång är densamma. Går att byta mitt i spelet.
+  cmPa = !cmPa; net.gmcmd({ cmd: 'rostAuto', on: cmPa }); toast(cmPa ? 'Centralmakten talar' : 'Du talar'); render();
+};
+setInterval(() => { if (ansluten) render(); }, 1000);              // moment som varar en stund ska släppa även när spelets timer står still
 $('#pausbtn').onclick   = () => { net.gmcmd({ cmd: 'pause', on: !paused }); };
 $('#pengbtn').onclick   = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'pengaslapp' }); toast('Pengasläpp (+10/+10 till alla)'); });
 $$('[data-variant]').forEach(b => b.onclick = () => {
@@ -713,6 +734,7 @@ $('#wave-btn').onclick = e => { const on = e.currentTarget.classList.toggle('act
 const GUIDE = [
   ['#nu-rad', 'Börja här', 'Den gula raden säger alltid vad du ska göra just nu. Är du osäker, titta här.'],
   ['#lag-list', 'De fyra lagen', 'SPELARE betyder att någon sitter vid skärmen. BOT spelar datorn. TOM är ingen ansluten. Under spelet ser du vem som är redo.'],
+  ['#cm-btn', 'Vem talar?', 'PÅ: Centralmakten läser upp Örådet och priserna, du är tyst och observerar. AV: du säger det själv, och gula raden visar vad. Film, roller, kriser och kröning är alltid Centralmaktens.'],
   ['#k-start', '1 · Starta', 'Välj version och tryck STARTA SPELET. Mellan och Skola leder du själv, Flash går av sig självt. Utan personal: välj FLASH och tryck Öppna obemannat. Lås upp genom att hålla fingret i övre vänstra hörnet i 5 sekunder.'],
   ['#k-spel', '2 · Under bygget', 'Pausa när du vill prata med gruppen. Dina val är helt frivilliga: skapa en händelse, låt lagen rösta eller ge alla mer pengar och material.'],
   ['#k-pris', '3 · Prisutdelning', 'Här ser du vem som vann, så att du kan säga det högt. Tryck vidare när du är klar.'],
