@@ -476,9 +476,11 @@ const MANUS_NAMN = { lobby_tom: 'Väntar på lag', lobby: 'Lobbyn', film: 'Film,
   ordforande: 'Ordföranden har ordet', omrostning: 'Omröstning', forslag_ja: 'Förslag antaget', forslag_nej: 'Förslag nekat', utan_forslag: 'Inget förslag', radet_klart: 'Örådet klart',
   kroning: 'Kröning', slut: 'Spelet är slut', slutdel: 'Slutdel (Skola)' };
 function manusTabell() {
-  const lista = x => x == null ? '' : (Array.isArray(x) ? x.join('  ·  ') : x);
+  const PLATS = { '{lag}': '[lag]', '{ar}': '[år]', '{namn}': '[händelsens namn]', '{text}': '[texten]', '{ordforande}': '[ordförande]', '{forslag}': '[förslaget]' };
+  const vis = t => Object.entries(PLATS).reduce((x, [k, v]) => x.split(k).join(v), t);
+  const varianter = x => (Array.isArray(x) ? x : [x]).map(t => `”${vis(t)}”`).join('<br>');
   const rader = Object.entries(MANUS).filter(([, m]) => m.av && m.av.sag).map(([k, m]) =>
-    `<tr><td>${MANUS_NAMN[k] || k}</td><td>”${lista(m.av.sag)}”${m.av.gor ? `<br><span class="note">${m.av.gor}</span>` : ''}</td></tr>`);
+    `<tr><td>${MANUS_NAMN[k] || k}</td><td>${varianter(m.av.sag)}${m.av.gor ? `<br><span class="note">${vis(m.av.gor)}</span>` : ''}</td></tr>`);
   $('#manus-repl').innerHTML = `<table>${rader.join('')}</table>`;
 }
 manusTabell();
