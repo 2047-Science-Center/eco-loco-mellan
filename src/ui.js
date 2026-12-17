@@ -1528,24 +1528,24 @@ function propDefs() {
   const c = E().cfg, bov = E().worstPolluter(), rik = E().richest(), gron = E()._greenest();
   return [
     // ── FRAMTIDA (future) ──
-    { type: 'forbud', pic: ico('forbud', 64), rubrik: 'Förbjud smutsig', tx: `Nästa år kan <b>ingen</b> bygga det smutsiga kortet.`, ja: 'JA — förbjud smutsig' },
-    { type: 'naturreservat', pic: ico('naturreservat', 64), rubrik: 'Naturreservat', tx: `Ön <b>+${c.naturreservatOh}</b> — men <b>ingen</b> får<br>bygga nästa år.`, ja: 'JA — pausa för naturen' },
+    { type: 'forbud', pic: ico('forbud', 64), rubrik: 'Förbjud smutsig', ja: 'JA — förbjud smutsig' },
+    { type: 'naturreservat', pic: ico('naturreservat', 64), rubrik: 'Naturreservat', ja: 'JA — pausa för naturen' },
     // ── SAMARBETE (cooperation) ──
-    { type: 'gron', pic: ico('gron', 64), rubrik: 'Grön satsning', tx: `Alla som röstar JA betalar ${c.gronCost} ${ico('pengar', 14)}.<br>Öns hälsa går <b>upp +${c.gronGain}</b>.`, ja: `JA — jag betalar ${c.gronCost} ${ico('pengar', 14)}` },
-    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', tx: `Alla som röstar JA betalar ${c.krispaketCost} ${ico('pengar', 14)}.<br>Öns hälsa går <b>upp +${c.krispaketGain}</b>.`, ja: `JA — jag betalar ${c.krispaketCost} ${ico('pengar', 14)}` },
-    { type: 'marknadsavtal', pic: ico('marknadsavtal', 64), rubrik: 'Marknadsavtal', tx: `<b>Exakt tre JA krävs.</b> Ett lag måste rösta NEJ.<br>Alla fyra får <b>+${c.marknadsavtalBonus}</b> ${ico('pengar', 14)}. Ön <b>+${c.marknadsavtalOh}</b>.`, ja: 'JA — jag är med' },
-    { type: 'gronstod', pic: ico('gronstod', 64), rubrik: 'Riktat grönt stöd', tx: `Alla som röstar JA betalar ${c.gronCost} ${ico('pengar', 14)} → hela potten<br>går till grönaste laget (<b>${gron.namn}</b>). Ön <b>+${c.gronstodOh}</b>.`, ja: `JA — jag skänker ${c.gronCost} ${ico('pengar', 14)}` },
-    { type: 'allians', pic: ico('allians', 64), rubrik: 'Allians', tx: `<b>Exakt tre JA krävs.</b> Annars händer inget.<br>JA-lagen får <b>+${c.alliansBonus}</b> ${ico('pengar', 14)} var, NEJ-laget betalar ${c.alliansBoter} ${ico('pengar', 14)}.`, ja: `JA — gå med` },
+    { type: 'gron', pic: ico('gron', 64), rubrik: 'Grön satsning', ja: `JA — jag betalar ${c.gronCost} ${ico('pengar', 14)}` },
+    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', ja: `JA — jag betalar ${c.krispaketCost} ${ico('pengar', 14)}` },
+    { type: 'marknadsavtal', pic: ico('marknadsavtal', 64), rubrik: 'Marknadsavtal', ja: 'JA — jag är med' },
+    { type: 'gronstod', pic: ico('gronstod', 64), rubrik: 'Riktat grönt stöd', ja: `JA — jag skänker ${c.gronCost} ${ico('pengar', 14)}` },
+    { type: 'allians', pic: ico('allians', 64), rubrik: 'Allians', ja: `JA — gå med` },
     // ── BOVEN (polluter) ──
-    { type: 'skatt', pic: ico('skatt', 64), rubrik: 'Miljöskatt', tx: `Värsta boven (<b>${bov.namn}</b>) betalar ${c.taxAmount} ${ico('pengar', 14)}<br>som delas mellan de andra lagen.`, ja: 'JA — beskatta boven' },
-    { type: 'utslappshandel', pic: ico('utslappshandel', 64), rubrik: 'Utsläppshandel', tx: `Värsta boven (<b>${bov.namn}</b>) betalar ${c.utslappAmount} ${ico('pengar', 14)} till<br>grönaste laget (<b>${gron.namn}</b>). Ön −${Math.abs(c.utslappOh)}.`, ja: 'JA' },
-    { type: 'solidaritet', pic: ico('solidaritet', 64), rubrik: 'Solidaritetsskatt', tx: `Rikaste laget (<b>${rik.namn}</b>) betalar ${c.solidaritetPengar} ${ico('pengar', 14)} + ${c.solidaritetMaterial} ${ico('material', 14)}<br>som delas mellan de tre andra.`, ja: 'JA — beskatta rikaste' },
-    { type: 'grannskatt', pic: ico('grannskatt', 64), rubrik: 'Grannskatt', tx: `De <b>två rikaste</b> betalar ${c.grannskattAmount} ${ico('pengar', 14)} var<br>som delas mellan de två fattigaste.`, ja: 'JA — ta från de rika' },
+    { type: 'skatt', pic: ico('skatt', 64), rubrik: 'Miljöskatt', ja: 'JA — beskatta boven' },
+    { type: 'utslappshandel', pic: ico('utslappshandel', 64), rubrik: 'Utsläppshandel', ja: 'JA' },
+    { type: 'solidaritet', pic: ico('solidaritet', 64), rubrik: 'Solidaritetsskatt', ja: 'JA — beskatta rikaste' },
+    { type: 'grannskatt', pic: ico('grannskatt', 64), rubrik: 'Grannskatt', ja: 'JA — ta från de rika' },
     // ── SEKTORKONFLIKT (sector) ──
-    { type: 'sektorskatt', pic: ico('sektorskatt', 64), rubrik: 'Industriskatt', tx: `<b>Räven + Örnen</b> betalar ${c.sektorskattAmount} ${ico('pengar', 14)} var<br>som delas mellan Oxen + Björnen.`, ja: 'JA — beskatta industrin' },
-    { type: 'naturbruksskatt', pic: ico('naturbruksskatt', 64), rubrik: 'Naturbruksskatt', tx: `<b>Oxen + Björnen</b> betalar ${c.naturbruksskattAmount} ${ico('pengar', 14)} var<br>som delas mellan Räven + Örnen.`, ja: 'JA — beskatta naturbruket' },
-    { type: 'kustvakt', pic: ico('kustvakt', 64), rubrik: 'Kustvakt', tx: `<b>Räven + Örnen</b> betalar ${c.kustvaktAmount} ${ico('pengar', 14)} var<br>för stormskydd → ön +${c.kustvaktOh}.`, ja: 'JA — skydda kusten' },
-    { type: 'skogsvard', pic: ico('skogsvard', 64), rubrik: 'Skogsvård', tx: `<b>Oxen + Björnen</b> betalar ${c.skogsvardAmount} ${ico('pengar', 14)} var<br>för att återställa skadad skog och mark → ön +${c.skogsvardOh}.`, ja: 'JA — återställ naturen' },
+    { type: 'sektorskatt', pic: ico('sektorskatt', 64), rubrik: 'Industriskatt', ja: 'JA — beskatta industrin' },
+    { type: 'naturbruksskatt', pic: ico('naturbruksskatt', 64), rubrik: 'Naturbruksskatt', ja: 'JA — beskatta naturbruket' },
+    { type: 'kustvakt', pic: ico('kustvakt', 64), rubrik: 'Kustvakt', ja: 'JA — skydda kusten' },
+    { type: 'skogsvard', pic: ico('skogsvard', 64), rubrik: 'Skogsvård', ja: 'JA — återställ naturen' },
   ];
 }
 // Rundans valbara förslag — ALLTID ur server-auktoritativ spelstatus (S.proposalChoices), aldrig
@@ -1650,7 +1650,7 @@ function openPolitikval(power, markerat = null) {
   $('choose-sub').innerHTML = kanLagga ? 'Markera ett kort. Inget läggs fram förrän du trycker på knappen.' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
   $('proplist').innerHTML = visibleProps().map(p => `<div class="propcard propchoice${kanLagga ? '' : ' readonly'}" data-type="${p.type}"${kanLagga ? '' : ' aria-disabled="true"'}>
       <div class="pic">${p.pic}</div>
-      <div class="tx"><b style="color:var(--text)">${p.rubrik}</b><br>${p.tx}</div>
+      <div class="tx"><div class="pt">${p.rubrik}</div><div class="kons">${propKons(p.type)}</div></div>
     </div>`).join('');
   if (kanLagga) document.querySelectorAll('#proplist .propchoice').forEach(el =>
     el.addEventListener('click', () => {
@@ -1688,11 +1688,11 @@ function propKons(type) {
     case 'skatt': return R(W(`Värsta boven (${bov.namn})`), pg(-c.taxAmount)) + R(ARR, W('De andra delar på'), pg(c.taxAmount));
     case 'utslappshandel': return R(W(`Värsta boven (${bov.namn})`), pg(-c.utslappAmount)) + R(ARR, W(`${gron.namn} (grönaste)`), pg(c.utslappAmount)) + oh(c.utslappOh);
     case 'solidaritet': return R(W(`Rikaste (${rik.namn})`), pg(-c.solidaritetPengar), mt(-c.solidaritetMaterial)) + R(ARR, W('De andra delar på'), pg(c.solidaritetPengar), mt(c.solidaritetMaterial));
-    case 'grannskatt': return R(W('De två rikaste'), pg(-c.grannskattAmount)) + R(ARR, W('De två fattigaste'), pg(c.grannskattAmount));
-    case 'sektorskatt': return R(W('Räven + Örnen'), pg(-c.sektorskattAmount)) + R(ARR, W('Oxen + Björnen'), pg(c.sektorskattAmount));
-    case 'naturbruksskatt': return R(W('Oxen + Björnen'), pg(-c.naturbruksskattAmount)) + R(ARR, W('Räven + Örnen'), pg(c.naturbruksskattAmount));
-    case 'kustvakt': return R(W('Räven + Örnen'), pg(-c.kustvaktAmount)) + oh(c.kustvaktOh);
-    case 'skogsvard': return R(W('Oxen + Björnen'), pg(-c.skogsvardAmount)) + oh(c.skogsvardOh);
+    case 'grannskatt': return R(W('De två rikaste'), pg(-c.grannskattAmount), W('var')) + R(ARR, W('De två fattigaste'), pg(c.grannskattAmount), W('var'));
+    case 'sektorskatt': return R(W('Räven + Örnen'), pg(-c.sektorskattAmount), W('var')) + R(ARR, W('Oxen + Björnen'), pg(c.sektorskattAmount), W('var'));
+    case 'naturbruksskatt': return R(W('Oxen + Björnen'), pg(-c.naturbruksskattAmount), W('var')) + R(ARR, W('Räven + Örnen'), pg(c.naturbruksskattAmount), W('var'));
+    case 'kustvakt': return R(W('Räven + Örnen'), pg(-c.kustvaktAmount), W('var')) + oh(c.kustvaktOh);
+    case 'skogsvard': return R(W('Oxen + Björnen'), pg(-c.skogsvardAmount), W('var')) + oh(c.skogsvardOh);
   }
   return '';
 }

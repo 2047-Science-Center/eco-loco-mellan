@@ -592,7 +592,7 @@
   #ov-choose .propcard { transition: all .12s ease; }   /* markeringen byter direkt */
   #ov-choose .propcard.pick, #ov-choose .propcard.fade { transition-duration: .45s; }
   #ov-choose .propcard.vald { border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold) inset, 0 0 24px rgba(201,169,79,.3); }   /* markerat, ännu inte lagt */
-  #ov-choose .propcard.vald b:first-child::after { content: 'VALT'; margin-left: 14px; padding: 2px 12px; border-radius: 999px; background: var(--gold); color: #14110b; font-size: 18px; letter-spacing: 2px; vertical-align: 3px; }
+  #ov-choose .propcard.vald .pt::after { content: 'VALT'; margin-left: 14px; padding: 2px 12px; border-radius: 999px; background: var(--gold); color: #14110b; font-size: 18px; letter-spacing: 2px; vertical-align: 3px; }
   #btn-choose-ok:disabled { opacity: .3; filter: grayscale(.8); cursor: default; }
   #ov-choose .propcard.pick { border-color: var(--gold); box-shadow: 0 0 30px rgba(201,169,79,.35); transform: scale(1.02); opacity: 1; filter: none; }
   #ov-choose .propcard.fade { opacity: .25; filter: grayscale(.8); }
@@ -679,6 +679,17 @@
   #ov-vote.pk .kons .sep { color: var(--dim); } #ov-vote.pk .kons .arr { color: var(--gold); font-size: 30px; }
   #ov-vote.pk .kons .cond { font-size: 22px; color: var(--text); font-weight: 700; }
   #ov-vote.pk .kons .ke { margin-top: 6px; }
+  /* Väljarens kort visar samma rader som omröstningen, men tätare: fyra kort ska få plats på skärmen. */
+  #ov-choose .propcard { padding: 12px 22px; gap: 24px; margin-bottom: 14px; }
+  #ov-choose .propcard .pic { flex: none; display: flex; } #ov-choose .propcard .pic svg { width: 88px; height: 88px; }
+  #ov-choose .propcard .tx { flex: 1; min-width: 0; line-height: 1.2; }
+  #ov-choose .pt { font-size: 28px; font-weight: 800; margin-bottom: 6px; color: var(--text); }
+  #ov-choose .kons { display: flex; flex-direction: column; gap: 3px; }
+  #ov-choose .kons .r { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 12px; font-size: 22px; font-weight: 700; }
+  #ov-choose .kons .who { display: flex; align-items: center; gap: 8px; }
+  #ov-choose .kons b { font-family: var(--font-num); font-size: 29px; }
+  #ov-choose .kons .sy, #ov-choose .kons .isl { display: flex; } #ov-choose .kons svg { width: 28px; height: 28px; }
+  #ov-choose .kons .up { color: var(--led-green); } #ov-choose .kons .down { color: var(--led-red); } #ov-choose .kons .arr { color: var(--gold); font-size: 26px; }
   @keyframes awb-in { from { opacity: 0; transform: translate(-50%, 46px); } to { opacity: 1; transform: translate(-50%, 0); } }
   @keyframes awb-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
   @keyframes awb-logo { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: none; } }
@@ -1204,7 +1215,7 @@
 
   <!-- Välj förslag -->
   <div id="room-bg"></div>
-  <div class="overlay" id="ov-choose"><div class="modal" style="width:840px">
+  <div class="overlay" id="ov-choose"><div class="modal" style="width:900px">
     <h2 id="choose-title"><span data-ico="rosta" data-sz="30"></span> LÄGG ETT FÖRSLAG</h2>
     <div class="sub" id="choose-sub"></div>
     <div class="politimer" id="choose-timer"></div>
