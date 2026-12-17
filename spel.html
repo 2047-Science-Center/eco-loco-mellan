@@ -278,7 +278,7 @@
   #ov-dilemma { background: rgba(6,5,3,.92); }
   #ov-dilemma .dz { width: 1560px; }
   /* Spelledarens "händelse på ön": ruta ovanpå kartan (förlaga design/dilemma-pa-kartan-forslag.html) */
-  #ov-dilemma.gm { background: rgba(8,7,5,.45); }
+  #ov-dilemma.gm { background: rgba(8,7,5,.80); }
   #ov-dilemma.gm .dz { zoom: .82; flex: none; background: #1b1812; border: 4px solid var(--gold); border-radius: 26px; padding: 34px 40px; box-shadow: 0 30px 90px rgba(0,0,0,.8); }
   #ov-dilemma .dz-head { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid var(--edge); padding-bottom: 16px; margin-bottom: 22px; }
   #ov-dilemma .dz-lbl { display: flex; align-items: center; gap: 14px; font-size: 30px; letter-spacing: 5px; text-transform: uppercase; color: var(--gold); font-weight: 800; }
@@ -602,7 +602,7 @@
   .pw-ban .ring { font-size: 38px; font-weight: 700; letter-spacing: 2px; color: var(--acc); margin-top: -2px; animation: awb-up .45s 4.9s ease-out both; }
   /* Resultat-popup */
   #ov-result { background: linear-gradient(rgba(6,5,4,.80), rgba(6,5,4,.88)); }
-  #ov-result.gm { background: rgba(8,7,5,.45); }   /* spelledarens dilemma: resultatet ovanpå ön (som #ov-dilemma.gm) */
+  #ov-result.gm { background: rgba(8,7,5,.80); }   /* spelledarens dilemma: resultatet ovanpå ön (som #ov-dilemma.gm) */
   #ov-result .rp { width: 1000px; padding: 34px 44px; border: 4px solid var(--acc); border-radius: 26px; background: linear-gradient(90deg, rgba(14,12,8,.97), rgba(24,21,15,.96)); box-shadow: 0 24px 70px rgba(0,0,0,.65), 0 0 60px color-mix(in srgb, var(--acc) 30%, transparent); display: flex; flex-direction: column; gap: 26px; align-items: center; animation: rp-in .5s cubic-bezier(.2,.9,.25,1) both; }
   #ov-result .rp.ok { --acc: var(--led-green); } #ov-result .rp.no { --acc: var(--led-red); }
   #ov-result .rtop { display: flex; align-items: center; gap: 34px; width: 100%; } #ov-result .ri { display: flex; } #ov-result .rm { flex: 1; }
@@ -631,6 +631,7 @@
   /* Flash-dilemma: animationer (utseendet är oförändrat). Dilemmat glider in, valt kort markeras, nya röster poppar, resultatkortet glider in. */
   #ov-dilemma { background: transparent; }
   #ov-dilemma::before { content: ''; position: absolute; inset: 0; background: rgba(6,5,3,.86); animation: awfade .9s ease both; }   /* kontrollrummet tonas först mörkt (0,9 s) ... */
+  #ov-dilemma.gm::before { display: none; }   /* spelledarens ruta ligger ovanpå ön: bara mörkret i #ov-dilemma.gm (80 %), inte kontrollrummets */
   #ov-dilemma .dz { position: relative; }
   #ov-dilemma.open .dz { animation: dz-in .6s .8s cubic-bezier(.2,.9,.25,1) both; }   /* ... därefter glider dilemmat in */
   #ov-dilemma .dz.out { animation: dz-out .4s ease both; }

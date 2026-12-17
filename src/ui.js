@@ -2045,6 +2045,9 @@ function rebuildFromState(S) {
     if (S.proposal.kind === 'dilemma') {   // reconnect mitt i ett dilemma → bygg payload ur banken
       const d = dilemmaById(S.proposal.dilemmaId);
       if (d) openDilemmaModal({ id: d.id, rubrik: d.namn, text: d.text, alternativ: { A: { namn: d.alternativ.A.namn }, B: { namn: d.alternativ.B.namn } }, bild: d.bild || null });
+    } else if (S.proposal.type === 'event') {   // erbjudande (Sponsrat): samma ruta ovanpå ön som när det öppnades; statet bär bankens fältnamn → översätt som motorns proposalOpened
+      const ev = S.proposal.event || {};
+      openSponsratModal({ ...S.proposal, event: { ...ev, ja: ev.pengarTillJa, dzBild: ev.bild || null } });
     } else openVoteModal(S.proposal);
   }
   $('ov-start').classList.remove('open');
