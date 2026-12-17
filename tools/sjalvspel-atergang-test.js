@@ -41,6 +41,8 @@ async function spelaTillForlust(bs) {
     for (const b of bs) { b.send({ type: 'selectCard', tier: 'smutsig', reqId: ++reqId }); }
     await delay(150);
     for (const b of bs) b.send({ type: 'klar' });
+    a.send({ type: 'gmcmd', cmd: 'award_next' });                          // Mellan/Skola kör alltid med spelledare: prisutdelningen väntar på award_next
+    { const S = a.sista?.state; if (S && !S.proposal && S.proposalChoices?.length && S.powerTeam) bs.find(b => b.lag === S.powerTeam)?.send({ type: 'openProposal', ptype: S.proposalChoices[0] }); }   // Ö-rådet: ordföranden lägger fram
     const p = bs[0].sista?.state?.proposal;
     if (p && !p.resolved) for (const b of bs) b.send({ type: 'vote', choice: 'A' });
     await delay(250);

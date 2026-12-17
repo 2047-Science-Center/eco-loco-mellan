@@ -72,8 +72,9 @@ try {
     ok(antal('dilemmaOpened') === n0 && anvanda().length === u0, 'gmDecision under Ö-råd avvisat — dilemmat ej öppnat, ej förbrukat');
     ok(sista?.state?.proposal == null || sista.state.proposal.kind !== 'dilemma', 'ingen dilemma-proposal skapades på motorn');
     const power = log.filter(x => x.ev === 'politicsStart').pop()?.p?.power;
-    const pl = bs.find(b => b.lag === power) || a; pl.send({ type: 'politicsSkip' });
-    ok(await vanta(() => namn().includes('politicsDone'), 6000), 'Ö-rådet avslutas normalt efter att spelledarförsöken avvisats');
+    const pl = bs.find(b => b.lag === power) || a; await vanta(() => sista?.type === 'politicsTimer', 9000);
+    pl.send({ type: 'openProposal', ptype: sista.state.proposalChoices[0] }); await delay(300); bs.forEach(b => b.send({ type: 'vote', yes: false }));   // ordföranden lägger fram, alla röstar (politicsSkip är avvecklat)
+    ok(await vanta(() => namn().includes('politicsDone'), 12000), 'Ö-rådet avslutas normalt efter att spelledarförsöken avvisats');
     await delay(7000);                                                    // årsbanderoll → byggtimern
     console.log('4) Samma dilemma kan startas i byggfasen (inte förbrukat av de avvisade försöken)');
     const n1 = antal('dilemmaOpened'); gm('vattenbrist');
