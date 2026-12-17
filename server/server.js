@@ -822,6 +822,7 @@ function startTimer() {
     if (timerLeft <= 10 && timerLeft > 0 && !countdownFired) { countdownFired = true; riggSend('ecoloco/rigg/countdown', 1); }
     if (timerLeft <= 0) { riggSend('ecoloco/rigg/countdown', 0); stopTimer(); forceResolve(); }
   }, 1000);
+  if (klar.size) maybeResolve();   // KLAR-tryck som gjordes i glappet efter Ö-rådet (före byggtimern) räknas nu. Bara om någon tryckt: utan skärmar skulle en omspelad runda annars lösas om och om igen i samma anrop
 }
 function stopTimer() {
   for (const id of [...offers.keys()]) stangOffer(id, 'tiden är slut', 'tid');
@@ -870,6 +871,7 @@ function setPaused(on) {
   riggSend('ecoloco/rigg/paus', paused ? 1 : 0);
   console.log(`[spel] paus = ${paused}`);
   if (!paused && politics?.stage === 'vote') checkBotVotes();   // en skärm kan ha tappats under pausen
+  if (!paused && klar.size && engine?._decisionSystem === 'politics') maybeResolve();   // alla hann trycka AVSLUTA ÅR före eller under pausen
 }
 
 // Prisutdelning: visa full rundtid men låt den stå stilla tills alla levande människor
@@ -1035,7 +1037,7 @@ function forceResolve() {
   mockOpponentsAct(engine, humanIds());
   engine.endRound();
 }
-// Mellan/Skola: bokslut och AVSLUTA ÅR hör till byggtiden (byggtimern går). Utan spärren löstes ett helt år tyst om sista
+// Mellan/Skola: bokslutet hör till byggtiden (byggtimern går); AVSLUTA ÅR i glappet före den sparas till startTimer(). Utan spärren löstes ett helt år tyst om sista
 // skärmen tappade kontakten, eller alla tryckte AVSLUTA, mitt i örådet. Flash (dilemman) är oförändrad.
 function utanforByggtiden() { return engine?._decisionSystem === 'politics' && !timerInt; }
 function maybeResolve() {
@@ -1495,7 +1497,8 @@ wss.on('connection', ws => {
         break;
       }
       case 'klar': {
-        if (lag && !klar.has(lag) && !(started && utanforByggtiden())) {
+        if (cer || politics || (dilemma && !dilemma.buildPhase) || resolvingNow) break;   // KLAR nekas under prisutdelning, Ö-råd och bokslut — men sparas i glappet efter Ö-rådet (före byggtimern); räknas när startTimer() kör maybeResolve()
+        if (lag && !klar.has(lag)) {
           klar.add(lag);
           broadcast({ type: 'klarUpdate', klar: [...klar], senast: lag, humans: liveHumanIds().length });
           maybeResolve();   // alla mänskliga lag klara → bokslutet körs direkt, timern väntas inte ut

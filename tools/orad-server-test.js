@@ -246,6 +246,32 @@ try {
     await starta('mellan'); await tillRad({ forslagstid: false }); const i = pult.m.length; await spelsek(7);
     ok(!pult.ev('politicsDone', i).length, 'en gammal väntan avslutar inte det nya partiets råd');
   }
+
+  for (const variant of ['mellan', 'skola']) {
+    console.log(`10) ${variant}: AVSLUTA ÅR i glappet mellan rådet och byggtiden`);
+    await starta(variant); await tillRad(); const i = pult.m.length;
+    const tryck = () => alla().forEach(b => b.ws.readyState === 1 && b.send({ type: 'klar' }));
+    const klarUt = fran => pult.m.slice(fran).filter(x => x.type === 'klarUpdate' && x.klar.length).length;
+    const slut = fran => pult.m.slice(fran).findIndex(x => x.type === 'resolveStart');
+    tryck(); await delay(60);
+    ok(!klarUt(i), 'under rådet nekas trycket');
+    await radetSlut(i); const g = pult.m.length; tryck(); await delay(60);
+    ok(klarUt(g) === LAG.length && slut(g) < 0, 'i glappet sparas trycken, men året avslutas inte före byggtiden', `${klarUt(g)} ${slut(g)}`);
+    await vanta(() => slut(g) >= 0, 6000);
+    const t = pult.m.slice(g).findIndex(x => x.type === 'timer' && !x.paused);
+    ok(t >= 0 && slut(g) > t && pult.m.slice(g + t, g + slut(g)).filter(x => x.type === 'timer').length === 1, 'året avslutas direkt när byggtiden börjar, utan nytt tryck');
+    ok(!!await vanta(() => pult.ev('politicsStart', g)[0], 12000), 'nästa råd kommer');
+    await delay(60); ok((await motor()).round === 3 && pult.m.slice(g).filter(x => x.type === 'resolveStart').length === 1, 'bara ett år har gått');
+  }
+
+  console.log('11) AVSLUTA ÅR i glappet och sedan paus');
+  {
+    await starta('mellan'); await tillRad(); const r = pult.m.length; await radetSlut(r); const i = pult.m.length;
+    alla().forEach(b => b.send({ type: 'klar' })); await delay(40); pult.send({ type: 'pause', on: true }); await spelsek(12);
+    const slut = () => pult.m.slice(i).filter(x => x.type === 'resolveStart').length;
+    ok(slut() === 0, 'året står still under pausen');
+    pult.send({ type: 'pause', on: false }); ok(await vanta(() => slut() === 1, 2000), 'och avslutas när pausen släpps');
+  }
   ok(!/TypeError|ReferenceError|Unhandled/.test(logg), 'inga fel i serverloggen', logg.match(/.*(TypeError|ReferenceError).*/)?.[0]);
 } catch (e) { ok(false, `oväntat fel: ${e.stack}`); console.error(logg.split('\n').filter(l => !l.startsWith('[rigg')).slice(-15).join('\n')); }
 srv.kill('SIGKILL');
