@@ -2236,12 +2236,13 @@ function oppnaNarrativ() {
 // 'trailerDone' — och senast efter dur (failsafe) så flödet (tutorial/spel) ALDRIG fastnar.
 // En äldre .mp4-src spelas fortfarande i <video> (bakåtkompatibelt).
 let trailerFailsafe = null, trailerRiv = null;
-// T3 (Klara 2026-12-14): introfilmen från bänkens EGEN disk. Bänken kör drift/mint/film-lokalt.py på 127.0.0.1:8767
-// (serverar repots assets/trailer-film/). Vid sidladdning jämförs bänkens spel-sv.html (pekar ut klippen via
-// innehållsavtryck) med serverns: identiska → filmen spelas lokalt, men klockan hämtas fortfarande från servern
-// (?tid=) så alla skärmar är i synk. Allt annat (ingen lokal server, annan version, fel) → serverns kopia som förut.
+// T3 (Klara 2026-12-14, slutfilmerna 2026-12-17): filmerna från bänkens EGEN disk. Bänken kör drift/mint/film-lokalt.py på
+// 127.0.0.1:8767. Vid sidladdning jämförs varje films sida + delar (klippen pekas ut via innehållsavtryck) med serverns:
+// identiska → filmen spelas lokalt, men klockan hämtas fortfarande från servern (?tid=) så alla skärmar är i synk.
+// Allt annat (ingen lokal server, annan version, fel) → serverns kopia som förut.
 const FILM_LOKAL = 'http://127.0.0.1:8767';
-let filmLokalOk = false;
+const FILMER = ['assets/trailer-film/', ...['k1', 'k2', 'k1f', 'k2f'].map(id => `assets/slutfilm/${id}/`)];
+const filmLokalOk = new Set();   // mappar där bänkens kopia är identisk med serverns
 (async () => {
   if (!ONLINE || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return;   // spelar redan lokalt
   const hamta = async (url) => {
@@ -2249,14 +2250,21 @@ let filmLokalOk = false;
     try { const r = await fetch(url, { cache: 'no-store', signal: ctl.signal }); return r.ok ? await r.text() : null; }
     catch { return null; } finally { clearTimeout(t); }
   };
-  const lokal = await hamta(`${FILM_LOKAL}/assets/trailer-film/spel-sv.html`);
-  if (!lokal) return;
-  const server = await hamta('assets/trailer-film/spel-sv.html');
-  filmLokalOk = !!server && server === lokal;
-  console.info(`[trailer] filmen spelas ${filmLokalOk ? 'från bänkens disk' : 'från servern (lokal kopia har annan version)'}`);
+  for (const mapp of FILMER) {
+    const lika = async fil => {
+      const lokal = await hamta(`${FILM_LOKAL}/${mapp}${fil}`);
+      return lokal && lokal === await hamta(mapp + fil) ? lokal : null;
+    };
+    const sida = await lika('spel-sv.html');
+    let ok = !!sida && !!(await lika('skarm.html'));
+    for (const del of new Set(sida?.match(/compositions\/[\w-]+\.html/g) || [])) ok = ok && !!(await lika(del));
+    if (ok) filmLokalOk.add(mapp);
+    console.info(`[film] ${mapp} spelas ${ok ? 'från bänkens disk' : 'från servern'}`);
+    if (!sida && mapp === FILMER[0] && !(await hamta(`${FILM_LOKAL}/ok`))) return;   // ingen lokal filmserver på den här skärmen
+  }
 })();
 function trailerKalla(src) {
-  if (!filmLokalOk || !/^assets\/trailer-film\//.test(src)) return src;
+  if (![...filmLokalOk].some(mapp => src.startsWith(mapp))) return src;
   return `${FILM_LOKAL}/${src}${src.includes('?') ? '&' : '?'}tid=${encodeURIComponent(location.origin + '/time')}`;
 }
 // Mjuk övergång efter filmen (Klara 2026-11-27): filmens sista bild ligger KVAR medan introt tonar in svart ovanpå
@@ -2343,7 +2351,8 @@ game.on('slutfilm', p => {
   const visaRam = () => { ram.style.transition = 'opacity .25s ease'; ram.style.opacity = '1'; };
   ram.addEventListener('load', visaRam, { once: true });
   setTimeout(visaRam, 2500);   // reservvisning om 'load' uteblir
-  ramNavigera(ram, `${src}?start_at=${Number(p?.start_at) || (Date.now() + 1500)}`);
+  const kalla = trailerKalla(src);   // bänkens egen disk om kopian är identisk, annars servern
+  ramNavigera(ram, `${kalla}${kalla.includes('?') ? '&' : '?'}start_at=${Number(p?.start_at) || (Date.now() + 1500)}`);
   clearTimeout(slutfilmFailsafe);
   slutfilmFailsafe = setTimeout(doljSlutfilm, ((p?.dur || 45) + 3) * 1000);   // dölj senast efter filmens längd
 });
