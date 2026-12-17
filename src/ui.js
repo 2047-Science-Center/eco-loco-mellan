@@ -3486,6 +3486,29 @@ if (params.has('avslutsprov')) {
   const ar = kvariant === 'flash' ? 4 : 8;
   const prov = (id) => { try { audio.play(id); } catch {} };          // PROV: rösten lokalt på skärmen
   const paus = ms => new Promise(r => setTimeout(r, ms));
+  // PROV: vänta in att röstfilen är laddad innan den spelas, så bild och röst syncar (annars hänger
+  // ljudet efter första gången eftersom filen hämtas just då). Fallback efter maxMs → kör ändå.
+  const redo = (id, maxMs = 1600) => new Promise(r => {
+    const a = audio.sfx && audio.sfx[id];
+    if (!a || a.readyState >= 3) return r();                           // saknad eller redan laddad → kör
+    let klar = false;
+    const ok = () => { if (!klar) { klar = true; a.removeEventListener('canplaythrough', ok); r(); } };
+    a.addEventListener('canplaythrough', ok);
+    try { a.load(); } catch {}
+    setTimeout(ok, maxMs);
+  });
+  // PROV: spela en röst och vänta tills den faktiskt TYSTNAT (+ extraMs), så nästa steg aldrig krockar
+  // — oavsett om klippet startade lite sent. Tak på maxMs ifall 'ended' aldrig kommer (saknad fil m.m.).
+  const spelaVanta = (id, extraMs = 600, maxMs = 9000) => new Promise(r => {
+    const a = audio.sfx && audio.sfx[id];
+    prov(id);
+    if (!a) return setTimeout(r, extraMs);
+    let klar = false;
+    const klarnu = () => { if (!klar) { klar = true; a.removeEventListener('ended', slut); r(); } };
+    const slut = () => setTimeout(klarnu, extraMs);
+    a.addEventListener('ended', slut, { once: true });
+    setTimeout(klarnu, maxMs);
+  });
   const NAMN = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };
   const komm = () => 1 + Math.floor(Math.random() * 5);
   ['ov-attract', 'ov-narrativ', 'ov-start'].forEach(id => $(id)?.classList.remove('open'));
@@ -3495,7 +3518,8 @@ if (params.has('avslutsprov')) {
   document.body.appendChild(hint);
   hint.addEventListener('pointerdown', () => {
     audio.unlock(); hint.textContent = '…';
-    setTimeout(async () => {                 // kort paus så röstfilerna hinner laddas (bara i provet)
+    (async () => {
+      await redo('orad_samlas', 2500);       // vänta in rådet-samlas-rösten så den syncar med skylten
       hint.remove();
       // 1) ÖRÅD — RÅDET SAMLAS (samma skylt som i spelet)
       prevAwardBild = '';
@@ -3505,23 +3529,34 @@ if (params.has('avslutsprov')) {
         + `<div class="lg"><span class="halo"></span>${ico('orad', 150)}</div>`
         + `<div class="info row"><div class="nm">ÖRÅD</div><div class="sub">– RÅDET SAMLAS</div></div>`
         + `<div class="vl"><span class="lab">ÅR</span><span class="num2">${ar}</span></div></div>`;
-      $('ov-award').classList.add('open');
-      prov('orad_samlas');
-      await paus(3500);
+      await redo('orad_samlas', 3000);         // ha rösten laddad innan den spelas
+      await new Promise(res => {               // visa skylten EXAKT när rösten börjar låta (tajt sync), vänta tills den tystnat
+        const a = audio.sfx && audio.sfx['orad_samlas'];
+        const visa = () => $('ov-award').classList.add('open');
+        if (!a) { visa(); prov('orad_samlas'); return setTimeout(res, 3500); }
+        a.addEventListener('playing', visa, { once: true });
+        a.addEventListener('ended', () => setTimeout(res, 800), { once: true });   // +0,8 s efter att rösten tystnat → ingen krock med första priset
+        prov('orad_samlas');
+        setTimeout(visa, 1200);                // reservvisning om 'playing' dröjer
+        setTimeout(res, 9000);                 // tak så sekvensen aldrig fastnar
+      });
       // 2) PRISUTDELNING — ledande → eldsjäl → sabotör (intro → lagnamn → slumpad kommentar)
+      //    Gott om tid mellan replikerna och EXTRA paus efter kommentaren så hela den hinner höras
+      //    innan nästa pris (Klara 2026-12-17).
       const priser = [
         { typ: 'led', w: { teamId: 'aker', namn: 'Oxen', varde: 142 } },
         { typ: 'eld', w: { teamId: 'skog', namn: 'Björnen', varde: 23 } },
         { typ: 'sab', w: { teamId: 'stad', namn: 'Örnen', varde: 31 } },
       ];
       for (const p of priser) {
+        await redo(`${p.typ}_intro`, 1200);  // ha intro-rösten redo innan kortet byts
         await tonaUtOrad();
         renderAwardCard(p.typ, p.w);
         $('ov-award').classList.add('open');
         prov(`${p.typ}_intro`);
-        await paus(1800); prov(`namn_${NAMN[p.w.teamId]}`);
-        await paus(1600); prov(`${p.typ}_komm_${komm()}`);
-        await paus(1600);
+        await paus(2000); prov(`namn_${NAMN[p.w.teamId]}`);
+        await paus(2200); prov(`${p.typ}_komm_${komm()}`);
+        await paus(4200);                    // låt kommentaren klinga ut innan nästa pris
       }
       $('ov-award').classList.remove('open');
       await paus(400);
@@ -3535,7 +3570,7 @@ if (params.has('avslutsprov')) {
         knapp: vinst ? 'SE ÖN FÖLL ▸' : 'SE VINST ▸',
         onKnapp: () => { location.search = `?avslutsprov=${vinst ? 'forlust' : 'vinst'}${kvariant === 'flash' ? '&variant=flash' : ''}`; },
       });
-    }, 800);
+    })();
   }, { once: true });
 }
 
