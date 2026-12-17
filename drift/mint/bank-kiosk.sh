@@ -23,8 +23,9 @@ if systemctl --user list-unit-files 2>/dev/null | grep -q '^eco-loco-server'; th
 fi
 
 URL="${1:-}"
-[ -n "$URL" ] || URL="$(grep -o -- '--app="[^"]*"' "$KIOSK" 2>/dev/null | head -1 | sed 's/^--app="//; s/"$//')"
-[ -n "$URL" ] || URL="$(sed -n 's/^URL="\(.*\)"$/\1/p' "$KIOSK" 2>/dev/null | head -1)"
+# Bara en RIKTIG adress räknas: vårt eget kioskskript innehåller --app="$URL", och att läsa den raden skrev sönder adressen
+# andra gången skriptet kördes (örnen 2026-12-17). Är kioskskriptet redan trasigt tas adressen ur säkerhetskopian.
+[ -n "$URL" ] || URL="$(cat "$KIOSK" "$KIOSK.fore-bank-kiosk" 2>/dev/null | grep -oE 'https?://[^"$ ]+/spel\.html[^"$ ]*' | head -1)"
 [ -n "$URL" ] || { echo "  ! hittar ingen spel-URL — kör: bash drift/mint/bank-kiosk.sh http://<server>:8765/spel.html?online=1&lag=<lag>"; exit 1; }
 CHROMIUM="$(command -v chromium || command -v chromium-browser || echo /usr/bin/chromium)"
 

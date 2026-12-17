@@ -13,7 +13,12 @@ if [ ! -x "$KIOSK" ]; then
   exit 0
 fi
 echo "== Laddar om spelskärmen =="
+# En kiosk som ännu väntar på servern ska inte starta ett eget fönster bredvid det nya.
+pkill -f 'eco-loco-kiosk\.sh' 2>/dev/null
 pkill -f 'chromium.*--app=.*spel\.html' 2>/dev/null
+# Har webbläsaren frusit lyder den inte → vänta max 3 s, stäng den sedan med tvång.
+for i in 1 2 3 4 5 6; do pgrep -f 'chromium.*--app=.*spel\.html' >/dev/null 2>&1 || break; sleep 0.5; done
+pkill -9 -f 'chromium.*--app=.*spel\.html' 2>/dev/null
 rm -f "$HOME/.config/chromium/Singleton"* 2>/dev/null
 sleep 1.5
 export DISPLAY="${DISPLAY:-:0}"
