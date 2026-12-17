@@ -1,14 +1,17 @@
 // tools/rost-slut-test.js — Centralmaktens röster EFTER spelstart (öråd + pris) går till riggen
 // SERVERDRIVET, en gång per tillfälle, och BARA när röstreglaget rostAuto är på.
-//   Flash  → rostAuto PÅ  → örådet samlas + prisrösterna (intro → lagnamn → kommentar) ska gå ut.
-//   Mellan → rostAuto AV  → inga slutröster alls (spelledaren slår på vid behov).
-// Kör mot en rigg-port som inte finns (RIGG_PORT=1) → når aldrig den skarpa riggen; granskar serverns
+//   Flash          → rostAuto PÅ  → örådet samlas + prisrösterna (intro → lagnamn → kommentar) ska gå ut.
+//   Mellan         → rostAuto AV  → inga slutröster alls (default).
+//   Mellan + toggel → rostAuto PÅ → spelledaren slog på "centralmeddelanden" → rösterna ska gå ut.
+// Röstläget skickas EXPLICIT i varje delprov (gmcmd rostAuto) så den sparade lägesfilen inte smittar mellan
+// proven. Kör mot en rigg-port som inte finns (RIGG_PORT=1) → når aldrig den skarpa riggen; granskar serverns
 // [rigg→]-logg. Reserverad testportrymd 8950–8999. Exit 1 vid fel.
 //   node tools/rost-slut-test.js
 import { spawn } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -27,7 +30,7 @@ function client(port) {
 }
 
 // Driv ett parti till (och en bit in i) prisceremonin, returnera serverloggen.
-async function korParti(port, variant, { vantaRost } = {}) {
+async function korParti(port, variant, { vantaRost, rost } = {}) {
   const srv = spawn('node', [join(HERE, '..', 'server', 'server.js')], { env: { ...process.env, PORT: String(port), RIGG_BROKER: '127.0.0.1', RIGG_PORT: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   const buf = [];
   srv.stdout.on('data', d => buf.push(d.toString())); srv.stderr.on('data', d => buf.push(d.toString()));
@@ -41,6 +44,7 @@ async function korParti(port, variant, { vantaRost } = {}) {
     if (!await a.wait(m => m.type === 'hello-ack', 3000)) throw new Error('ingen hello-ack');
     a.send({ type: 'gmcmd', cmd: 'gm', on: false }); await delay(150);   // tvinga SELFPLAY (server kan ha ärvt GM-läge ur data/spelledare-lage.json) → auto-stegaren kör priserna
     if (variant) { a.send({ type: 'gmcmd', cmd: 'variant', val: variant }); await delay(250); }   // välj version (GM-kommando) → gäller nästa newEngine()
+    a.send({ type: 'gmcmd', cmd: 'rostAuto', on: rost === undefined ? null : rost }); await delay(200);   // sätt röstläget EXPLICIT (null=variantens default) → isolerat från sparad lägesfil
     a.send({ type: 'startGame' });
     if (!await a.wait(isEv('roundStart'), 5000)) throw new Error('runda 1 startade aldrig');
     a.send({ type: 'selectCard', tier: 'standard', reqId: 1 });
@@ -59,9 +63,9 @@ const rostRader = (log, re) => log.split('\n').filter(l => /^\[rigg→\] ecoloco
 const antal = (log, id) => log.split('\n').filter(l => l.trim() === `[rigg→] ecoloco/rigg/intro rost:${id}`).length;
 
 try {
-  // ——— FLASH: rostAuto PÅ ———
-  console.log('Flash (rostAuto på):');
-  const flog = await korParti(8952, 'flash', { vantaRost: true });
+  // ——— FLASH: variantens default = rostAuto PÅ ———
+  console.log('Flash (default: rostAuto på):');
+  const flog = await korParti(8952, 'flash', { vantaRost: true, rost: null });   // null = följ variant → Flash på
   ok(antal(flog, 'orad_samlas') === 1, 'örådet samlas-rösten går ut exakt en gång (en tillfälles-spärr)');
   ok(rostRader(flog, /rost:(led|eld|sab)_intro/).length >= 1, 'minst ett pris-intro ("Årets …") går ut');
   ok(rostRader(flog, /rost:namn_(oxen|bjornen|raven|ornen)/).length >= 1, 'minst ett lagnamn går ut');
@@ -69,11 +73,24 @@ try {
   // ingen slutröst får läcka på fel kanal (ljud) eller som okänd nyckel
   ok(!/rost:(namn_aker|namn_skog|namn_tundra|namn_stad)/.test(flog), 'lagnamn skickas med djurnyckel (oxen/bjornen/…), inte lag-id');
 
-  // ——— MELLAN: rostAuto AV ———
-  console.log('Mellan (rostAuto av):');
-  const mlog = await korParti(8953, null);   // default = mellan
+  // ——— MELLAN: variantens default = rostAuto AV ———
+  console.log('Mellan (default: rostAuto av):');
+  const mlog = await korParti(8953, null, { rost: null });   // null = följ variant → Mellan av
   ok(rostRader(mlog, /./).length === 0, 'inga slutröster alls (reglaget av; introt körs inte i testet)');
+
+  // ——— MELLAN + SPELLEDARTOGGEL: rostAuto PÅ ———
+  console.log('Mellan + centralmeddelanden PÅ (spelledartoggel):');
+  const tlog = await korParti(8954, null, { vantaRost: true, rost: true });   // override PÅ → rösterna ska gå ut i Mellan
+  ok(antal(tlog, 'orad_samlas') === 1, 'örådet samlas-rösten går ut exakt en gång (toggeln slog på rösterna)');
+  ok(rostRader(tlog, /rost:(led|eld|sab)_intro/).length >= 1, 'minst ett pris-intro går ut när spelledaren slagit på');
 } catch (e) { ok(false, e.message); }
+
+// Städa: nollställ röst-overriden i den sparade lägesfilen så proven inte lämnar Mellan med rösterna på.
+try {
+  const LAGE = join(HERE, '..', 'data', 'spelledare-lage.json');
+  const l = JSON.parse(readFileSync(LAGE, 'utf8'));
+  if (l.rostAutoOverride !== null) { l.rostAutoOverride = null; writeFileSync(LAGE, JSON.stringify(l)); }
+} catch { /* ingen lägesfil → inget att städa */ }
 
 console.log(fails ? `\nFAIL: ${fails}` : '\nALLA KONTROLLER GRÖNA — slutröster serverdrivna, gatade av rostAuto');
 process.exit(fails ? 1 : 0);

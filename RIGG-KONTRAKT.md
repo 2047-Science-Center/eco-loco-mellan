@@ -38,6 +38,7 @@ Retur-kanal (spelledarpanel → server, icke-retained): `ecoloco/spel/gm`
 | Payload | Effekt (server.js) |
 |---------|--------------------|
 | `{"cmd":"gm","on":true\|false}` | serverns GM-läge: händelser via ja/nej (på) eller 50 %-auto (av) + award-takt |
+| `{"cmd":"rostAuto","on":true\|false\|null}` | **CENTRALMEDDELANDEN** (Centralmaktens auto-röster, `rostAuto`): `true`=på, `false`=av, `null`=följ variantens default (Flash på, Mellan/Skola av). Verkar direkt på pågående parti + sätter default för nästa; överlever omstart. Panelen speglar läget via `rostAuto`/`rostAutoOverride` i lobby/state. Flash behöver aldrig slås på för hand; knappen är främst till för Mellan/Skola |
 | `{"cmd":"pengaslapp"}` | +10 pengar & +10 material till alla fyra lag (under pågående runda) |
 | `{"cmd":"event","beslut":"ja"\|"nej"}` | kör/hoppa rundans händelseförslag (GM-läge, en gång/runda) |
 | `{"cmd":"award_next"}` | stega award-ceremonin ett pris (GM-läge) |

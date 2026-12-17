@@ -208,18 +208,24 @@ let finaleSent = false;        // KRÖNING: final-cuen (win/lose) skickas EN gå
 // triggas via spelledarens ja/nej (GM PÅ) eller slumpas automatiskt med chansPerRunda (GM AV),
 // och om award-ceremonin stegas för hand eller av 10 s-klockan. Motorn får bara veta av/på via setGm().
 let gmMode = false;
+// RÖST-TOGGEL (Klara 2026-12-17): i Mellan/Skola är Centralmaktens röster AV som default, men spelledar-
+// panelen kan slå PÅ dem ("centralmeddelanden") via gmcmd {cmd:'rostAuto', on:bool}. null = följ variantens
+// default (Flash på, Mellan/Skola av); true/false = spelledaren har tvingat ett läge. Överlever nytt parti +
+// omstart (sparas i lägesfilen). Själva panelknappen byggs i en annan session; här ligger logiken + reglaget.
+let rostAutoOverride = null;
 // SPELLEDARLÄGET ÖVERLEVER OMSTART (Klara 2026-12-01): förr nollades "med spelledare" när servern startades om
 // (uppdatering/krasch) medan panelen fortfarande visade PÅ → STARTA dök upp på bänkarna och riggen körde filmen.
 // Läget sparas i data/ (git-ignorerad, maskinspecifik) vid varje växling och läses in här vid start.
 const LAGE_FIL = join(fileURLToPath(import.meta.url), '..', '..', 'data', 'spelledare-lage.json');
 function sparaLage() {
-  try { mkdirSync(join(LAGE_FIL, '..'), { recursive: true }); writeFileSync(LAGE_FIL, JSON.stringify({ riggSilent, gmMode })); }
+  try { mkdirSync(join(LAGE_FIL, '..'), { recursive: true }); writeFileSync(LAGE_FIL, JSON.stringify({ riggSilent, gmMode, rostAutoOverride })); }
   catch (e) { console.warn('[spel] kunde inte spara spelledarläget:', e.message); }
 }
 try {
   const l = JSON.parse(readFileSync(LAGE_FIL, 'utf8'));
   riggSilent = !!l.riggSilent; gmMode = !!l.gmMode;
-  console.log(`[spel] återställt läge från förra körningen: ${riggSilent ? 'MED' : 'UTAN'} spelledare (GM ${gmMode ? 'PÅ' : 'AV'})`);
+  if (l.rostAutoOverride === true || l.rostAutoOverride === false) rostAutoOverride = l.rostAutoOverride;   // null = följ variant
+  console.log(`[spel] återställt läge från förra körningen: ${riggSilent ? 'MED' : 'UTAN'} spelledare (GM ${gmMode ? 'PÅ' : 'AV'}, centralröster ${rostAutoOverride === null ? 'default' : (rostAutoOverride ? 'PÅ' : 'AV')})`);
 } catch { /* ingen sparad fil → standard: utan spelledare */ }
 const claims ={ aker: null, skog: null, tundra: null, stad: null };  // teamId → ws | 'bot' | null
 let klar = new Set();          // mänskliga lag som tryckt AVSLUTA
@@ -334,7 +340,9 @@ const ROST_SLUT = new Set([
   'kroning_oxen', 'kroning_bjornen', 'kroning_raven', 'kroning_ornen', 'kroning_ingen', 'kris',
 ]);
 const ROST_LAGKEY = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };   // lag-id → djurnyckel i ljudfilerna
-let rostAuto = false;          // sätts när partiet låses (runningVariant === 'flash'); spelledar-toggel vid integration
+let rostAuto = false;          // live-flaggan servern läser: ska Centralmaktens röster spelas automatiskt?
+const rostAutoDefault = v => v === 'flash';                         // variantens default när ingen override satts
+const rostAutoFor = v => rostAutoOverride !== null ? rostAutoOverride : rostAutoDefault(v);
 let rostSagda = new Set();     // tillfällen som redan spelats detta parti (nollas vid nytt parti/lobby)
 let rostTimers = [];           // schemalagda delrepliker (pris-sekvens, kröningssteg) — rensas vid paus/omstart/lobby
 function centralRost(id, tillfalle) {
@@ -397,10 +405,10 @@ function variantInfo() { return { selected: selectedVariant, running: runningVar
 // Lobby-config: även utan igångsatt parti ska varje send() bära en GILTIG config (vald variants),
 // annars blir reader.cfg = undefined i klienten och init-koden (E().cfg.rounds) kastar → döda knappar.
 function lobbyCfg() { return engineCfg(); }
-function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, rostAuto, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
+function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, rostAuto, rostAutoOverride, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
 function broadcast(obj) { for (const ws of wss.clients) send(ws, obj); }
 function lobbyMsg() {
-  return { type: 'lobby', started, spelledare: riggSilent, gm: gmMode, rostAuto: selectedVariant === 'flash',   // rostAuto = default-för-nästa-parti (Flash på) så panelen kan spegla reglaget redan i lobbyn · spelledare på → klienterna gömmer STARTA (spelledaren styr starten) · gm → pultens reglage i lobbyn
+  return { type: 'lobby', started, spelledare: riggSilent, gm: gmMode, rostAuto: rostAutoFor(selectedVariant), rostAutoOverride,   // rostAuto = så panelen kan spegla röst-reglaget redan i lobbyn (variantens default, eller spelledarens override) · rostAutoOverride = null/true/false så panelen vet om det är tvingat · spelledare på → klienterna gömmer STARTA · gm → pultens reglage
     claims: claimKinds() };
 }
 
@@ -688,7 +696,7 @@ setInterval(() => sjalvspelTick(1000), 1000);
 
 function newEngine() {
   runningVariant = selectedVariant;   // lås partiets version NU → senare variantbyte rör inte detta parti
-  rostAuto = (runningVariant === 'flash');   // automatiska Centralmakt-röster: på i Flash, av i Mellan/Skola (spelledar-toggel vid integration)
+  rostAuto = rostAutoFor(runningVariant);    // automatiska Centralmakt-röster: Flash på / Mellan-Skola av som default, men spelledarens override vinner
   engine = new EcoLoco(engineCfg());
   engine.setGm(gmMode);   // spegla serverns GM-läge in i den nya motorn
   engine.cfg.autoEventAtStart = false;   // händelsen körs INTE vid årsstart (i örådet) → servern kör den ~30 s in i året
@@ -1611,6 +1619,17 @@ function handleGmCmd(m) {
       selectedVariant = v;                                     // appliceras vid nästa newEngine() → pågående parti orört
       console.log(`[variant] nästa parti: ${v || 'legacy (standard)'}${started ? ` (pågående parti kör ${runningVariant || 'legacy'} vidare)` : ''}`);
       broadcast(lobbyMsg());                                   // spegla valet till spelledarpanelen
+      break;
+    }
+    case 'rostAuto': {   // {on:bool} → spelledarpanelens "CENTRALMEDDELANDEN PÅ/AV". Flash kör rösterna
+      // automatiskt; i Mellan/Skola slår spelledaren på dem här. Verkar direkt på pågående parti OCH
+      // sätter default för nästa (överlever omstart). {on:null} → släpp tillbaka till variantens default.
+      rostAutoOverride = (m.on === null) ? null : !!m.on;
+      rostAuto = rostAutoFor(runningVariant || selectedVariant);
+      if (!rostAuto) rostTystna();                     // stäng av → avbryt ev. schemalagda delrepliker direkt
+      console.log(`[spel] centralmeddelanden (röster) = ${rostAutoOverride === null ? 'default (' + (rostAuto ? 'på' : 'av') + ')' : (rostAutoOverride ? 'PÅ' : 'AV')}`);
+      sparaLage();
+      broadcast(lobbyMsg());                           // spegla reglaget till panelen
       break;
     }
     case 'pause':        // {on?:bool} eller toggla — frys bara spelmotorn (paus-knapp / arkadknapp / Blocks)
