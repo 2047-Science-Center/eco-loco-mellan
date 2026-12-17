@@ -820,6 +820,7 @@ function startTimer() {
     if (timerLeft <= 10 && timerLeft > 0 && !countdownFired) { countdownFired = true; riggSend('ecoloco/rigg/countdown', 1); }
     if (timerLeft <= 0) { riggSend('ecoloco/rigg/countdown', 0); stopTimer(); forceResolve(); }
   }, 1000);
+  maybeResolve();   // KLAR-tryck som gjordes i glappet efter Ö-rådet (före byggtimern) räknas nu
 }
 function stopTimer() {
   for (const id of [...offers.keys()]) stangOffer(id, 'tiden är slut', 'tid');
@@ -1413,7 +1414,7 @@ wss.on('connection', ws => {
         break;
       }
       case 'klar': {
-        if (utanforByggtiden()) break;                // KLAR räknas bara i byggfasen (inte under prisutdelning/Ö-råd)
+        if (cer || politics || (dilemma && !dilemma.buildPhase) || resolvingNow) break;   // KLAR nekas under prisutdelning, Ö-råd och bokslut — men sparas i glappet efter Ö-rådet (före byggtimern); räknas när startTimer() kör maybeResolve()
         if (lag && !klar.has(lag)) {
           klar.add(lag);
           broadcast({ type: 'klarUpdate', klar: [...klar], senast: lag, humans: liveHumanIds().length });

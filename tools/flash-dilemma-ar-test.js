@@ -77,10 +77,11 @@ try {
     ok(ar(bs[0]) === 2, `året är fortfarande 2 när byggfasen börjar (nu ${ar(bs[0])})`);
     ok(!namn(log).slice(i0).includes('roundEnd'), 'ingen roundEnd alls under hela Ö-rådet');
     console.log('2) Efter Ö-rådet fungerar KLAR normalt');
-    await delay(6500);                                                       // årsbanderoll (DILEMMA_YEAR_MS) → byggtimern startar
-    for (const b of bs) b.send({ type: 'selectCard', tier: 'standard', reqId: ++reqId });
-    await delay(300); klarAlla(bs);
-    ok(await vanta(() => ar(bs[0]) === 3 || bs[0].sista?.state?.over, 8000), 'alla KLAR i byggfasen → år 3 (normal årsövergång)');
+    klarAlla(bs);                                                            // KLAR i glappet efter Ö-rådet (före byggtimern): sparas, räknas när byggtiden börjar
+    await delay(2000);
+    ok(ar(bs[0]) === 2, 'KLAR i glappet avslutar inte året före byggtiden');
+    ok(await vanta(() => ar(bs[0]) === 3, 9000), 'KLAR från glappet räknas när byggtimern startat → år 3 (ingen låst VÄNTAR-knapp)');
+    await delay(100);
     bs.forEach(b => b.ws.close());
   }
 
