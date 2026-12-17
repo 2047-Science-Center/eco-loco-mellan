@@ -36,16 +36,16 @@ r = rader();
 ok(r.length === 4, 'andra partiet lägger till en rad (header skrivs inte om)');
 ok(r[3].split(';')[2] === 'mellan', 'andra raden märkt variant=mellan');
 
-// 2b) Sammanfattningen: en rad per variant + en TOTALT-rad
+// 2b) Sammanfattningen: BARA Flash (mellan-partiet ska inte räknas med)
 const samRader = () => existsSync(stat._internt.sammanfattning) ? readFileSync(stat._internt.sammanfattning, 'utf8').trim().split('\n') : [];
 let s = samRader();
 ok(s[0] === 'sep=;' && s[1].startsWith('variant;antal_partier;'), 'sammanfattning har Excel-hint + header');
 const sObj = Object.fromEntries(s.slice(2).map(l => [l.split(';')[0], l.split(';')]));
-ok(!!sObj.flash && !!sObj.mellan && !!sObj.TOTALT, 'rader för flash, mellan och TOTALT finns');
-ok(sObj.TOTALT[1] === '2', 'TOTALT: antal_partier = 2');
-ok(Number(sObj.TOTALT[2]) >= 1, `TOTALT: total tid i sekunder summeras (${sObj.TOTALT[2]} s)`);
-ok(sObj.TOTALT[9] === '1' && sObj.TOTALT[10] === '1', 'TOTALT: 1 vinst, 1 förlust');
-ok(sObj.flash[8] === '1', 'flash-raden: lag_blev_bot_totalt = 1');
+ok(!!sObj.flash && !sObj.mellan && !sObj.TOTALT, 'bara flash-raden finns (ingen mellan/TOTALT-blandning)');
+ok(sObj.flash[1] === '1', 'flash: antal_partier = 1 (mellan-partiet räknas inte)');
+ok(Number(sObj.flash[2]) >= 1, `flash: total tid i sekunder summeras (${sObj.flash[2]} s)`);
+ok(sObj.flash[9] === '1' && sObj.flash[10] === '0', 'flash: 1 vinst, 0 förluster');
+ok(sObj.flash[8] === '1', 'flash: lag_blev_bot_totalt = 1');
 
 // 3) avslutaParti utan pågående parti → ingen extra rad, ingen krasch
 stat.avslutaParti({ utfall: 'vinst' });

@@ -78,7 +78,8 @@ export function avslutaParti({ manniskorKvar = null, utfall = '', ar = '' } = {}
   } catch { /* statistik får aldrig krascha spelet */ }
 }
 
-// ─── Snabböversikt: en rad per variant + en TOTALT-rad, omskriven vid varje avslut ──────────────────
+// ─── Snabböversikt: BARA Flash (snitt över blandade varianter är inte meningsfullt), omskriven vid
+//     varje avslut. Detaljloggen partier.csv har kvar alla varianter märkta. ─────────────────────────
 const SAM_KOL = [
   'variant', 'antal_partier',
   'total_tid_s', 'total_tid_hhmmss',   // sammanlagd speltid (alla partier av varianten)
@@ -119,9 +120,9 @@ function laesDatarader() {   // läs partier.csv → objekt per datarad (hoppar 
 
 export function uppdateraSammanfattning() {
   try {
-    const g = aggregera(laesDatarader());
-    const ordning = Object.keys(g).filter(k => k !== 'TOTALT').sort().concat(g.TOTALT ? ['TOTALT'] : []);
-    const rader = ordning.map(nyckel => {
+    const flashRader = laesDatarader().filter(r => r.variant === 'flash');   // översikten = bara Flash
+    const g = aggregera(flashRader);
+    const rader = (g.flash ? ['flash'] : []).map(nyckel => {
       const a = g[nyckel];
       const o = {
         variant: nyckel, antal_partier: a.antal,
