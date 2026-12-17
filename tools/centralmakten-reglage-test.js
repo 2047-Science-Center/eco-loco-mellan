@@ -41,10 +41,10 @@ ok(m(s, spel({}, { pris: { i: -1 } })) === 'radet_samlas', 'Örådet samlas');
 for (const ordning of [['awardCeremony', 'crisis', 'roundStart'], ['crisis', 'awardCeremony', 'roundStart'], ['crisis', 'roundStart', 'awardCeremony']]) { for (const e of ordning) s.hant(e, { on: true }); ok(m(s, spel({}, { pris: { i: -1 } })) === 'kris', `kris när Örådet samlas (${ordning.join(' → ')}): krisen visas först`); }
 ok(m(s, spel({}, { pris: { i: 0, typ: 'led', w: null } })) === 'pris_ingen', 'första priset visas även under krisen'); tid += 15e3;
 ok(m(s, spel({}, { pris: { i: -1 } })) === 'radet_samlas', 'efter krisen: Örådet samlas');
-t = s.text(s.moment(spel({}, { pris: { i: 0, typ: 'sab', w: { teamId: 'tundra', namn: 'Räven' } } })), false); ok(t.sag === 'Årets sabotör är Räven!', `pris, AV: "${t.sag}"`);
+t = s.text(s.moment(spel({}, { pris: { i: 0, typ: 'sab', w: { teamId: 'tundra', namn: 'Räven' } } })), false); ok(t.id === 'pris_sab' && /Räven/.test(t.sag), `pris, AV: "${t.sag}"`);
 ok(m(s, spel({}, { pris: { i: 0, typ: 'sab', w: null } })) === 'pris_ingen', 'ingen sabotör');
 ok(m(s, spel({}, { orad: true })) === 'ordforande', 'ordföranden väljer');
-t = s.text(s.moment(spel({ proposal: { type: 'gron', votes: {} } }, { orad: true })), false); ok(t.sag === 'Björnen föreslår Grön satsning. Rösta nu.', `omröstning, AV: "${t.sag}"`);
+t = s.text(s.moment(spel({ proposal: { type: 'gron', votes: {} } }, { orad: true })), false); ok(t.id === 'omrostning' && /[Rr]östa/.test(t.sag), `omröstning, AV: "${t.sag}"`);
 ok(m(s, spel({ proposal: { type: 'gron', resolved: true, passed: true } }, { orad: true })) === 'forslag_ja' && m(s, spel({ proposal: { type: 'gron', resolved: true, passed: false } }, { orad: true })) === 'forslag_nej', 'resultatet: gick igenom / föll');
 s.hant('oradUtanForslag'); ok(m(s, spel({}, { orad: true })) === 'utan_forslag', 'inget förslag i tid');
 s.hant('gameEnd', {}); ok(m(s, spel({}, { slut: true })) === 'kroning', 'glappet före kröningen: ingen uppmaning att trycka Ny grupp');

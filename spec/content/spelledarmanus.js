@@ -22,9 +22,9 @@ export const MANUS = {
   ovning:       { alltid: { gor: 'Lagen övar. Spelet börjar när alla är redo.' } },
 
   // ── Spelåren ──
-  forsta_aret:  { av: { sag: 'Ert första år börjar nu.', gor: 'Låt lagen själva upptäcka att de behöver varandra.' },
+  forsta_aret:  { av: { sag: ['Ert första år börjar nu.', 'Första året. Ön väntar på era beslut.', 'Centralmakten övervakar. Ert första år börjar nu.'], gor: 'Låt lagen själva upptäcka att de behöver varandra.' },
                   pa: { gor: 'Första året har börjat. Var tyst och observera.' } },
-  nytt_ar:      { av: { sag: 'År {ar} börjar nu.' },
+  nytt_ar:      { av: { sag: ['År {ar} börjar nu.', 'Ett nytt år börjar. År {ar}.', 'År {ar}. Ön väntar.'] },
                   pa: { gor: 'År {ar} har börjat. Var tyst och observera.' } },
   bygge:        { av: { gor: 'Lagen bygger och byter. Vill du påverka finns dina val i ruta 2.' },
                   pa: { gor: 'Lagen bygger och byter. Observera. Dina val finns i ruta 2.' } },
@@ -35,27 +35,28 @@ export const MANUS = {
   kris:         { alltid: { gor: 'Centralmakten varnar: ön står inför kollaps. Var tyst tills rösten är klar.' } },
 
   // ── Prisceremonin ──
-  radet_samlas: { av: { sag: 'Örådet samlas. Hur har det gått i år?', gor: 'Tryck VISA FÖRSTA PRISET när alla lyssnar.' },
+  radet_samlas: { av: { sag: ['Örådet samlas. Hur har det gått i år?', 'Året är slut. Örådet samlas.', 'Centralmakten kallar till Örådet.'], gor: 'Tryck VISA FÖRSTA PRISET när alla lyssnar.' },
                   pa: { gor: 'Centralmakten öppnar Örådet. Tryck VISA FÖRSTA PRISET när rösten är klar.' } },
-  pris_led:     { av: { sag: 'Årets ledande företag är {lag}!', gor: 'Tryck vidare när du är klar.' },
+  // Ledande = kapitalet ökade mest UNDER ÅRET (inte rikast totalt) → skriv inte "rikast" eller "mest kapital".
+  pris_led:     { av: { sag: ['Årets ledande företag är {lag}!', 'Årets ledande företag: {lag}. Störst vinst i år.', 'Ingen växte mer i år än {lag}.'], gor: 'Tryck vidare när du är klar.' },
                   pa: { gor: 'Centralmakten läser upp priset. Tryck vidare när rösten är klar.' } },
-  pris_eld:     { av: { sag: 'Årets eldsjäl är {lag}!', gor: 'Tryck vidare när du är klar.' },
+  pris_eld:     { av: { sag: ['Årets eldsjäl är {lag}!', 'Årets eldsjäl: {lag}. Ön tackar.', 'Oväntat ansvarsfullt: {lag}.'], gor: 'Tryck vidare när du är klar.' },
                   pa: { gor: 'Centralmakten läser upp priset. Tryck vidare när rösten är klar.' } },
-  pris_sab:     { av: { sag: 'Årets sabotör är {lag}!', gor: 'Tryck vidare när du är klar.' },
+  pris_sab:     { av: { sag: ['Årets sabotör är {lag}.', 'Årets sabotör: {lag}. Ön minns det här.', 'Centralmakten noterar {lag}.'], gor: 'Tryck vidare när du är klar.' },
                   pa: { gor: 'Centralmakten läser upp priset. Tryck vidare när rösten är klar.' } },
-  pris_ingen:   { av: { sag: 'Ingen sabotör i år, ön andas ut!', gor: 'Tryck vidare när du är klar.' },
+  pris_ingen:   { av: { sag: ['Ingen sabotör i år, ön andas ut!', 'Ingen utsågs till sabotör. Ön andas ut.'], gor: 'Tryck vidare när du är klar.' },
                   pa: { gor: 'Ingen sabotör i år. Tryck vidare när rösten är klar.' } },
 
   // ── Örådet (politiskt beslut) ──
-  ordforande:   { av: { sag: '{ordforande} har ordet. Vilket förslag lägger ni fram?', gor: '{ordforande} väljer på sin skärm.' },
+  ordforande:   { av: { sag: ['{ordforande} har ordet. Vilket förslag lägger ni fram?', '{ordforande} har ordet.', 'Ordföranden har ordet. Välj ett förslag.'], gor: '{ordforande} väljer på sin skärm.' },
                   pa: { gor: '{ordforande} väljer ett förslag på sin skärm. Var tyst.' } },
-  omrostning:   { av: { sag: '{ordforande} föreslår {forslag}. Rösta nu.', gor: 'Se till att alla fyra lag hinner rösta.' },
+  omrostning:   { av: { sag: ['{ordforande} föreslår {forslag}. Rösta nu.', 'Alla röstar nu: {forslag}.', 'Ett förslag ligger. Rösta.'], gor: 'Se till att alla fyra lag hinner rösta.' },
                   pa: { gor: 'Lagen röstar om {forslag}. Var tyst.' } },
-  forslag_ja:   { av: { sag: 'Förslaget gick igenom: {forslag}.' },
+  forslag_ja:   { av: { sag: ['Förslaget gick igenom: {forslag}.', 'Beslutet står: {forslag}.'] },
                   pa: { gor: '{forslag} gick igenom. Resultatet visas på skärmarna.' } },
-  forslag_nej:  { av: { sag: 'Förslaget föll: {forslag}.' },
+  forslag_nej:  { av: { sag: ['Förslaget föll: {forslag}.', 'Beslutet föll: {forslag}.'] },
                   pa: { gor: '{forslag} föll. Resultatet visas på skärmarna.' } },
-  utan_forslag: { av: { sag: 'Inget förslag lades fram i tid.' },
+  utan_forslag: { av: { sag: ['Inget förslag lades fram i tid.', 'Tiden gick ut utan förslag.'] },
                   pa: { gor: 'Inget förslag lades fram i tid. Spelet går vidare av sig självt.' } },
   radet_klart:  { alltid: { gor: 'Örådet är klart. Spelet går vidare av sig självt.' } },
 
