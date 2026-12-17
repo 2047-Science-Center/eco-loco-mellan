@@ -165,7 +165,7 @@
   #p-manus .lage{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#000;border:1px solid var(--edge2);margin-left:8px;letter-spacing:.5px}
   #p-manus .tal{border:2px solid var(--gold);border-radius:10px;padding:10px 14px;font-size:19px;line-height:1.55;background:#14110b}
   #p-manus .tal p{margin:7px 0} #p-manus .regi{color:var(--dim);font-size:13px;font-style:italic}
-  #p-manus table{border-collapse:collapse;width:100%;font-size:14px} #p-manus td{border-top:1px solid var(--edge2);padding:5px 6px;vertical-align:top} #p-manus td:first-child{color:var(--dim);width:30%;font-weight:700}
+  #p-manus table{border-collapse:collapse;width:100%;font-size:14px} #p-manus td{border-top:1px solid var(--edge2);padding:5px 6px;vertical-align:top} #p-manus td:first-child{color:var(--dim);width:22%;font-weight:700}
   #p-manus .aldrig{margin-top:10px;border:2px solid var(--red);border-radius:9px;padding:7px 10px;font-size:13.5px;color:var(--text)}
   /* popupar */
   .popup{display:none;position:absolute;right:290px;top:70px;z-index:6;width:440px;background:var(--panel2);border:2px solid var(--edge2);border-radius:12px;padding:13px;font-size:13px;line-height:1.6;color:var(--dim);box-shadow:0 14px 40px #000}
@@ -243,21 +243,8 @@
       <p class="note" style="margin-top:8px">Tryck sedan <b>STARTA SPELET</b> och stå stilla och tyst. Introfilm, information, roller, kris, kröning och avslutning är <b>alltid Centralmaktens</b>.</p>
     </div>
     <div class="mpane" data-mp="repl">
-      <p class="note"><b>Läge PÅ:</b> Centralmakten säger Örådet och priserna, du är tyst. <b>Läge AV:</b> du säger dem. Krisvarningen är alltid Centralmaktens. Händelser har ingen röst.</p>
-      <table>
-        <tr><td>Ett år börjar</td><td>"Ett nytt år börjar." · "År [N]. Ön väntar."</td></tr>
-        <tr><td>Tidsvarning</td><td>"Tiden går." · "Centralmakten ber er avsluta byggandet."</td></tr>
-        <tr><td>Prisintro</td><td>"Årets ledande företag." · "Årets eldsjäl." · "Årets sabotör." + lagnamn (Oxen, Björnen, Räven, Örnen)</td></tr>
-        <tr><td>Ledande</td><td>"Rikast i år." · "Mest kapital av alla." · "Pengarna talar."</td></tr>
-        <tr><td>Eldsjäl</td><td>"Fint jobbat i år." · "Ön tackar." · "Oväntat ansvarsfullt."</td></tr>
-        <tr><td>Sabotör</td><td>"Inte er finaste insats." · "Ön minns det här." · "Centralmakten noterar det."</td></tr>
-        <tr><td>Örådet</td><td>"Örådet samlas. Hur har det gått i år?" · "Ordföranden har ordet." · "Alla röstar nu."</td></tr>
-        <tr><td>Beslut</td><td>"Beslutet står." · "Beslutet föll."</td></tr>
-        <tr><td>Händelse</td><td>"Centralmakten har noterat en händelse." (sedan tyst)</td></tr>
-        <tr><td>Dilemma / omröstning</td><td>"Ett beslut kräver era röster." · "Rösta nu."</td></tr>
-        <tr><td>Efter kris</td><td>"Ön andas ut."</td></tr>
-        <tr><td>Paus</td><td>"Ett ögonblick."</td></tr>
-      </table>
+      <p class="note"><b>Läge AV:</b> du säger det som står under SÄG. <b>Läge PÅ:</b> Centralmakten talar och du följer GÖR. Krisvarningen är alltid Centralmaktens. Händelser har ingen röst. Samma texter visas i gula NU-raden under spelet.</p>
+      <div id="manus-repl"></div>
     </div>
     <div class="mpane" data-mp="fraga">
       <table>
@@ -425,6 +412,7 @@ import { ico } from './src/icons.js';
 import { EVENTS } from './spec/engine.js';
 import { DILEMMAS } from './spec/content/dilemmas.js';
 import { GM_PANEL } from './spec/config/gm-panel.js';
+import { MANUS } from './spec/content/spelledarmanus.js';
 import { GM_EVENTS } from './spec/content/gm-events.js';
 import { PROPOSALS } from './spec/content/proposals.js';
 import { proposalEligible } from './spec/systems/proposal-selector.js';
@@ -449,6 +437,20 @@ $$('[data-pop]').forEach(b => b.onclick = () => {
   $$('.popup').forEach(x => x.classList.remove('visa')); p.classList.toggle('visa', visa);
 });
 
+const MANUS_NAMN = { lobby_tom: 'Väntar på lag', lobby: 'Lobbyn', film: 'Film, information, roller', ovning: 'Övningsåret', forsta_aret: 'Första året', nytt_ar: 'Nytt år', bygge: 'Bygget',
+  handelse: 'Händelse', dilemma: 'Dilemma', kris: 'Kris', radet_samlas: 'Örådet samlas', pris_led: 'Pris: ledande', pris_eld: 'Pris: eldsjäl', pris_sab: 'Pris: sabotör', pris_ingen: 'Ingen sabotör',
+  ordforande: 'Ordföranden har ordet', omrostning: 'Omröstning', forslag_ja: 'Förslag antaget', forslag_nej: 'Förslag nekat', utan_forslag: 'Inget förslag', radet_klart: 'Örådet klart',
+  kroning: 'Kröning', slut: 'Spelet är slut', slutdel: 'Slutdel (Skola)' };
+function manusTabell() {
+  const lista = x => x == null ? '' : (Array.isArray(x) ? x.join('  ·  ') : x);
+  const rader = Object.entries(MANUS).map(([k, m]) => {
+    const av = m.av || m.alltid || {}, pa = m.pa || m.alltid || {};
+    const sag = lista(av.sag), gorAv = lista(av.gor), gorPa = lista(pa.gor);
+    return `<tr><td>${MANUS_NAMN[k] || k}</td><td>${sag ? `<b>SÄG:</b> ”${sag}”<br>` : ''}${gorAv ? `<span class="note">${gorAv}</span>` : ''}</td><td><span class="note">${m.alltid ? '(samma)' : gorPa}</span></td></tr>`;
+  });
+  $('#manus-repl').innerHTML = `<table><tr><td></td><td><b>Läge AV</b> (du talar)</td><td><b>Läge PÅ</b> (Centralmakten talar)</td></tr>${rader.join('')}</table>`;
+}
+manusTabell();
 // ——— MANUS-rutan: flikar + visning av Centralmaktens läge (skrivskyddat) ———
 $$('#p-manus .mtabs button').forEach(b => b.onclick = () => {
   $$('#p-manus .mtabs button').forEach(x => x.classList.toggle('sel', x === b));
