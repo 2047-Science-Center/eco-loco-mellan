@@ -366,7 +366,7 @@ function rostTystna() { rostTimers.forEach(clearTimeout); rostTimers = []; }   /
 // Priset talas som en sekvens: "Årets X" → lagets namn → en slumpad kommentar, med paus emellan så de inte
 // överlappar. Hjärnan stoppar ändå en pågående röst när nästa börjar → aldrig dubbelt vid snabb stegning.
 function rostPris(typ, w, i) {
-  const bas = `pris:${i}:${typ}`;
+  const S = engine.getState(), bas = `pris:${S.round}${S.over ? 'slut' : ''}:${i}:${typ}`;   // året ingår → priserna läses upp VARJE år, inte bara första
   centralRost(`${typ}_intro`, `${bas}:intro`);                               // "Årets ledande företag/eldsjäl/sabotör"
   const harLag = !!(w && w.teamId);
   if (harLag) rostTimers.push(setTimeout(() => centralRost(`namn_${ROST_LAGKEY[w.teamId] || w.teamId}`, `${bas}:namn`), 1800));
