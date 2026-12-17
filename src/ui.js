@@ -31,6 +31,11 @@ const $ = id => document.getElementById(id);
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const params = new URLSearchParams(location.search);
 const ONLINE = !params.has('local');   // online är STANDARD; ?local=1 ger den gamla dev-mocken (utan öråd)
+// ÖVERVAKNING (spelledarens skärmar): ?observe=skog|aker|tundra|stad → spegla det lagets FAKTISKA
+// spelvy, skrivskyddat. Ansluter som åskådare (claimar aldrig ett lag → räknas aldrig som spelare),
+// alla sändningar neutraliseras, inget ljud. Fyra sådana skärmar från en NUC = spelledarens översikt.
+const OBS_LAG = ONLINE ? params.get('observe') : null;
+const OBSERVE = !!OBS_LAG;
 
 const manifest = await (await fetch('./spec/assets.json')).json();
 const slots = Object.fromEntries(Object.entries(manifest.slots).filter(([k]) => k !== '_readme'));
@@ -135,11 +140,20 @@ function makeLocal() {
 
 async function makeOnline() {
   const net = new ServerNet();
-  const wish = params.get('lag');
-  const first = await net.connect(wish);
-  return {
-    online: true, net,
-    get me() { return net.me; }, E: () => net.reader,
+  const wish = OBSERVE ? null : params.get('lag');   // ÖVERVAKNING: anslut som åskådare (inget lag claimas)
+  const first = await net.connect(wish, OBSERVE ? OBS_LAG : undefined);   // tala om för servern vilket lag skärmen speglar
+  // ÖVERVAKNING: guarda nätlagret så INGA sändningar går ut (ingen kan kapa det speglade laget) — även
+  // de direkta realGame.net.*-anropen i vyn (rord/claim/tutIdle m.fl.) blir no-op. Läsningar passerar.
+  const SKICKA = new Set(['claim', 'startGame', 'startWindow', 'enterTutorial', 'tutReady', 'tutIdle', 'tutBeat',
+    'rord', 'selectCard', 'trade', 'openProposal', 'politicsSkip', 'vote', 'klar', 'awardsKlara', 'eventDismiss',
+    'pause', 'spelaIgen', 'tradeOffer', 'tradeAnswer', 'tradeCancel', 'podiumAnswer', 'intro', 'introRost',
+    'rigCue', 'rigcmd', 'gmcmd', 'playTrailer', 'skipTrailer', '_send', '_request']);
+  const netUt = OBSERVE
+    ? new Proxy(net, { get(t, k) { if (SKICKA.has(k)) return () => {}; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } })
+    : net;
+  const backend = {
+    online: true, net: netUt, observe: OBSERVE ? OBS_LAG : null,
+    get me() { return OBSERVE ? OBS_LAG : net.me; }, E: () => net.reader,
     on: (ev, cb) => net.on(ev, cb),
     startGame: (opts) => net.startGame(opts),
     startWindow: () => net.startWindow(),       // RUMS-FLÖDE: spelar-STARTA → 15 s join-fönster
@@ -163,6 +177,16 @@ async function makeOnline() {
     podiumAnswer: (q, o) => net.podiumAnswer(q, o),   // slutdelen
     _first: first,
   };
+  // ÖVERVAKNING: vyn är skrivskyddad — alla handlingar blir no-op (sändningarna är redan guardade,
+  // detta gör även fasad-anropen tysta så inget kan råka starta/rösta/claima för det speglade laget).
+  if (OBSERVE) Object.assign(backend, {
+    startGame() {}, startWindow() {}, enterTutorial() {}, pause() {}, claim() {},
+    selectCard: async () => ({ ok: false, why: 'observatör' }),
+    trade: async () => ({ ok: false, why: 'observatör' }),
+    openProposal() {}, politicsSkip() {}, vote() {}, klar() {}, awardsKlara() {}, eventDismiss() {},
+    playAgain() {}, playTrailer() {}, skipTrailer() {}, tradeAnswer() {}, tradeCancel() {}, podiumAnswer() {},
+  });
+  return backend;
 }
 
 // Proxy-fasad: UI:t pratar alltid med `game`; bakom den kan backend bytas
@@ -190,6 +214,7 @@ function makeProxy() {
     get backend() { return cur; },
     get online() { return cur.online; },
     get me() { return cur.me; },
+    get observe() { return cur.observe; },
     get _first() { return cur._first; },
     E: () => cur.E(),
     startGame: (...a) => cur.startGame(...a),
@@ -231,6 +256,57 @@ document.getElementById('ov-nocontact')?.classList.remove('open');
 const game = makeProxy();
 game.attach(realGame);
 const E = game.E;
+
+// ═══════════════ ÖVERVAKNING (spelledarens skärmar) ═══════════════
+// Speglar det valda lagets FAKTISKA spelvy skrivskyddat. Speglingen byggs om vid årsbyte
+// (rebuildFromState); mellan åren håller de forwardade events (build/ohalsa/award/…) vyn levande.
+// Utanför en aktiv runda visas en håll-skärm. Funktionerna är deklarationer (hoistade) — de
+// anropas först av events/boot, då map och render-hjälparna finns.
+let obsRound = null;
+function obsEnsure() {
+  if (!OBSERVE) return;
+  let S; try { S = E()?.getState?.(); } catch { S = null; }
+  if (S && S.round >= 1 && !S.over) {
+    obsHolding(false);
+    if (obsRound !== S.round) { obsRound = S.round; try { rebuildFromState(S); } catch {} }
+  } else if (S && S.over) {
+    obsHolding(false);               // slut/kröning sköts av de forwardade sluteventsen
+  } else {
+    obsRound = null; obsHolding(true);   // ingen aktiv runda → håll-skärm
+  }
+}
+function obsHolding(show) {
+  let h = document.getElementById('obs-holding');
+  if (show) {
+    if (!h) {
+      h = document.createElement('div'); h.id = 'obs-holding';
+      h.style.cssText = 'position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0c0a06;color:#C9A94F;font:800 34px/1.3 Oxanium,system-ui,sans-serif;letter-spacing:2px;text-align:center;padding:30px';
+      document.body.appendChild(h);
+    }
+    h.innerHTML = `ÖVERVAKAR ${(teamName(OBS_LAG) || OBS_LAG).toUpperCase()}<br><span style="font-size:18px;opacity:.6;letter-spacing:1px">väntar på att spelet börjar…</span>`;
+    h.style.display = 'flex';
+  } else if (h) h.style.display = 'none';
+}
+if (OBSERVE) {
+  // Inget ljud på översiktsskärmarna (ljudet kommer från riggen i drift).
+  try { audio.play = () => {}; audio.setAmbience = () => {}; audio.unlock = () => {}; } catch {}
+  // Skrivskydd: svälj alla tryck (ligger överst) så inga lokala rutor öppnas av misstag.
+  const svalj = document.createElement('div');
+  svalj.style.cssText = 'position:fixed;inset:0;z-index:44';
+  const doda = e => { e.stopPropagation(); e.preventDefault(); };
+  svalj.addEventListener('pointerdown', doda, true);
+  svalj.addEventListener('click', doda, true);
+  document.body.appendChild(svalj);
+  // Banner: vilket lag skärmen speglar.
+  const bann = document.createElement('div');
+  bann.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:46;background:rgba(10,8,4,.82);color:#C9A94F;font:800 14px/1 Oxanium,system-ui,sans-serif;letter-spacing:3px;padding:7px 18px;border:1px solid #43381f;border-top:0;border-radius:0 0 10px 10px;text-transform:uppercase;pointer-events:none';
+  bann.textContent = 'Övervakar · ' + (teamName(OBS_LAG) || OBS_LAG);
+  document.body.appendChild(bann);
+  // Håll speglingen levande via forwardade server-events.
+  ['timer', 'ohalsa', 'build', 'roundStart', 'roundEnd', 'award', 'awardDone', 'event', 'eventClosed',
+   'proposalOpened', 'proposalResolved', 'dilemmaOpened', 'dilemmaResolved', 'crisis', 'roundReplay',
+   'lobby', 'tilllobby', 'gameEnd'].forEach(ev => game.on(ev, () => obsEnsure()));
+}
 
 // ═══════════════ Karta + skala ═══════════════
 const map = renderMap($('map'), { slots, mode: 'neutralt' });
@@ -2305,6 +2381,7 @@ function joinPhase(ph) {
   if (!ONLINE || ph === 'lobby') return;
   $('ov-attract').classList.remove('open');
   $('ov-narrativ')?.classList.remove('open');
+  if (OBSERVE) { obsEnsure(); return; }   // ÖVERVAKNING: ingen intro/tutorial — spegla spelet direkt
   if (ph === 'intro') { joinIntro(); return; }
   if (ph === 'tutorial') { if (game.me && !tutRunning) runTutorial(); return; }   // egen solo-tutorial; utan lag → stanna i lobbyn
   // 'spel' → ta-över via claim + rebuildFromState (sköts av game._first.started-blocket ovan).
@@ -2475,6 +2552,7 @@ if (ONLINE) {
 
 // Sent ansluten: nu finns alla trailer-/tutorial-hjälpare → hoppa in i rätt fas.
 if (senJoin) joinPhase(bootPhase);
+if (OBSERVE) obsEnsure();   // ÖVERVAKNING: visa speglingen direkt (eller håll-skärm tills spelet börjar)
 
 // ═══════════════ Runda 0 — tutorial (mode='tutorial') ═══════════════
 // En skriptad övningsrunda på en EGEN kastmotor bakom samma UI: deterministiska botar,

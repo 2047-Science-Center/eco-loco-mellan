@@ -22,7 +22,8 @@ export class ServerNet {
   _emit(ev, p) { (this._h[ev] || []).forEach(cb => cb(p)); }
   _send(obj) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(obj)); }
 
-  connect(wishLag = null) {
+  connect(wishLag = null, observe = this._observe) {
+    this._observe = observe || null;   // ÖVERVAKNING: minns speglat lag så det följer med vid återanslutning
     return new Promise(resolve => {
       const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
       const ws = this.ws = new WebSocket(url);
@@ -49,7 +50,7 @@ export class ServerNet {
         // versionsdiagnostik: stämpeln ur den FAKTISKT laddade JS-koden (window.__ECO_BUILD, serverinjicerad i ui.js) → fångar gammal cachad JS. Meta i spel.html är fallback.
         const build = (typeof window !== 'undefined' && window.__ECO_BUILD && window.__ECO_BUILD !== '__ECOBUILD__' && window.__ECO_BUILD)
           || (typeof document !== 'undefined' && document.querySelector('meta[name=eco-build]')?.content) || null;
-        this._send({ type: 'hello', lag: wishLag, build }); });
+        this._send({ type: 'hello', lag: wishLag, build, observe: this._observe || undefined }); });
       ws.addEventListener('message', e => {
         if (this.ws !== ws) return;                       // gammal (övergiven) anslutning som vaknat → ignorera
         sist = Date.now();

@@ -353,6 +353,9 @@ function variantInfo() { return { selected: selectedVariant, running: runningVar
 function lobbyCfg() { return engineCfg(); }
 function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
 function broadcast(obj) { for (const ws of wss.clients) send(ws, obj); }
+// ÖVERVAKNING: spegla ett RIKTAT meddelande (t.ex. en bytesförfrågan) till observatörsskärmar som
+// tittar på just det laget (ws._observe === lag). Rör inte den vanliga spelartrafiken (additivt).
+function tillObservatorer(lag, obj) { if (!lag) return; for (const ws of wss.clients) if (ws.readyState === 1 && ws._observe === lag) send(ws, obj); }
 function lobbyMsg() {
   return { type: 'lobby', started, spelledare: riggSilent, gm: gmMode,   // spelledare på → klienterna gömmer STARTA (spelledaren styr starten) · gm → pultens reglage i lobbyn
     claims: claimKinds() };
@@ -1199,6 +1202,7 @@ function stangOffer(id, why, kod = 'fel') {
   offers.delete(id); clearInterval(o.timer);
   send(o.fromWs, { type: 'tradeResult', reqId: o.reqId, res: { ok: false, why, kod } });
   send(o.toWs, { type: 'tradeStang', offerId: id, from: o.from, kod });
+  tillObservatorer(o.to, { type: 'tradeStang', offerId: id, from: o.from, kod });   // ÖVERVAKNING: stäng den speglade bytesrutan
 }
 function stangOffers(vilka, why, kod) { for (const [id, o] of [...offers]) if (vilka(o)) stangOffer(id, why, kod); }
 function botAccepts(bot, get, getCur, give) {
@@ -1287,6 +1291,7 @@ wss.on('connection', ws => {
 
       case 'hello': {
         ws._build = m.build ?? null; ws._online = true; ws._seen = new Date().toISOString();   // versionsdiagnostik: klientens laddade kod-hash
+        ws._observe = (typeof m.observe === 'string' && TEAMS.includes(m.observe)) ? m.observe : null;   // ÖVERVAKNING: skärmen speglar detta lag (åskådare, claimar aldrig)
         if (m.lag && TEAMS.includes(m.lag) && (!claims[m.lag] || claims[m.lag] === 'bot' || claims[m.lag].readyState !== 1)) {
           const varBot = claims[m.lag] === 'bot';
           claims[m.lag] = ws; ws._lag = m.lag;
@@ -1453,6 +1458,7 @@ wss.on('connection', ws => {
           let kvar = OFFER_MS;
           offers.set(id, { from: lag, to: m.to, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur, reqId: m.reqId, fromWs: ws, toWs: target, timer: setInterval(() => { if (!paused && !autoPaused && (kvar -= 500) <= 0) stangOffer(id, 'inget svar', 'svar'); }, 500) });
           send(target, { type: 'tradeIncoming', offerId: id, from: lag, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur });
+          tillObservatorer(m.to, { type: 'tradeIncoming', offerId: id, from: lag, give: m.give, giveCur: m.giveCur, get: m.get, getCur: m.getCur });   // ÖVERVAKNING: spegla förfrågan till den som tittar på mottagarlaget
         } else {
           nej('kontakt', 'laget är inte anslutet');
         }
@@ -1462,6 +1468,7 @@ wss.on('connection', ws => {
         const o = offers.get(m.offerId);
         if (!o || !engine) { if (m.accept && timerInt) send(ws, { type: 'tradeInfo', kod: 'forsent' }); break; }   // hann gå ut/avbrytas precis innan trycket
         offers.delete(m.offerId); clearInterval(o.timer);
+        tillObservatorer(o.to, { type: 'tradeStang', offerId: m.offerId, from: o.from, kod: 'kontakt' });   // ÖVERVAKNING: laget har svarat → stäng den speglade bytesrutan tyst
         if (!m.accept) { send(o.fromWs, { type: 'tradeResult', reqId: o.reqId, res: { ok: false, kod: 'nej', why: 'tackade nej' } }); break; }
         // Vem saknar täckning? Båda skärmarna får veta det ("DU HAR INTE RÅD" / "OXEN HAR INTE RÅD").
         const utanRad = engine.team(o.to)[o.getCur] < o.get ? o.to : engine.team(o.from)[o.giveCur] < o.give ? o.from : null;
