@@ -156,6 +156,12 @@
   .kol3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex:1}
   .note{font-size:13px;color:var(--dim);line-height:1.5}
 
+  /* intromanus i ruta 2 innan spelet startats */
+  #intro-manus{display:none}
+  #k-spel.introlage #intro-manus{display:block}
+  #k-spel.introlage #pausbtn, #k-spel.introlage #val{display:none}
+  #intro-manus .tal{border:2px solid var(--gold);border-radius:10px;padding:9px 13px;font-size:16px;line-height:1.5;background:#14110b;color:var(--text)}
+  #intro-manus .tal p{margin:5px 0} #intro-manus .regi{color:var(--dim);font-size:12.5px;font-style:italic}
   /* MANUS-rutan (representantens manus) */
   #p-manus{width:800px;max-height:610px;overflow:auto;right:180px;top:62px;color:var(--text);font-size:15px;line-height:1.5}
   #p-manus .mtabs{display:flex;gap:6px;margin:8px 0 10px}
@@ -230,16 +236,7 @@
     <b>MANUS</b> — Centralmaktens representant <span class="lage" id="manus-lage" title="Centralmeddelanden (hur Centralmakten talar under spelåren)">CENTRALMAKTEN: –</span>
     <div class="mtabs"><button class="sel" data-mt="intro">INTRO</button><button data-mt="repl">REPLIKER</button><button data-mt="fraga">FRÅGOR</button><button data-mt="ur">GÅ UR ROLLEN</button></div>
     <div class="mpane sel" data-mp="intro">
-      <div class="tal">
-        <p class="regi">[Vänta tills det är tyst. Lyft blicken.]</p>
-        <p><b>Välkomna.</b></p>
-        <p>Jag är Centralmaktens representant. Mitt uppdrag är att övervaka och samordna det arbete som utförs här.</p>
-        <p>Ni har kallats hit av en anledning.</p>
-        <p>Inom kort tilldelas ni ert uppdrag. Det kommer att kräva strategi, samarbete — och förmågan att fatta svåra beslut.</p>
-        <p>Vilka beslut ni fattar är upp till er.</p>
-        <p class="regi">[Kort paus.]</p>
-        <p>Centralmakten informerar nu om läget. Jag ber om er fulla uppmärksamhet.</p>
-      </div>
+      <div class="tal" id="manus-intro-pop"></div>
       <p class="note" style="margin-top:8px">Tryck sedan <b>STARTA SPELET</b> och stå stilla och tyst. Introfilm, information, roller, kris, kröning och avslutning är <b>alltid Centralmaktens</b>.</p>
     </div>
     <div class="mpane" data-mp="repl">
@@ -314,6 +311,7 @@
 
       <div class="kort" id="k-spel">
         <div class="rubrik"><div class="nr">2</div><div><h2>Under bygget</h2><p>Spelet går av sig självt</p></div></div>
+        <div id="intro-manus"><div class="tal" id="intro-manus-text"></div><p class="note" style="margin-top:8px">Tryck sedan <b>STARTA SPELET</b> (ruta 1) och stå stilla och tyst. Då försvinner manuset och bygget visas här.</p></div>
         <button class="btn" id="pausbtn">⏸ PAUSA SPELET</button>
         <div class="val" id="val">
           <div class="ejtext">Spelledarval finns inte i Flash</div>
@@ -445,6 +443,17 @@ $$('[data-pop]').forEach(b => b.onclick = () => {
   $$('.popup').forEach(x => x.classList.remove('visa')); p.classList.toggle('visa', visa);
 });
 
+const INTRO_HTML = `
+<p class="regi">[Vänta tills det är tyst. Lyft blicken.]</p>
+<p><b>Välkomna.</b></p>
+<p>Jag är Centralmaktens representant. Mitt uppdrag är att övervaka och samordna det arbete som utförs här.</p>
+<p>Ni har kallats hit av en anledning.</p>
+<p>Inom kort tilldelas ni ert uppdrag. Det kommer att kräva strategi, samarbete — och förmågan att fatta svåra beslut.</p>
+<p>Vilka beslut ni fattar är upp till er.</p>
+<p class="regi">[Kort paus.]</p>
+<p>Centralmakten informerar nu om läget. Jag ber om er fulla uppmärksamhet.</p>
+`;
+$('#intro-manus-text').innerHTML = INTRO_HTML; $('#manus-intro-pop').innerHTML = INTRO_HTML;
 const MANUS_NAMN = { lobby_tom: 'Väntar på lag', lobby: 'Lobbyn', film: 'Film, information, roller', ovning: 'Övningsåret', forsta_aret: 'Första året', nytt_ar: 'Nytt år', bygge: 'Bygget',
   handelse: 'Händelse', dilemma: 'Dilemma', kris: 'Kris', radet_samlas: 'Örådet samlas', pris_led: 'Pris: ledande', pris_eld: 'Pris: eldsjäl', pris_sab: 'Pris: sabotör', pris_ingen: 'Ingen sabotör',
   ordforande: 'Ordföranden har ordet', omrostning: 'Omröstning', forslag_ja: 'Förslag antaget', forslag_nej: 'Förslag nekat', utan_forslag: 'Inget förslag', radet_klart: 'Örådet klart',
@@ -637,6 +646,11 @@ function render() {
     if (inSpel && !proposalEligible(d, { oh: s.oh, cfg: net.reader.cfg, teams: s.teams })) b.disabled = true;
   });
   const flash = (kor || vi.selected) === 'flash';       // Flash körs helt utan spelledarval
+  { const introLage = ph === 'lobby' && !flash;       // intromanus i ruta 2 tills man trycker STARTA SPELET (Mellan/Skola)
+    $('#k-spel').classList.toggle('introlage', introLage);
+    const hr = $('#k-spel .rubrik');
+    hr.querySelector('h2').textContent = introLage ? 'Intromanus' : 'Under bygget';
+    hr.querySelector('p').textContent = introLage ? 'Läs när alla sitter. Röstförvrängningen på.' : 'Spelet går av sig självt'; }
   $('#val').classList.toggle('ejflash', flash);
   if (flash) $$('#val button').forEach(b => b.disabled = true);
   else $('#pengbtn').disabled = !(inSpel && ph === 'spel' && !orad);   // släckt under prisutdelning och öråd (Klara 2026-12-16)
