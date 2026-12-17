@@ -240,6 +240,7 @@
         </div>
         <div class="varrad" id="varrad"></div>
         <button class="btn guld xl vaxa" id="startspel-btn">▶ STARTA SPELET<small id="start-flode">film → övning → år 1</small></button>
+        <button class="btn" id="obemannat-btn" style="min-height:64px" hidden>🔒 Öppna obemannat<small>startskärm på alla bänkar · låser den här skärmen</small></button>
         <div class="lbl">Genvägar <span>— behövs sällan</span></div>
         <div class="g2">
           <button class="btn" id="trailer-btn">🎬 Spela filmen</button>
@@ -360,6 +361,7 @@ import { GM_PANEL } from './spec/config/gm-panel.js';
 import { GM_EVENTS } from './spec/content/gm-events.js';
 import { PROPOSALS } from './spec/content/proposals.js';
 import { proposalEligible } from './spec/systems/proposal-selector.js';
+import { kopplaLas, oppnaObemannat } from './src/pult-las.js';
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const R = 'ecoloco/rigg/';
@@ -453,6 +455,7 @@ net.on('reconnected', () => { ansluten = true; render(); });
 const first = await net.connect(null);   // åskådare (inget lag)
 ansluten = true;
 if (first?.state) net.reader.S = first.state;
+kopplaLas(net);                         // låst pult (obemannad Flash): se src/pult-las.js
 skala();
 render();
 
@@ -519,6 +522,8 @@ function render() {
   const saknasLag = ph === 'lobby' && vi.mode === 'tutorial' && ingaLag;
   $('#start-flode').textContent = saknasLag ? 'inget lag anslutet än' : vi.mode === 'tutorial' ? 'film → övning → år 1' : 'film → år 1';
   $('#startspel-btn').disabled  = ph !== 'lobby' || saknasLag;          // hela flödet startas bara från lobbyn
+  $('#obemannat-btn').hidden = vi.selected !== 'flash';                 // bara Flash klarar sig utan personal
+  $('#obemannat-btn').disabled = !ansluten;
   $('#trailer-btn').disabled    = !(ph === 'lobby' || ph === 'intro');  // filmen hör till förspelet
   $('#skipintro-btn').disabled  = ph !== 'intro';
   $('#tillrunda1-btn').disabled = !foreSpel;
@@ -654,6 +659,7 @@ $$('[data-variant]').forEach(b => b.onclick = () => {
   toast('Nästa parti: ' + vNamn(v)); render();
 });
 $('#startspel-btn').onclick  = () => { net.gmcmd({ cmd: 'startspel' }); toast('Startar spelet'); };
+$('#obemannat-btn').onclick  = e => confirmAct(e.currentTarget, oppnaObemannat);   // två tryck: avbryter ett pågående parti
 $('#trailer-btn').onclick    = () => { net.gmcmd({ cmd: 'trailer' }); toast('Spelar filmen'); };
 $('#skipintro-btn').onclick  = () => { net.skipIntro(); toast('Hoppar över filmen'); };
 $('#tillrunda1-btn').onclick = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'tillrunda1' }); toast('Direkt till år 1'); });
@@ -707,7 +713,7 @@ $('#wave-btn').onclick = e => { const on = e.currentTarget.classList.toggle('act
 const GUIDE = [
   ['#nu-rad', 'Börja här', 'Den gula raden säger alltid vad du ska göra just nu. Är du osäker, titta här.'],
   ['#lag-list', 'De fyra lagen', 'SPELARE betyder att någon sitter vid skärmen. BOT spelar datorn. TOM är ingen ansluten. Under spelet ser du vem som är redo.'],
-  ['#k-start', '1 · Starta', 'Välj version och tryck STARTA SPELET. Mellan och Skola leder du själv, Flash går av sig självt.'],
+  ['#k-start', '1 · Starta', 'Välj version och tryck STARTA SPELET. Mellan och Skola leder du själv, Flash går av sig självt. Utan personal: välj FLASH och tryck Öppna obemannat. Lås upp genom att hålla fingret i övre vänstra hörnet i 5 sekunder.'],
   ['#k-spel', '2 · Under bygget', 'Pausa när du vill prata med gruppen. Dina val är helt frivilliga: skapa en händelse, låt lagen rösta eller ge alla mer pengar och material.'],
   ['#k-pris', '3 · Prisutdelning', 'Här ser du vem som vann, så att du kan säga det högt. Tryck vidare när du är klar.'],
   ['#k-om', '4 · Börja om', 'Kommer ett nytt gäng: tryck Ny grupp. Vill samma grupp spela en gång till: tryck Spela igen.'],
