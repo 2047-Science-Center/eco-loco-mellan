@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Eco Loco — Spelledarens övervakning</title>
+<!--
+  Spelledarens övervakningsskärmar. EN NUC kör fyra små skärmar, en per lag:
+    overvaka.html?lag=skog   (Björnen)
+    overvaka.html?lag=aker   (Oxen)
+    overvaka.html?lag=tundra (Räven)
+    overvaka.html?lag=stad   (Örnen)
+  Utan ?lag → 2×2-rutnät med alla fyra på en skärm (+ toppstatus).
+
+  Sidan är en ren ÅSKÅDARE: ansluter med hello utan lag → räknas aldrig som
+  spelare (server/server.js hadeManniska), rör aldrig spelet, lyssnar bara.
+  Måste serveras av spelservern (samma origin) så WebSocket:en når motorn.
+  WS kan överstyras med ?ws=ws://host:port om sidan ligger på annan maskin.
+-->
+<style>
+  :root{
+    --bg:#15120b; --panel:#241e12; --panel2:#2d2615;
+    --kant:#43381f; --guld:#C9A94F; --guld-dim:#8a7636; --text:#efe6cf;
+    --dim:#9b9178; --led:#ffd86b;
+    --gron:#46c257; --gul:#e7c24c; --rod:#e05b4a; --orange:#d98a3c; --gra:#8a8f96;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font:500 16px/1.4 "Oxanium","Segoe UI",system-ui,-apple-system,sans-serif;
+    overflow:hidden; -webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(120% 90% at 50% -10%,#2a2314 0%,#15120b 60%);
+  }
+  .nummer{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+
+  /* Toppstatus (rutnätsläge) */
+  #topp{
+    display:flex; align-items:center; gap:22px; padding:10px 20px;
+    background:linear-gradient(#2a2314,#1d1810); border-bottom:2px solid var(--kant);
+    height:64px;
+  }
+  #topp.dold{display:none}
+  #topp .block{display:flex;align-items:baseline;gap:8px}
+  #topp .lbl{font-size:12px;letter-spacing:2px;color:var(--dim);text-transform:uppercase}
+  #topp .val{font-size:26px;font-weight:800;color:var(--led);text-shadow:0 0 10px rgba(255,216,107,.35)}
+  #ohbar{width:160px;height:14px;border:1px solid var(--kant);border-radius:7px;overflow:hidden;background:#140f07}
+  #ohbar > i{display:block;height:100%;transition:width .5s ease,background .5s}
+  #beslutrad{margin-left:auto;font-size:15px;color:var(--guld);text-align:right;max-width:40vw}
+  #beslutrad b{color:var(--led)}
+  .kris-flagga{color:var(--rod);font-weight:800;letter-spacing:2px;animation:blink 1s step-start infinite}
+  @keyframes blink{50%{opacity:.35}}
+
+  /* Rutnät / enkel panel */
+  #rutor{height:calc(100% - 64px);display:grid;gap:12px;padding:12px}
+  #rutor.helskarm{height:100%;grid-template-columns:1fr;grid-template-rows:1fr}
+  #rutor.fyra{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+
+  .panel{
+    position:relative; background:linear-gradient(#262013,#1c1710);
+    border:2px solid var(--kant); border-radius:14px; padding:16px 18px;
+    display:flex; flex-direction:column; min-height:0; overflow:hidden;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 6px 18px rgba(0,0,0,.4);
+  }
+  .panel.styr{border-color:var(--guld-dim);box-shadow:inset 0 0 0 1px rgba(201,169,79,.3),0 6px 20px rgba(0,0,0,.5)}
+  .panel .rad1{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .badge{width:46px;height:46px;border-radius:11px;flex:0 0 auto;display:grid;place-items:center;
+    font-weight:900;font-size:22px;color:#1a1408;border:2px solid rgba(0,0,0,.25);
+    box-shadow:inset 0 2px 4px rgba(255,255,255,.3)}
+  .namn{font-size:24px;font-weight:800;letter-spacing:.5px;line-height:1}
+  .sektor{font-size:12px;color:var(--dim);letter-spacing:1px;text-transform:uppercase}
+  .taggar{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .tag{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;padding:3px 8px;border-radius:999px;
+    border:1px solid var(--kant);color:var(--dim)}
+  .tag.manniska{color:#bfe9c6;border-color:#2f6b38}
+  .tag.bot{color:#c9b7e9;border-color:#5a4a7a}
+  .tag.styr{color:#1a1408;background:var(--guld);border-color:var(--guld);font-weight:800}
+
+  .kapital{display:flex;align-items:baseline;gap:10px;margin:6px 0 2px}
+  .kapital .stor{font-size:46px;font-weight:800;color:var(--led);line-height:1;
+    text-shadow:0 0 14px rgba(255,216,107,.3)}
+  .kapital .enhet{font-size:13px;color:var(--dim);letter-spacing:1px}
+  .delar{display:flex;gap:16px;font-size:14px;color:var(--text);margin-bottom:8px}
+  .delar b{color:var(--guld)}
+  .skada{font-size:13px;color:var(--dim)}
+  .skada b{color:var(--orange)}
+
+  .nedre{margin-top:auto;display:flex;align-items:flex-end;gap:12px;justify-content:space-between}
+  .handling{flex:1;min-width:0}
+  .handling .etikett{font-size:11px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin-bottom:3px}
+  .handling .innehall{font-size:19px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:15px;font-weight:800;letter-spacing:.5px}
+  .pill.ja{background:rgba(70,194,87,.18);color:#7fe08c;border:1px solid #2f6b38}
+  .pill.nej{background:rgba(224,91,74,.18);color:#f3a295;border:1px solid #7a3328}
+  .pill.ab{background:rgba(201,169,79,.18);color:var(--led);border:1px solid var(--guld-dim)}
+  .pill.gron{background:rgba(70,194,87,.16);color:#7fe08c;border:1px solid #2f6b38}
+  .pill.smutsig{background:rgba(224,91,74,.16);color:#f3a295;border:1px solid #7a3328}
+  .pill.neutral{background:rgba(217,138,60,.16);color:#f0c08a;border:1px solid #7a5a2a}
+  .pill.vantar{background:transparent;color:var(--dim);border:1px dashed var(--kant)}
+
+  .klar{flex:0 0 auto;text-align:center;font-weight:800;letter-spacing:1px}
+  .klar .ikon{font-size:30px;line-height:1}
+  .klar.ja{color:var(--gron)}
+  .klar.vantar{color:var(--dim)}
+  .klar .ord{font-size:11px;letter-spacing:2px;text-transform:uppercase}
+
+  /* helskärmsläge: större */
+  #rutor.helskarm .namn{font-size:40px}
+  #rutor.helskarm .badge{width:72px;height:72px;font-size:34px;border-radius:16px}
+  #rutor.helskarm .kapital .stor{font-size:84px}
+  #rutor.helskarm .handling .innehall{font-size:30px;white-space:normal}
+  #rutor.helskarm .klar .ikon{font-size:48px}
+
+  /* anslutningslampa */
+  #lampa{position:fixed;top:8px;right:10px;z-index:50;display:flex;align-items:center;gap:7px;
+    font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);
+    background:rgba(0,0,0,.45);padding:5px 10px;border-radius:999px;border:1px solid var(--kant)}
+  #lampa i{width:10px;height:10px;border-radius:50%;background:var(--rod);box-shadow:0 0 8px var(--rod)}
+  #lampa.pa i{background:var(--gron);box-shadow:0 0 8px var(--gron)}
+  #tomt{position:fixed;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);
+    font-size:20px;letter-spacing:1px;padding:40px;pointer-events:none}
+  #tomt.dold{display:none}
+</style>
+</head>
+<body>
+  <div id="lampa"><i></i><span id="lamptext">ANSLUTER…</span></div>
+  <div id="topp" class="dold">
+    <div class="block"><span class="lbl">År</span><span class="val nummer" id="t-ar">–</span></div>
+    <div class="block"><span class="lbl">Öhälsa</span><span class="val nummer" id="t-oh">–</span><div id="ohbar"><i></i></div></div>
+    <div class="block"><span class="lbl">Läge</span><span class="val" id="t-fas" style="font-size:18px">lobby</span></div>
+    <div id="beslutrad"></div>
+  </div>
+  <div id="rutor" class="fyra"></div>
+  <div id="tomt">Väntar på spelet…<br><span style="font-size:14px">(öppnas från spelservern — åskådarläge)</span></div>
+
+<script type="module">
+import { globalStatus, lagStatus, allaLag, LAG_ORDNING } from './spec/overvaka-vy.js';
+
+const params = new URLSearchParams(location.search);
+const enLag = params.get('lag');                 // ?lag=skog → en skärm, ett lag
+const LAGNAMN = { skog:'Björnen', aker:'Oxen', tundra:'Räven', stad:'Örnen' };
+const TIER = { gron:'Grönt', neutral:'Neutralt', smutsig:'Smutsigt' };
+const SIGNAL = { superdaligt:'rod', daligt:'orange', neutralt:'gul', bra:'gron', mycketbra:'gron' };
+const SIGNALFARG = { rod:'#e05b4a', orange:'#d98a3c', gul:'#e7c24c', gron:'#46c257' };
+
+const $ = id => document.getElementById(id);
+const rutor = $('rutor');
+const topp = $('topp');
+const tomt = $('tomt');
+if (enLag) { rutor.className = 'helskarm'; topp.classList.add('dold'); }
+
+// ───────── delat tillstånd (speglar servern) ─────────
+let state = null, claims = {}, phase = 'lobby', klar = [], lastRound = null;
+
+function uppdatera() {
+  const g = globalStatus(state);
+  // lobby/omstart (ingen motor) → visa väntmeddelande, töm rutor
+  const aktiv = g.aktiv && Array.isArray(state.teams) && state.teams.length > 0;
+  tomt.classList.toggle('dold', aktiv);
+  rutor.style.visibility = aktiv ? 'visible' : 'hidden';
+  if (!aktiv) { rutor.innerHTML = ''; ritadeIds = null; return; }
+
+  if (!enLag) ritaTopp(g);
+  const lista = enLag ? [lagStatus(state, enLag, { klar, claims })].filter(Boolean) : allaLag(state, { klar, claims });
+  ritaRutor(lista, g);
+}
+
+function ritaTopp(g) {
+  topp.classList.remove('dold');
+  $('t-ar').textContent = g.ar || '–';
+  $('t-oh').textContent = g.oh == null ? '–' : g.oh;
+  $('t-fas').textContent = g.over ? 'SLUT' : (phase || 'lobby');
+  const bar = $('ohbar').firstElementChild;
+  if (g.oh == null) { bar.style.width = '0'; }
+  else {
+    bar.style.width = Math.max(0, Math.min(100, g.oh)) + '%';
+    bar.style.background = SIGNALFARG[SIGNAL[g.ohLage]] || 'var(--gra)';
+  }
+  const b = $('beslutrad');
+  if (g.kris) b.innerHTML = '<span class="kris-flagga">⚠ KRIS</span>';
+  else if (g.beslut) {
+    const vem = g.beslut.av ? ` <span style="color:var(--dim)">(${LAGNAMN[g.beslut.av] || g.beslut.av})</span>` : '';
+    b.innerHTML = `Öppet beslut: <b>${etikettBeslut(g.beslut)}</b>${vem}`;
+  } else b.textContent = '';
+}
+
+function etikettBeslut(be) {
+  if (!be) return '';
+  if (be.typ === 'dilemma') return 'Dilemma' + (be.id ? ` · ${be.id}` : '');
+  if (be.typ === 'handelse') return 'Händelse' + (be.id ? ` · ${be.id}` : '');
+  return 'Förslag' + (be.id ? ` · ${be.id}` : '');
+}
+
+// återanvänd DOM-noder per lag (undvik flimmer) när uppsättningen är oförändrad
+let ritadeIds = null;
+function ritaRutor(lista, g) {
+  const ids = lista.map(l => l.id).join(',');
+  if (ids !== ritadeIds) {
+    rutor.innerHTML = '';
+    for (const l of lista) rutor.appendChild(byggPanel(l.id));
+    ritadeIds = ids;
+  }
+  for (const l of lista) fyllPanel(l, g);
+}
+
+function byggPanel(id) {
+  const el = document.createElement('div');
+  el.className = 'panel';
+  el.id = 'panel-' + id;
+  el.innerHTML = `
+    <div class="rad1">
+      <div class="badge" data-badge></div>
+      <div><div class="namn" data-namn></div><div class="sektor" data-sektor></div></div>
+      <div class="taggar" data-taggar></div>
+    </div>
+    <div class="kapital"><span class="stor nummer" data-kapital></span><span class="enhet">kapital</span></div>
+    <div class="delar"><span>Pengar <b class="nummer" data-pengar></b></span><span>Material <b class="nummer" data-material></b></span></div>
+    <div class="skada">Klimatskada <b class="nummer" data-skada></b></div>
+    <div class="nedre">
+      <div class="handling"><div class="etikett" data-etikett></div><div class="innehall" data-handling></div></div>
+      <div class="klar" data-klar></div>
+    </div>`;
+  return el;
+}
+
+function fyllPanel(l, g) {
+  const el = $('panel-' + l.id);
+  if (!el) return;
+  el.classList.toggle('styr', !!l.styrande);
+  const q = s => el.querySelector(s);
+  const badge = q('[data-badge]');
+  badge.style.background = l.farg || 'var(--gra)';
+  badge.textContent = (l.namn || '?').slice(0, 1).toUpperCase();
+  q('[data-namn]').textContent = l.namn || LAGNAMN[l.id] || l.id;
+  q('[data-sektor]').textContent = l.sektor || '';
+  q('[data-kapital]').textContent = l.kapital;
+  q('[data-pengar]').textContent = l.pengar;
+  q('[data-material]').textContent = l.material;
+  q('[data-skada]').textContent = l.klimatskada;
+
+  const taggar = q('[data-taggar]');
+  taggar.innerHTML = '';
+  if (l.styrande) taggar.appendChild(tagg('Styr öråd', 'styr'));
+  if (l.typ === 'human') taggar.appendChild(tagg('Människa', 'manniska'));
+  else if (l.typ === 'bot') taggar.appendChild(tagg('Bot', 'bot'));
+
+  // Nedre rad: om ett beslut är öppet → visa lagets röst; annars rundans byggval.
+  const et = q('[data-etikett]'), hv = q('[data-handling]');
+  if (g.beslut) {
+    et.textContent = 'Röst';
+    hv.innerHTML = rostPill(l.rost);
+  } else {
+    et.textContent = 'Senaste bygge';
+    hv.innerHTML = byggPill(l);
+  }
+
+  const kl = q('[data-klar]');
+  if (l.klar) kl.innerHTML = '<div class="ikon">✓</div><div class="ord">Klar</div>', kl.className = 'klar ja';
+  else kl.innerHTML = '<div class="ikon">•</div><div class="ord">Väntar</div>', kl.className = 'klar vantar';
+}
+
+function tagg(text, kls) { const s = document.createElement('span'); s.className = 'tag ' + kls; s.textContent = text; return s; }
+function rostPill(r) {
+  if (r == null) return '<span class="pill vantar">— ingen röst</span>';
+  if (r === 'JA') return '<span class="pill ja">JA</span>';
+  if (r === 'NEJ') return '<span class="pill nej">NEJ</span>';
+  return `<span class="pill ab">${r}</span>`;              // A / B
+}
+function byggPill(l) {
+  if (!l.val) return '<span class="pill vantar">inget val än</span>';
+  const kls = l.val === 'gron' ? 'gron' : l.val === 'smutsig' ? 'smutsig' : 'neutral';
+  const fler = l.byggenIRunda > 1 ? ` <span style="color:var(--dim);font-weight:600">×${l.byggenIRunda}</span>` : '';
+  return `<span class="pill ${kls}">${TIER[l.val] || l.val}</span>${fler}`;
+}
+
+// ───────── WebSocket: ren åskådare ─────────
+function wsUrl() {
+  const o = params.get('ws');
+  if (o) return o;
+  return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
+}
+const lampa = $('lampa'), lamptext = $('lamptext');
+function setLampa(pa, text) { lampa.classList.toggle('pa', pa); lamptext.textContent = text; }
+
+let ws = null;
+function koppla() {
+  let sist = Date.now();
+  const sock = ws = new WebSocket(wsUrl());
+  const vakt = setInterval(() => {
+    if (ws !== sock) { clearInterval(vakt); return; }
+    if (sock.readyState !== 1) return;
+    if (Date.now() - sist > 8000) { try { sock.close(); } catch {} return; }
+    try { sock.send('{"type":"ping"}'); } catch {}
+  }, 3000);
+  sock.addEventListener('open', () => {
+    sist = Date.now(); setLampa(true, 'Åskådar');
+    sock.send(JSON.stringify({ type: 'hello', lag: null }));   // lag:null → åskådare, aldrig spelare
+  });
+  sock.addEventListener('message', e => {
+    if (ws !== sock) return;
+    sist = Date.now();
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.type === 'pong') return;
+    if (typeof m.phase === 'string') phase = m.phase;
+    if (m.claims) claims = m.claims;
+    if ('state' in m) state = m.state;
+    else if (m.state) state = m.state;
+
+    // KLAR-markeringar: klarUpdate är facit; nollställ vid bokslut/lobby och vid årsbyte.
+    if (m.type === 'klarUpdate' && Array.isArray(m.klar)) klar = m.klar;
+    else if (m.type === 'lobby' || m.type === 'resolveStart') klar = [];
+    const r = state && typeof state.round === 'number' ? state.round : null;
+    if (r !== lastRound) { lastRound = r; if (m.type !== 'klarUpdate') klar = []; }
+
+    uppdatera();
+  });
+  const slut = () => {
+    if (ws !== sock) return;
+    clearInterval(vakt); setLampa(false, 'Återansluter…');
+    setTimeout(koppla, 1500);
+  };
+  sock.addEventListener('close', slut);
+  sock.addEventListener('error', () => { try { sock.close(); } catch {} });
+}
+koppla();
+</script>
+</body>
+</html>
