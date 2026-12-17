@@ -123,7 +123,7 @@ console.log('6) sponsrat: individuell JA/NEJ oförändrad (varje JA-lag +15, ön
 
 console.log('7) Spelledarpanelen (Mellan/Skola) = exakt de åtta i gm-panel.js, konfigurationsstyrt');
 {
-  const want = ['sponsrat', 'turistboom', 'vattenbrist', 'stormflod', 'leveransstopp_flash', 'markkonflikt', 'algblomning', 'urskog'];
+  const want = ['sponsrat', 'turistboom', 'vattenbrist', 'stormflod', 'overgiven_industri', 'markkonflikt', 'algblomning', 'urskog'];
   ok(JSON.stringify(GM_PANEL.map(p => p.id)) === JSON.stringify(want), 'gm-panel.js = de åtta i Klaras ordning');
   ok(GM_PANEL.filter(p => p.kind === 'dilemma').length === 7 && GM_PANEL.filter(p => p.kind === 'event').length === 1, 'sju A/B + ett JA/NEJ');
   ok(GM_PANEL.every(p => (p.kind === 'dilemma' ? !!dilemmaById(p.id) : EVENTS.some(e => e.id === p.id && e.typ === 'rost'))), 'alla paneler pekar på existerande poster av rätt slag');
@@ -131,6 +131,8 @@ console.log('7) Spelledarpanelen (Mellan/Skola) = exakt de åtta i gm-panel.js, 
   ok(VARIANTS.flash.gmPanel === undefined, 'Flash har ingen panellista (egen pool)');
   const m = new EcoLoco({ ...VARIANTS.mellan, seed: 5 }); m.start();
   ok(!m.gmOpenDecision({ id: 'oljefynd', kind: 'dilemma' }).ok, 'oljefynd (Flash-only) kan inte aktiveras från panelen');
+  ok(!m.gmOpenDecision({ id: 'leveransstopp_flash', kind: 'dilemma' }).ok, 'leveransstopp_flash (nu Flash-only) kan inte aktiveras från panelen');
+  { const g = new EcoLoco({ ...VARIANTS.mellan, seed: 6 }); g.start(); ok(g.gmOpenDecision({ id: 'overgiven_industri', kind: 'dilemma' }).ok === true, 'övergiven industri kan aktiveras från panelen (ersatte leveransstopp 2026-12-17)'); }
   ok(!m.gmOpenDecision({ id: 'miljofond', kind: 'event' }).ok, 'miljöfonden kan inte aktiveras från panelen');
   ok(!m.gmOpenDecision({ id: 'koncernerbjudande', kind: 'dilemma' }).ok, 'koncernerbjudande kan inte aktiveras');
   ok(m.gmOpenDecision({ id: 'turistboom', kind: 'dilemma' }).ok, 'turistboom (i panelen) kan aktiveras');

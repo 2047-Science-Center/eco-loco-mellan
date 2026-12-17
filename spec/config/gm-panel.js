@@ -8,7 +8,7 @@ export const GM_PANEL = [
   { id: 'turistboom',          kind: 'dilemma' },
   { id: 'vattenbrist',         kind: 'dilemma' },
   { id: 'stormflod',           kind: 'dilemma' },
-  { id: 'leveransstopp_flash', kind: 'dilemma' },
+  { id: 'overgiven_industri',  kind: 'dilemma' },   // ersatte leveransstopp_flash 2026-12-17 (Klara); leveransstopp_flash finns kvar i Flash
   { id: 'markkonflikt',        kind: 'dilemma' },
   { id: 'algblomning',         kind: 'dilemma' },
   { id: 'urskog',              kind: 'dilemma' },

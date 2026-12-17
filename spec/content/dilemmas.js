@@ -105,7 +105,7 @@ export const DILEMMAS = [
       B: { namn: 'Fortsätt som vanligt', effects: [] },
     },
   },
-  { preliminary: true,
+  { preliminary: true, flashOnly: true,
     id: 'leveransstopp_flash', namn: 'Leveransstopp',
     text: 'En viktig transportled har blockerats. Ska ön prioritera leveranser av byggmaterial eller ekonomiska resurser?',
     // Tema lånat från GM-händelsen Leveransstopp (gm-events.js) — den definitionen är OFÖRÄNDRAD.
@@ -219,7 +219,7 @@ export const DILEMMAS = [
       ] },
     },
   },
-  { preliminary: true, flashOnly: true,
+  { preliminary: true,
     id: 'overgiven_industri', namn: 'Den övergivna industrin',
     text: 'Ett gammalt industriområde står övergivet. Ska ni återvinna byggnadsmaterialet eller återställa området till natur?',
     // Båda vägarna är positiva för miljön — målkonflikt cirkulär ekonomi vs naturrestaurering.

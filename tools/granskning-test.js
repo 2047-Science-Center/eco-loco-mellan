@@ -56,7 +56,7 @@ console.log('1) Godkända 2026-12-16: aktiva i Flash; spelledarpanelen (Mellan/S
   ok(DILEMMAS.filter(d => d.granskning).length === 0 && EVENTS.filter(x => x.granskning).length === 0, 'inga poster är längre märkta granskning (alla åtta godkända)');
   const m2 = new EcoLoco({ ...VARIANTS.mellan, seed: 1 }); m2.start(); m2.getState().oh = 30;
   ok(m2.gmOpenDecision({ id: 'stormflod', kind: 'dilemma' }).ok, 'panelen kan öppna stormflod (i panelen, eligible)');
-  for (const id of ['fororenaren_betalar', 'jarnvag', 'overgiven_industri']) {
+  for (const id of ['fororenaren_betalar', 'jarnvag']) {
     const m = new EcoLoco({ ...VARIANTS.mellan, seed: 1 }); m.start();
     ok(!m.gmOpenDecision({ id, kind: 'dilemma' }).ok, `${id} är Flash-only och kan inte aktiveras från spelledarpanelen`);
   }
