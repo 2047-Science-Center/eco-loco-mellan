@@ -38,7 +38,7 @@ t = s.text(s.moment(spel({ proposal: { kind: 'dilemma', dilemmaId: 'markkonflikt
 ok(m(s, spel({ proposal: { type: 'event', event: { rubrik: 'Ett erbjudande', rostFraga: 'Ja?' }, votes: {} } })) === 'dilemma', 'Sponsrat räknas som dilemma mitt i året');
 s.hant('crisis', { on: true }); t = s.text(s.moment(spel()), false); ok(t.id === 'kris' && !t.sag, 'kris, AV: Centralmakten talar ändå'); tid += 15e3;
 ok(m(s, spel({}, { pris: { i: -1 } })) === 'radet_samlas', 'Örådet samlas');
-for (const ordning of [['awardCeremony', 'crisis'], ['crisis', 'awardCeremony']]) { for (const e of ordning) s.hant(e, { on: true }); ok(m(s, spel({}, { pris: { i: -1 } })) === 'kris', `kris när Örådet samlas (${ordning.join(' → ')}): krisen visas först`); }
+for (const ordning of [['awardCeremony', 'crisis', 'roundStart'], ['crisis', 'awardCeremony', 'roundStart'], ['crisis', 'roundStart', 'awardCeremony']]) { for (const e of ordning) s.hant(e, { on: true }); ok(m(s, spel({}, { pris: { i: -1 } })) === 'kris', `kris när Örådet samlas (${ordning.join(' → ')}): krisen visas först`); }
 ok(m(s, spel({}, { pris: { i: 0, typ: 'led', w: null } })) === 'pris_ingen', 'första priset visas även under krisen'); tid += 15e3;
 ok(m(s, spel({}, { pris: { i: -1 } })) === 'radet_samlas', 'efter krisen: Örådet samlas');
 t = s.text(s.moment(spel({}, { pris: { i: 0, typ: 'sab', w: { teamId: 'tundra', namn: 'Räven' } } })), false); ok(t.sag === 'Årets sabotör är Räven!', `pris, AV: "${t.sag}"`);

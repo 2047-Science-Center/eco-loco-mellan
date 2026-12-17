@@ -19,12 +19,13 @@ export class Spelledarstod {
   hant(ev, p = {}) {
     if (['tilllobby', 'tillattract', 'start', 'startGo'].includes(ev)) { this.tillfalle = null; this.kronTill = this.kronVanta = 0; }
     if (ev === 'gameEnd' || (ev === 'awardDone' && p.over)) this.kronVanta = this.nu() + 15000;   // kröningen kommer strax → visa inte "tryck Ny grupp" i glappet
+    const kris = this.tillfalle?.id === 'kris' && this.nu() < this.tillfalle.till;   // krisen utropas vid bokslutet; Örådet och nästa år startar i samma stund → krisen först
+    if (kris && (ev === 'awardCeremony' || ev === 'roundStart')) return;
     if (ev === 'roundStart') this._satt(p.round > 1 ? 'nytt_ar' : 'forsta_aret', { ar: p.round });
     else if (ev === 'companyEvent') this._satt('handelse', { namn: mening(p.namn), text: p.text || '' });
     else if (ev === 'crisis' && p.on) this._satt('kris', {});
     else if (ev === 'oradUtanForslag') this._satt('utan_forslag', {});
     else if (ev === 'eventClosed' && this.tillfalle?.id === 'handelse') this.tillfalle = null;
-    else if (ev === 'awardCeremony' && this.tillfalle?.id === 'kris') return;   // krisen utropas i samma stund som Örådet samlas → krisen först
     else if (['awardCeremony', 'politicsStart', 'politicsDone'].includes(ev)) this.tillfalle = null;
     else if (ev === 'kroning') { this.tillfalle = null; this.kronVanta = 0; this.kronTill = this.nu() + this.kroningSek(p.data) * 1000; }
   }
