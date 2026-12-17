@@ -552,7 +552,7 @@ function resetToLobby(orsak = 'spelledare') {
   stopTrailer();
   broadcast({ type: 'event', event: 'trailerDone' });   // stäng ev. trailer-overlay på skärmarna
   stopTimer();
-  clearTimeout(cerTimer);
+  gmCueAv(); clearTimeout(cerTimer);
   slutdel = null; cer = null; lastAwards = null; resolvingNow = false;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null; clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;   // ÖRÅD-politik avbryts vid omstart
   started = false; paused = false; autoPaused = false; stangNoll(); nollRunda = 0; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
@@ -639,7 +639,8 @@ function newEngine() {
   // Persistens: ny session (sessionId = tidsstämpel) med metadata-startrad. Fire-and-forget, data/ gitignorerad.
   session = newSession(ROOT, { config: engine.cfg, gmMode, version, claims });
   attachMqtt(engine);  // MQTT-sömmen: console-mock tills broker kopplas (byt publish i src/mqtt.js)
-  rigg = attachRigg(engine, { publish: riggPublish, gm: gmMode, isPaused: () => paused });  // förstärkningsriggen: semantiska cues (paus fryser award-takten)
+  gmCueAv();
+  rigg = attachRigg(engine, { publish: beslutPublish, gm: gmMode, isPaused: () => paused });  // förstärkningsriggen: semantiska cues (paus fryser award-takten)
   const relay = ev => payload => broadcast({ type: 'event', event: ev, payload });
   for (const ev of ['start', 'build', 'trade', 'proposalOpened', 'proposalResolved', 'dilemmaOpened', 'dilemmaResolved', 'income', 'ohalsa', 'event', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd'])
     engine.on(ev, relay(ev));
@@ -1120,17 +1121,39 @@ function endDilemma() {                               // dilemmat avgjort → å
 // (frys timer + blockera bygge/handel), omröstning (delat flöde), verkställ, återuppta — men INTE om
 // spelledaren också pausat manuellt (paus-distinktion). Använder motorns gmOpenDecision → en-gång/spel-
 // gating (gmDecisionsUsed). choice = { id, kind:'dilemma'|'event' }.
+// RIGGENS START när spelledaren öppnar ett beslut — samma som övriga händelser (Klara 2026-12-17):
+// 1) happening-ljudet + wave (svepet runt riggen) i RIGG_CUE_S, 2) när rutan öppnas: wave av + beslutets guldpuls, 3) strax efter: ev. eget ljud (Sponsrat).
+// rigg.js sänder pulsen/ljudet direkt när motorn öppnar beslutet → de hålls här tills svepet är klart, i samma ordning.
+let gmCueKo = null, gmCueTimers = [];
+const GM_LJUD_PAUS_MS = 200;
+function beslutPublish(t, m) { if (gmCueKo && (t === R_ + 'handelse' || t === R_ + 'ljud')) gmCueKo.push([t, m]); else riggPublish(t, m); }
+function gmCueStart() {
+  riggPublish(R_ + 'ljud', 'happening.mp3');
+  riggPublish(R_ + 'wave', '1');
+  gmCueTimers = [setTimeout(() => {
+    const ko = gmCueKo || []; gmCueKo = null;
+    riggPublish(R_ + 'wave', '0');
+    ko.filter(([t]) => t !== R_ + 'ljud').forEach(([t, m]) => riggPublish(t, m));
+    const ljud = ko.filter(([t]) => t === R_ + 'ljud');
+    if (ljud.length) gmCueTimers.push(setTimeout(() => ljud.forEach(([t, m]) => riggPublish(t, m)), GM_LJUD_PAUS_MS));
+  }, RIGG_CUE_S * 1000)];
+}
+function gmCueAv() {                                  // omstart/nytt parti mitt i svepet → släck det och glöm det som väntar
+  gmCueTimers.forEach(clearTimeout); gmCueTimers = [];
+  if (gmCueKo) { gmCueKo = null; riggPublish(R_ + 'wave', '0'); }
+}
 function startGmDecision(choice) {
   if (!engine || nollT || phase !== 'spel' || resolvingNow || engine.getState().over || engine.getState().finalOrad) return false;
   const cur = engine.getState().proposal;
   if (cur && !cur.resolved) return false;            // ett beslut i taget
+  gmCueAv(); gmCueKo = [];                           // håll beslutets ljus/ljud tills svepet är klart (gmCueStart)
   const res = engine.gmOpenDecision(choice);         // dilemma → 'dilemmaOpened' (A/B) · event → 'proposalOpened' (ja/nej)
-  if (!res || !res.ok) return false;
+  if (!res || !res.ok) { gmCueKo = null; return false; }
   // +RIGG_CUE_S: skärmarna visar beslutet först när riggens händelseljud spelat klart (ui.js) → röst-tiden förlängs lika mycket.
   dilemma = { stage: 'vote', left: dilemmaSec() + RIGG_CUE_S, kind: res.kind || choice.kind || 'dilemma', buildPhase: true };
   autoPaused = true;                                 // frys byggtimern + blockera bygge/handel
   broadcastPause();                                  // auto=true → dilemmarutan syns, ingen paus-overlay
-  riggPublish(R_ + 'ljud', 'happening.mp3');         // samma händelseljud som företags-/öhälsohändelser (Klara 2026-12-09); ljuset = rigg.js 'val'-puls
+  gmCueStart();                                      // samma start som övriga händelser: händelseljud + svep i 3 s, sedan ruta + ljus
   clearTimeout(botDilemmaTimer);
   botDilemmaTimer = setTimeout(() => { if (dilemma) { checkBotVotes(); broadcast({ type: 'voteUpdate' }); } }, 8000);
   tickDilemma();                                     // röst-nedräkning (VOTE_SECS) → forceDilemmaVotes vid 0
