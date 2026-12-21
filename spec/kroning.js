@@ -19,6 +19,7 @@ export function kroningData(state, ge) {
 
 // Kröning-tid (s) då slutfilmen läggs in: EFTER ö-domen (overlevde/foll), FÖRE borgmästar-delen (Klara 2026-12-17).
 export const SLUTFILM_SPLIT_T = 18;
+export const SLUTFILM_SPLIT_FOLL = 30.5;   // FÖRLUST: filmen läggs efter 'dampa' → domslutet ("ingen borgmästare", ~4,3 s röst) hinner höras klart först, sedan filmen (Klara punkt 5)
 
 // Steglista [{ t, steg, lag? }] för utfallet.
 // filmPaus > 0 (sekunder) delar ceremonin: ö-domen (mätaren räknas upp → överlevde/föll) spelas, sedan ett
@@ -35,12 +36,12 @@ export function kroningSteg(d, filmPaus = 0) {
   if (!d.vunnet) {
     at(20, 'slack');                       // lamporna blinkar ut
     at(21.5, 'vagg');                      // den mörka emblemväggen (inget emblem tänds)
-    at(24.2, 'ingen');                     // INGEN BLIR BORGMÄSTARE
-    at(25.9, 'dampa');
-    at(27.5, 'on_dod');                    // bilden av ön + saftblandaren
-    at(30.4, 'on_foll');
-    at(32.5, 'lugn');
-    at(35.9, 'kort');
+    at(24.2, 'ingen');                     // INGEN BLIR BORGMÄSTARE + röst kroning_ingen (~4,3 s)
+    at(29, 'dampa');                       // först när "ingen borgmästare"-rösten tystnat (Klara 2026-12-21: lite längre tid där)
+    at(30.5, 'on_dod');                    // bilden av ön + saftblandaren (= filmens delningspunkt vid förlust)
+    at(33.4, 'on_foll');
+    at(35.5, 'lugn');
+    at(38.9, 'kort');
   } else {
     const [fyra, tre, tva, ett] = d.placering.map(p => p.teamId);
     at(20.5, 'slack');
@@ -56,11 +57,21 @@ export function kroningSteg(d, filmPaus = 0) {
     at(53.3, 'kort');
   }
   if (filmPaus > 0) {
-    for (const x of s) {
-      if (x.steg === 'slack') x.t = SLUTFILM_SPLIT_T - 1.5;                  // lamporna blinkar ut FÖRE filmen = mjuk övergång in (Klara 2026-12-17)
-      else if (x.t > 14.1) x.t = +(x.t + filmPaus).toFixed(3);              // resten av borgmästardelen skjuts till efter filmen
+    if (d.vunnet) {
+      // VINST (oförändrat): filmen efter ö-domen, före borgmästardelen; lamporna blinkar ut strax före.
+      for (const x of s) {
+        if (x.steg === 'slack') x.t = SLUTFILM_SPLIT_T - 1.5;               // lamporna blinkar ut FÖRE filmen = mjuk övergång in (Klara 2026-12-17)
+        else if (x.t > 14.1) x.t = +(x.t + filmPaus).toFixed(3);           // resten av borgmästardelen skjuts till efter filmen
+      }
+      s.push({ t: SLUTFILM_SPLIT_T, steg: 'film' });                        // ljuset har slocknat → spela slutfilmen
+    } else {
+      // FÖRLUST (Klara punkt 5, 2026-12-21): filmen EFTER vägg → INGEN BLIR BORGMÄSTARE → dämpa,
+      // och klipper sedan till ön-föll-bilden. Domslutet ("ingen borgmästare") sägs alltså först.
+      for (const x of s) {
+        if (x.t >= SLUTFILM_SPLIT_FOLL) x.t = +(x.t + filmPaus).toFixed(3); // on_dod/on_foll/lugn/kort skjuts till efter filmen
+      }
+      s.push({ t: SLUTFILM_SPLIT_FOLL, steg: 'film' });
     }
-    s.push({ t: SLUTFILM_SPLIT_T, steg: 'film' });                          // ljuset har slocknat → spela slutfilmen
     s.sort((a, b) => a.t - b.t);
   }
   return s;

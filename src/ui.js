@@ -936,6 +936,7 @@ game.on('gameEnd', p => run(async () => {
 
 // ── KRÖNINGSCEREMONIN (spec/kroning.js + src/kroning.js) — ersätter slutskärmen i Mellan och Flash ──
 function startaKroning(data, forbi = 0, filmPaus = 0) {
+  slutfilmForlust = !data?.vunnet;   // förlust → slutfilmen tonar mjukt över till ön-föll-bilden (Klara 2026-12-21)
   // Allt annat stängs: ceremonin börjar i det släckta kontrollrummet.
   ['ov-award', 'ov-power', 'ov-choose', 'ov-vote', 'ov-dilemma', 'ov-result', 'ov-year', 'ov-event', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-bot', 'ov-slut']
     .forEach(id => $(id)?.classList.remove('open'));
@@ -2426,14 +2427,21 @@ game.on('trailerDone', () => { doljTrailer(); korEfterTrailer(); });
 // SLUTFILMEN (2026-12-17): spelas före kröningen (K1/K2 Mellan, K1F/K2F Flash). Samma ram som introfilmen
 // (#ov-trailer, tyst HTML-film synkad mot serverns klocka, ljudet i centralhögtalaren), men den rör INTE introflödet
 // (trailerVisad/efterTrailer). Ligger över spelets popuper och utan kris-glöden ovanpå; kröningen (z 19) täcker den sedan.
-let slutfilmFailsafe = null;
+let slutfilmFailsafe = null, slutfilmForlust = false;
 function doljSlutfilm() {
   clearTimeout(slutfilmFailsafe); slutfilmFailsafe = null;
   if (!document.body.classList.contains('slutfilm-pa')) return;
-  setTimeout(() => {   // kröningen hinner öppna ovanpå → ingen glimt av spelplanen mellan filmen och kröningen
+  const klart = () => {
     if (slutfilmFailsafe) return;   // en ny slutfilm har startat under tiden
     document.body.classList.remove('slutfilm-pa'); $('ov-trailer').style.zIndex = ''; rivTrailer();
-  }, 1200);
+  };
+  if (slutfilmForlust) {   // FÖRLUST: tona ut filmen → den dissolvar mjukt till ön-föll-bilden som tänds under (Klara 2026-12-21)
+    const ov = $('ov-trailer');
+    ov.style.transition = 'opacity 1.6s ease-in-out'; ov.style.opacity = 0;
+    setTimeout(klart, 1700);
+    return;
+  }
+  setTimeout(klart, 1200);   // vinst (oförändrat): kröningen hinner öppna ovanpå → ingen glimt av spelplanen
 }
 game.on('slutfilm', p => {
   const src = p?.src || '';
