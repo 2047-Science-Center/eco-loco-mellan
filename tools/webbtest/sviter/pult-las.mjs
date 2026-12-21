@@ -1,4 +1,4 @@
-// Obemannad Flash: knappen → Flash + startskärm på bänkarna + låst pult; hörnet 5 s låser upp. Riktiga pekhändelser.
+// Obemannad Flash: knappen → Flash vald + låst pult (startskärm bara om inget parti pågår, Klara 2026-12-21); hörnet 5 s låser upp. Riktiga pekhändelser.
 import { openTab, BASE, delay, gmcmd, serverState, OUT } from '../lib/cdp.mjs';
 let fel = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fel++; };
 const T = []; const ver = async () => (await fetch(BASE + '/version')).json();
@@ -19,7 +19,8 @@ try {
   await klick(P, '#obemannat-btn'); ok(!(await last(P)) && (await ver()).started, 'ett tryck: inget händer, pågående parti rullar');
   await klick(P, '#obemannat-btn'); await delay(1500);
   const v = await ver(); ok(await last(P), 'två tryck: pulten är låst');
-  ok(v.selectedVariant === 'flash' && !v.started && v.phase === 'lobby', `servern: ${v.selectedVariant}, ${v.phase}, startat ${v.started}`);
+  ok(v.selectedVariant === 'flash' && v.started && v.runningVariant === 'mellan', `låset avbryter inte partiet: vald ${v.selectedVariant}, kör ${v.runningVariant}, startat ${v.started}`);
+  await gmcmd('tilllobby'); await delay(1500);
   const at = await Promise.all(T.slice(0, 4).map(t => t.ev(`[...document.querySelectorAll('.overlay.open,.open')].map(x=>x.id).join()`))); console.log('    bänkarna visar:', at.join(' | '));
   if (OUT) { await P.shot(`${OUT}/pult-last.png`); await T[0].shot(`${OUT}/bank.png`); }
   const fore = JSON.stringify((await ver()).selectedVariant);

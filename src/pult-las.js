@@ -12,10 +12,12 @@ const spara = pa => { try { pa ? localStorage.setItem(NYCKEL, '1') : localStorag
 export const arLast = () => !!ruta;
 
 // Välj Flash, släpp ev. manuell riggstyrning och visa startskärmen på alla bänkar. Själva spelet startar först när besökarna trycker.
+// Startskärmen skickas BARA när inget parti är igång: att låsa pulten mitt i ett parti ska aldrig starta om det (Klara 2026-12-21).
+// Pågår ett parti blir Flash vald till nästa och låset slås på — partiet spelas klart som vanligt.
 function oppnaFlash() {
   net.rigcmd('ecoloco/rigg/gm/auto', '1');
   net.gmcmd({ cmd: 'variant', val: 'flash' });
-  net.gmcmd({ cmd: 'tillattract' });
+  if (net.phase === 'lobby') net.gmcmd({ cmd: 'tillattract' });
 }
 export function oppnaObemannat() { oppnaFlash(); spara(true); helskarm(); visa(); }
 

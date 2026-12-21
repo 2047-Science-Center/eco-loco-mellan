@@ -31,6 +31,7 @@ import { buildEngineConfig, isValidVariant, VARIANT_IDS, phaseTimers, medSpelled
 import { DILEMMAS, dilemmaById } from '../spec/content/dilemmas.js';
 import { GM_EVENTS } from '../spec/content/gm-events.js';
 import { execFile, spawn } from 'node:child_process';
+import { networkInterfaces } from 'node:os';
 
 const PORT = parseInt(process.env.PORT) || 8765;
 // Förstärkningsriggen: publicera semantiska cues (ecoloco/rigg/*) till riggens broker.
@@ -151,6 +152,18 @@ const httpServer = http.createServer((req, res) => {
     if (ip !== '127.0.0.1' && ip !== '::1' && !ip.startsWith('::ffff:127.')) { res.writeHead(403); res.end('endast lokalt'); return; }
     broadcast({ type: 'reloadClients' });
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('reload skickat'); return;
+  }
+  if (p === '/admin/stang-pulten' && req.method === 'POST') {   // pultens dolda hörn (kiosk-exit.js): Firefox kan inte stänga sig självt
+    // → servern stänger webbläsaren åt den (Klara 2026-12-21). BARA från den här datorn (pulten öppnas mot LAN-adressen,
+    // inte localhost), så en bänk eller observatörsskärm kan aldrig stänga något. Servern och pulten kör som samma användare.
+    const ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+    const egna = new Set(['127.0.0.1', '::1', ...Object.values(networkInterfaces()).flat().filter(Boolean).map(a => a.address)]);
+    if (!egna.has(ip)) { res.writeHead(403); res.end('endast på spelledardatorn'); return; }
+    console.log('[pult] dolda hörnet: stänger webbläsaren på spelledardatorn');
+    const env = { ...process.env, DISPLAY: process.env.DISPLAY || ':0' };
+    execFile('wmctrl', ['-c', 'Mozilla Firefox'], { env }, () => {});
+    setTimeout(() => execFile('pkill', ['-x', 'firefox'], () => {}), 4000);   // svarade inte på stäng-begäran → avsluta
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('stänger'); return;
   }
   if (p === '/') p = '/spel.html';
   const file = publikFil(ROOT, p);   // BARA filer på tillåtelselistan (server/publika-filer.js)

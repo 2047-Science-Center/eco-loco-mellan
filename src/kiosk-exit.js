@@ -74,13 +74,21 @@
   function doExit() {
     try { window.close(); } catch (e) {}
     setTimeout(function () { try { window.open('', '_self'); window.close(); } catch (e) {} }, 120);
-    // Stängdes inte (hård --kiosk / vanlig flik) → ge en tydlig ledtråd i stället för att låsa skärmen.
+    // Stängdes inte (Firefox-pulten / hård --kiosk / vanlig flik) → be servern stänga webbläsaren. Det går bara
+    // på spelledardatorn själv (servern vägrar andra datorer); annars en tydlig ledtråd i stället för att låsa skärmen.
     setTimeout(function () {
-      if (!document.hidden) {
-        box.querySelector('#kx-hint').innerHTML =
+      if (document.hidden) return;
+      var hint = box.querySelector('#kx-hint');
+      fetch('/admin/stang-pulten', { method: 'POST' }).then(function (r) {
+        if (r.ok) { hint.textContent = 'Stänger…'; return; }
+        throw new Error(r.status);
+      }).catch(function () {
+        if (!document.hidden) {
+        hint.innerHTML =
           'Fönstret kunde inte stängas av appen. Starta Chromium med <b>--app</b> (inte hård <b>--kiosk</b>), ' +
           'eller lägg en OS-genväg (hot corner → <b>pkill chrome</b>).';
-      }
+        }
+      });
     }, 900);
   }
 
