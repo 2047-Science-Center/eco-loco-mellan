@@ -6,7 +6,7 @@
 // krascha spelet: alla filfel sväljs tyst. Svensk Excel: första raden "sep=;" gör att kolumnerna
 // hamnar rätt direkt. Antal Flash-partier per dag = filtrera variant=flash + gruppera på datum.
 //
-// ─── INKOPPLING I server.js (görs EFTER integrationen; 3 anropspunkter) ───────────────────────────
+// ─── INKOPPLING I server.js (inkopplad 2026-12-21; anropspunkterna nedan) ───────────────────────────
 //   import * as stat from './statistik.js';
 //   • Partistart  (i beginGame/newEngine, när runningVariant är satt):
 //       stat.startaParti({ variant: runningVariant, manniskor: humanIds().length });
@@ -38,6 +38,7 @@ const KOLUMNER = [
 
 let aktivt = null;   // { start: Date, variant, manniskorStart, botByten }
 
+const lokaltDatum = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const falt = v => { const s = String(v ?? ''); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
@@ -58,8 +59,8 @@ export function avslutaParti({ manniskorKvar = null, utfall = '', ar = '' } = {}
   const nu = new Date();
   const langd = Math.max(0, Math.round((nu - aktivt.start) / 1000));
   const rad = {
-    datum: nu.toISOString().slice(0, 10),
-    starttid: nu.toTimeString().slice(0, 8),
+    datum: lokaltDatum(aktivt.start),                  // lokal (svensk) dag när partiet startade, inte UTC
+    starttid: aktivt.start.toTimeString().slice(0, 8), // klockslag när partiet startade
     variant: aktivt.variant,
     langd_s: langd,
     langd_mmss: mmss(langd),

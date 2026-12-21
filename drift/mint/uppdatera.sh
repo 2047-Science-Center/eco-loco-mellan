@@ -90,6 +90,8 @@ if is_server; then
       && echo "  ✓ bad anslutna bänkar att ladda om sig" || echo "  (kunde inte signalera bänkarna — tryck 'LADDA OM ALLA SKÄRMAR' i spelledar-panelen)"
   fi
   repoint_button "$REPO"
+  # Dagligt statistikmejl kl 18 (systemd-user-timer, rör inte spelservern)
+  [ -f "$REPO/drift/mint/installera-statistik.sh" ] && bash "$REPO/drift/mint/installera-statistik.sh"
   echo; echo "✔ SERVERN uppdaterad till $GIT_AFTER, omstartad, och bänkarna ombedda att ladda om."
   echo "  Verifiera i spelledar-panelen (VERSION-kortet) eller http://localhost:$PORT/diag.html"
 else

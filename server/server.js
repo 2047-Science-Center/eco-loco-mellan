@@ -23,6 +23,7 @@ import { botPickProposal } from '../spec/bot-policy.js';
 import { attachMqtt, setPublisher as setBenchPublisher, clearBenchResults } from '../src/mqtt.js';
 import { attachRigg } from '../src/rigg.js';
 import { newSession } from './persist.js';
+import * as stat from './statistik.js';   // partistatistik → data/statistik/partier.csv (en rad per avslutat parti, kraschar aldrig spelet)
 import { lasSokvag, publikFil } from './publika-filer.js';
 import { buildSlutdel } from '../spec/slutdel.js';
 import { kroningData, kroningSteg, kroningLangd } from '../spec/kroning.js';
@@ -631,6 +632,7 @@ function beginGame() {
   igenRedo = null;
   TEAMS.forEach(touchLag);                     // nytt parti → inaktivitetsklockan från noll
   newEngine();
+  stat.startaParti({ variant: runningVariant || 'standard', manniskor: humanIds().length });
   broadcast(lobbyMsg());
   engine.start();
 }
@@ -641,6 +643,7 @@ function beginGame() {
 // trailer) och visar lobbyn. Motorn = null → samma tillstånd som vid serverstart innan första partiet.
 // orsak: 'spelledare' | 'spelare' (STARTA på ett avslutat parti) | 'auto' (ingen kvar) → skärmarna väljer text efter den.
 function resetToLobby(orsak = 'spelledare') {
+  stat.avbrytParti();   // ett parti som inte spelades klart loggas inte (avslutade är redan skrivna vid gameEnd)
   cancelStartWindow(true);
   cancelStartCountdown(true);
   tutReady = new Set();
@@ -776,7 +779,8 @@ function newEngine() {
   // Härledda tal för summaryn: öhälsa per runda, händelser som slog, och summary vid gameEnd.
   engine.on('roundEnd', p => session?.noteOhRound(p.round, engine.getState().oh));
   engine.on('event', p => session?.noteEvent(engine.getState().round, p));
-  engine.on('gameEnd', p => { lastGameEnd = p; session?.writeSummary(engine.getState(), p); });
+  engine.on('gameEnd', p => { lastGameEnd = p; session?.writeSummary(engine.getState(), p);
+    stat.avslutaParti({ manniskorKvar: humanIds().length, utfall: p?.won ? 'vinst' : 'forlust', ar: engine.getState().round }); });
   // Award-ceremonin dirigeras av SERVERN i BÅDA lägen (awardCeremony → awardStep×N → awardDone) så
   // skärm + rigg kliver i EXAKT takt — fixar mqtt-lagget där LED-listen låg före skärmen. Ingen klient
   // och ingen rigg self-pacar längre. GM: spelledaren stegar via award_next. Selfplay: server-timer
@@ -1593,6 +1597,7 @@ setInterval(() => {
     idleMs[id] = 0;
     stangOffers(o => o.from === id || o.to === id, 'inget svar', 'svar');
     claims[id] = 'bot';                                            // → bot sköter laget (bygger vid bokslut, driver rundan)
+    stat.lagBlevBot();
     try { send(ws, { type: 'botTakeover', lag: id }); } catch {}   // tala om för just den skärmen → erbjud "ta tillbaka"
     broadcast({ type: 'notis', text: `🤖 ${NAMN[id]} var inaktiv — en bot tog över` });
     broadcast(lobbyMsg());                                         // pulten + skärmarna speglar bot-läget
@@ -1868,6 +1873,7 @@ wss.on('connection', ws => {
     stangOffers(o => o.fromWs === ws || o.toWs === ws, 'tappade kontakten', 'kontakt');
     if (lag && claims[lag] === ws) {
       claims[lag] = started ? 'bot' : null;   // mitt i spel → boten tar över; i lobby → platsen släpps
+      if (started && !engine.getState().over) stat.lagBlevBot();
       if (started && !engine.getState().over) broadcast({ type: 'notis', text: `🤖 ${NAMN[lag]} tappade kontakten — styrs nu av datorn` });
       broadcast(lobbyMsg());
       if (started) { klar.delete(lag); awardsKlar(lag); checkBotVotes(); maybeResolve(); }
