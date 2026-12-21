@@ -2598,6 +2598,9 @@ function convergeToGame() {
   $('cd-lbl').textContent = 'SPELET BÖRJAR OM';
   $('tutveil').style.display = 'none'; $('tutbox').style.display = 'none'; $('tutbarrier').style.display = 'none';
   $('banner').style.display = 'none'; tutFocus(null);
+  // Flash-introt (coach) lämnar sin svarta täckning ov-intro öppen åt startceremonin. Hoppar spelledaren direkt
+  // till år 1 mitt i introt kommer ceremonin aldrig → riv täckningen här, annars blir skärmen svart (Klara 2026-12-21).
+  { const ov = $('ov-intro'); ov.classList.remove('open'); ov.innerHTML = ''; ov.style.transition = ''; ov.style.opacity = 1; }
   game.attach(realGame);
   loggClear();          // online-vägen in i spelet → töm tutorialens övnings-händelser (loggen tom vid runda 1)
   const S = realGame.E()?.getState();
