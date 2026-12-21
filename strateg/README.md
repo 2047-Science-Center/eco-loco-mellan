@@ -32,7 +32,7 @@ npm start
 - Byte av nyckel (Josefs → driftens) = ändra i `server/.env`, ingen kodändring.
 
 ## Modell
-- **`gpt-5-mini`** med `reasoning.effort: 'low'` — samma snabba/lilla familj som minnestest-stationen. Ändras via `STRATEG_MODEL` i `.env`.
+- **`gpt-5.4-mini`** med `reasoning.effort: 'low'` (`gpt-5-mini` är borttagen hos OpenAI sedan 2026-12). Ändras via `STRATEG_MODEL` i `.env`.
 - System-prompten **tvingar koncisa svar** (max ~2–4 meningar eller en kort punktlista) och `max_output_tokens: 400`.
 
 ## Utan nyckel (demo)

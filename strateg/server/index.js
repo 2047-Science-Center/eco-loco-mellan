@@ -29,7 +29,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.join(__dirname, '.env') })
 
 const PORT = process.env.PORT || 8790
-const MODEL = process.env.STRATEG_MODEL || 'gpt-5-mini'
+const MODEL = process.env.STRATEG_MODEL || 'gpt-5.4-mini'   // gpt-5-mini är borttagen hos OpenAI (2026-12-21)
 const API_KEY = process.env.AI_API_KEY || process.env.OPENAI_API_KEY
 
 // System-prompt komponeras vid serverstart av TVÅ delar:
