@@ -3,6 +3,8 @@
 // "Problem? Prata med våra inspiratörer." Håll ett finger i ÖVRE VÄNSTRA HÖRNET i 5 sekunder → låset släpper och pulten är
 // tillbaka. Spelet påverkas inte av att man låser upp. Inget på låsskärmen avslöjar hörnet.
 // Låset sparas i webbläsaren → det ligger kvar om sidan laddas om eller datorn startas om.
+import { arStangd } from './pult-ensam.js';
+
 const NYCKEL = 'eco-pult-last', HALL_MS = 5000, HORN = 110;
 
 let ruta = null, vakt = null, net = null;
@@ -25,7 +27,7 @@ export function oppnaObemannat() { oppnaFlash(); spara(true); helskarm(); visa()
 // Bara i lobbyn och bara om versionen är fel, så ett pågående parti rörs aldrig.
 export function kopplaLas(n) {
   net = n;
-  setInterval(() => { if (ruta && net.connected && net.phase === 'lobby' && net.variant && net.variant.selected !== 'flash') { net.variant.selected = 'flash'; oppnaFlash(); } }, 3000);
+  setInterval(() => { if (ruta && !arStangd() && net.connected && net.phase === 'lobby' && net.variant && net.variant.selected !== 'flash') { net.variant.selected = 'flash'; oppnaFlash(); } }, 3000);
 }
 
 // Helskärm döljer webbläsarens flikar och adressfält. Går bara direkt efter ett tryck; redan helskärm (F11) lämnas orört.

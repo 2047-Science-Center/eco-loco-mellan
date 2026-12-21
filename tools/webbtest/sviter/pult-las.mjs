@@ -40,6 +40,16 @@ try {
   await delay(500); if (OUT) await P.shot(`${OUT}/pult-upplast.png`);
   await klick(P, '[data-go=rigg]'); ok(await P.ev(`document.querySelector('[data-view=rigg]').classList.contains('sel')`), 'pulten går att använda igen');
   await P.ev('location.reload()'); await delay(2000); ok(!(await last(P)), 'omladdad efter upplåsning: inte låst');
+  // BARA EN PULT (Klara 2026-12-21): en ny pult-flik stänger av den gamla, så en glömd låst flik inte kan välja Flash igen
+  await gmcmd('tilllobby'); await delay(1000);
+  await klick(P, '[data-variant=flash]'); await klick(P, '#obemannat-btn'); await klick(P, '#obemannat-btn'); await delay(800);
+  ok(await last(P), 'gamla pulten låst igen');
+  const P2 = await openTab(`${BASE}/spelledare.html`, 'pult2', { w: 1280, h: 720 }); T.push(P2); await delay(2500);
+  ok(await P.ev(`!!document.getElementById('pult-ensam')`), 'ny pult öppnad: den gamla visar "öppen i ett annat fönster"');
+  ok(await last(P2), 'nya pulten är låst (låset är sparat i webbläsaren)');
+  ok(!(await hall(P2, 30, 30, 5300)), 'nya pulten låses upp med hörnet');
+  await klick(P2, '[data-variant=mellan]'); await delay(4500);
+  ok((await ver()).selectedVariant === 'mellan', 'Mellan står kvar: den gamla låsta fliken väljer inte Flash igen');
   for (const t of T) { const e = t.realErrors(); ok(!e.runtime.length, `${t.label}: inga JS-fel ${e.runtime.join()}`); }
 } finally { for (const t of T) await t.close().catch(() => {}); }
 process.exit(fel ? 1 : 0);

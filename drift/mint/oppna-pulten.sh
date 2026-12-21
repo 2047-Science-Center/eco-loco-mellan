@@ -30,4 +30,10 @@ fi
 # används ut mot routern), så COACH-iPad-rutan visar t.ex. http://192.168.0.72:8790. Annars localhost.
 HOST="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -1)"
 [ -n "$HOST" ] || HOST="localhost"
+# Bara EN pult (Klara 2026-12-21): står pulten redan öppen → lyft fram fönstret i stället för att öppna en flik till.
+# (Ligger pulten i en bakre flik syns den inte här — då öppnas en ny, och pulten själv stänger den gamla: src/pult-ensam.js.)
+if command -v wmctrl >/dev/null 2>&1 && wmctrl -l 2>/dev/null | grep -q 'Spelledarpult'; then
+  wmctrl -a 'Spelledarpult'
+  exit 0
+fi
 xdg-open "http://$HOST:8765/spelledare.html" >/dev/null 2>&1 &

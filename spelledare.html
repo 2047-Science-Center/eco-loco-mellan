@@ -475,6 +475,7 @@ import { GM_EVENTS } from './spec/content/gm-events.js';
 import { PROPOSALS } from './spec/content/proposals.js';
 import { proposalEligible } from './spec/systems/proposal-selector.js';
 import { kopplaLas, oppnaObemannat } from './src/pult-las.js';
+import { kopplaEnsam } from './src/pult-ensam.js';
 import { Spelledarstod } from './src/spelledarstod.js';
 import { kroningLangd } from './spec/kroning.js';
 
@@ -602,6 +603,7 @@ const first = await net.connect(null);   // åskådare (inget lag)
 ansluten = true;
 if (first?.state) net.reader.S = first.state;
 kopplaLas(net);                         // låst pult (obemannad Flash): se src/pult-las.js
+kopplaEnsam(net);                       // bara en pult åt gången i webbläsaren: äldre flikar stängs (src/pult-ensam.js)
 skala();
 render();
 
