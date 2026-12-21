@@ -55,6 +55,7 @@ const SPEC = [
   ['relief', 'a soft pressure release, a dark low drone resolving as a single warm harmonium note rises with a gentle swell, a held breath let go, hopeful', 1.5, false],
 
   // ——— GM / show ———
+  ['dilemma_avgjort', 'a single decisive soft wooden gavel strike with a short warm low harmonium note resolving after it, a decision has been made, calm and institutional, brief tail', 1.6, false],
   ['ding',     'a single soft muted desk bell note, warm and neutral, quickly damped with a short tail', 0.6, false],
   ['pil_blip', 'a short dry designed accent blip, a warm muted tone with a quick tail, confident and composed, clean not harsh', 0.5, false],
   ['spanning', 'a dramatic suspense bed, a pulsing low heartbeat drone building tension with a slow ticking pulse and sustained unease, breath-held anticipation, controlled not theatrical, no resolution', 16, false],

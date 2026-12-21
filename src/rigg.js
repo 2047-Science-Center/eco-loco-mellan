@@ -91,6 +91,7 @@ export function attachRigg(engine, opts = {}) {
   engine.on('proposalResolved', p => { if (p.type === 'event') beslut(p.event?.id, false); });
   engine.on('dilemmaOpened',    p => beslut(p.id || p.dilemma?.id, true));
   engine.on('dilemmaResolved',  p => beslut(p.id || p.dilemma?.id, false));
+  engine.on('dilemmaResolved',  p => { if (p.outcome) cue('dilemma_avgjort'); });   // centralhögtalaren: beslutet har fallit (inte vid oavgjort)
 
   // Mappning: skärmens pris-typ → riggens award-typ (färg/sida sätts av hjärnan/Blocks).
   const RIG_TYP = { led: 'foretagare', eld: 'eldsjal', sab: 'sabotor' };
