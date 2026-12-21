@@ -22,7 +22,9 @@ const isEv = ev => m => m.type === 'event' && m.event === ev;
 function client(port) {
   const ws = new WebSocket(`ws://localhost:${port}`);
   const got = [];
-  ws.on('message', d => { let m; try { m = JSON.parse(d); } catch { return; } got.push(m); });
+  ws.on('message', d => { let m; try { m = JSON.parse(d); } catch { return; } got.push(m);
+    // som spel.html: säg till när ÖRÅD-skylten syns → servern skickar örådsrösten och startar priserna (selfplay, 2026-12-21)
+    if (m.type === 'event' && m.event === 'awardCeremony') ws.send(JSON.stringify({ type: 'introRost', id: 'orad_samlas' })); });
   const open = new Promise((res, rej) => { ws.on('open', res); ws.on('error', rej); });
   const send = o => ws.send(JSON.stringify(o));
   const wait = async (pred, ms = 6000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const h = got.find(pred); if (h) return h; await delay(30); } return null; };

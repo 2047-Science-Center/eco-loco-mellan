@@ -382,8 +382,12 @@ function centralRost(id, tillfalle, alltid = false) {
 // "Örådet samlas. Hur har det gått i år?" — gatas av reglaget. Måste skickas EFTER award-scenen: hjärnan tystar
 // pågående röst vid varje scenbyte, så när den skickades före hördes den aldrig (Klara 2026-12-17). En halv sekunds
 // marginal, för varje riggmeddelande är ett eget mosquitto_pub och två samtidiga kan komma fram i fel ordning.
+// NYCKELN är ceremonins löpnummer, inte året: motorn har redan räknat upp året när ceremonin körs (roundStart
+// emitteras i endRound), så år 3:s ceremoni fick nyckeln "4" — och sista årets ceremoni (också år 4, inget nytt år)
+// spärrades som dubblett → tyst öråds- och prisröst sista året (Klara 2026-12-21, bugglista punkt 3).
+let cerNr = 0;
 function rostOradSamlas(vanta = 500) {
-  const tillfalle = 'orad:' + engine.getState().round;
+  const tillfalle = 'orad:' + (cer?.nr ?? 'r' + engine.getState().round);
   rostTimers.push(setTimeout(() => centralRost('orad_samlas', tillfalle), vanta));
 }
 // Replikens längd i ms, uppskattad ur filstorleken (rösterna är CBR 128 kbit/s; ID3-taggen ger några tiotal ms marginal).
@@ -405,7 +409,7 @@ function rostTystna() { rostTimers.forEach(clearTimeout); rostTimers = []; }   /
 // Priset talas som en sekvens: "Årets X" → lagets namn → en slumpad kommentar, med paus emellan så de inte
 // överlappar. Hjärnan stoppar ändå en pågående röst när nästa börjar → aldrig dubbelt vid snabb stegning.
 function rostPris(typ, w, i) {
-  const S = engine.getState(), bas = `pris:${S.round}${S.over ? 'slut' : ''}:${i}:${typ}`;   // året ingår → priserna läses upp VARJE år, inte bara första
+  const S = engine.getState(), bas = `pris:${cer?.nr ?? 'r' + S.round + (S.over ? 'slut' : '')}:${i}:${typ}`;   // löpnumret → priserna läses upp VARJE år, även sista (se rostOradSamlas)
   centralRost(`${typ}_intro`, `${bas}:intro`);                               // "Årets ledande företag/eldsjäl/sabotör"
   // Nästa replik börjar först när den förra är slut (längden ur ljudfilen) + en kort andning. Förr fasta 1,8 s:
   // "Årets ledande företag" är 2,1 s → lagnamnet klippte den (Klara 2026-12-21).
@@ -842,7 +846,7 @@ function newEngine() {
     if (!lastAwards) return;
     const steps = buildCeremonySteps(lastAwards);
     if (!steps.length) { cer = null; return; }   // ingen förändring → HOPPA prisutdelningen helt (ingen scen, inga cues)
-    cer = { steps, i: -1 };
+    cer = { steps, i: -1, nr: ++cerNr };   // nr = ceremonins löpnummer → röstnyckel (se rostOradSamlas)
     if (gmMode) {
       rigg.beginAwards();                                               // riggen går till award-scenen, väntar
       rostOradSamlas();
@@ -1187,7 +1191,8 @@ function fireFinale() {
 // öppnar scenen (beginAwards + awardCeremony); följande tick stegar ett pris var CEREMONY_STEP_MS.
 // Paus fryser takten. Avbryts av clearTimeout(cerTimer) + cer=null (omstart/omspel).
 const SKYLT_FAILSAFE_MS = 12000;   // selfplay: längsta väntan på att någon skärm visat ÖRÅD-skylten (bokslutet kan ta en stund)
-function obsSkarmar() { let n = 0; wss?.clients?.forEach(c => { if (c.readyState === 1 && c._observe) n++; }); return n > 0; }
+// Finns någon ansluten spelskärm (bänk med lag, även bot-spelad, eller observatör)? Pulten räknas inte.
+function obsSkarmar() { let n = 0; wss?.clients?.forEach(c => { if (c.readyState === 1 && (c._lag || c._observe)) n++; }); return n > 0; }
 function startAutoCeremony() {
   clearTimeout(cerTimer);
   const total = cer ? cer.steps.length : 0;
@@ -1199,7 +1204,7 @@ function startAutoCeremony() {
     // Därför väntar servern in skärmens signal (introRost 'orad_samlas', se skyltVisas) innan rösten "Örådet samlas.
     // Hur har det gått i år?" skickas, och första priset kommer först när rösten hunnit tala klart (Klara 2026-12-21:
     // rösten kom före skylten och skylten byttes mot priserna innan rösten var klar). Failsafe om ingen skärm svarar.
-    const ingenSkarm = !liveHumanIds().length && !obsSkarmar();
+    const ingenSkarm = !obsSkarmar();   // inga skärmar alls (bara botar utan bänk) → gå vidare direkt
     cer.skylt = () => {
       if (!cer || !cer.skylt) return;
       cer.skylt = null; clearTimeout(cerTimer);
