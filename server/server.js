@@ -361,7 +361,7 @@ function introRensa() { if (introSkarmar.size) riggSend('ecoloco/rigg/intro', '0
 const ROST_SLUT = new Set([
   'ar_gatt_mellan', 'ar_gatt_flash', 'orad_samlas',
   'namn_oxen', 'namn_bjornen', 'namn_raven', 'namn_ornen',
-  'sab_intro', 'eld_intro', 'led_intro',
+  'sab_intro', 'sab_ingen', 'eld_intro', 'led_intro',
   'sab_komm_1', 'sab_komm_2', 'sab_komm_3', 'sab_komm_4', 'sab_komm_5',
   'eld_komm_1', 'eld_komm_2', 'eld_komm_3', 'eld_komm_4', 'eld_komm_5',
   'led_komm_1', 'led_komm_2', 'led_komm_3', 'led_komm_4', 'led_komm_5',
@@ -411,6 +411,10 @@ function rostTystna() { rostTimers.forEach(clearTimeout); rostTimers = []; }   /
 // överlappar. Hjärnan stoppar ändå en pågående röst när nästa börjar → aldrig dubbelt vid snabb stegning.
 function rostPris(typ, w, i) {
   const S = engine.getState(), bas = `pris:${cer?.nr ?? 'r' + S.round + (S.over ? 'slut' : '')}:${i}:${typ}`;   // löpnumret → priserna läses upp VARJE år, även sista (se rostOradSamlas)
+  if (typ === 'sab' && !(w && w.teamId)) {                                  // ingen bov i år ("Ön andas ut") → EN ensam replik, inget namn/komm som pratar över (Klara 2026-12-21)
+    centralRost('sab_ingen', `${bas}:ingen`);                               // "I år finns ingen sabotör att utse. Ön andas ut." (4,15 s; sista steget får hela ceremonyStepMs)
+    return;
+  }
   centralRost(`${typ}_intro`, `${bas}:intro`);                               // "Årets ledande företag/eldsjäl/sabotör"
   // Nästa replik börjar först när den förra är slut (längden ur ljudfilen) + en kort andning. Förr fasta 1,8 s:
   // "Årets ledande företag" är 2,1 s → lagnamnet klippte den (Klara 2026-12-21).
