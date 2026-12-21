@@ -691,11 +691,13 @@ function atertaLag() { for (const ws of wss.clients) if (ws.readyState === 1 && 
 // SPELA IGEN på slutrutan (självspel). Flash (startVantaAlla): alla bänkar måste trycka → gemensam nedräkning → år 1,
 // utan film och uppdrag (Klara 2026-12-16). Övriga varianter: direkt till år 1.
 let igenRedo = null, igenMs = 0;
+// Har någon tryckt SPELA IGEN måste alla bänkar med spelare trycka inom 30 s (räknat från FÖRSTA trycket), annars → attract (Klara 2026-12-21).
+const IGEN_VANTA_MS = (parseFloat(process.env.IGEN_VANTA_SEK) || 30) * 1000;
 function spelaIgen(ws) {
   if (gmMode || phase === 'slutdel' || startCountdownInt || !engine?.getState().over) return;
   if (!engine.cfg.startVantaAlla || !ws._lag) { beginGame(); return; }
-  if (!igenRedo) { igenRedo = new Set(); atertaLag(); broadcast(lobbyMsg()); console.log(`[spel] SPELA IGEN från ${ws._lag} — väntar på alla lag`); }
-  igenRedo.add(ws._lag); igenMs = 0;
+  if (!igenRedo) { igenRedo = new Set(); igenMs = 0; atertaLag(); broadcast(lobbyMsg()); console.log(`[spel] SPELA IGEN från ${ws._lag} — väntar på alla lag`); }
+  igenRedo.add(ws._lag);
   igenSteg();
 }
 function igenSteg() {
@@ -722,7 +724,7 @@ function sjalvspelTick(ms) {
     if (startCountdownInt) return;                       // alla har tryckt SPELA IGEN → nedräkningen rullar
     if (igenRedo) {                                      // någon har tryckt: vänta på de andra så länge någon rör en skärm
       igenMs += ms; igenSteg();
-      if (igenRedo && igenMs >= START_OVERGIVEN_SEK * 1000) { console.log('[spel] självspel: alla tryckte aldrig SPELA IGEN → attract'); tillAttract('auto'); }
+      if (igenRedo && igenMs >= IGEN_VANTA_MS) { console.log('[spel] självspel: alla tryckte aldrig SPELA IGEN → attract'); tillAttract('auto'); }
       return;
     }
     slutMs += ms;
@@ -1873,7 +1875,7 @@ wss.on('connection', ws => {
       // Spelledarpulten startar via 'startGame' direkt → rör aldrig detta.
       case 'startWindow': { openStartWindow(lag); break; }
       case 'spelaIgen': { spelaIgen(ws); break; }
-      case 'rord': { forspelMs = 0; igenMs = 0; if (startRedo) startWindowLeft = startWindowTotal; break; }   // någon är kvar vid stationen → fortsätt vänta på alla lag
+      case 'rord': { forspelMs = 0; if (startRedo) startWindowLeft = startWindowTotal; break; }   // någon är kvar vid stationen → fortsätt vänta på alla lag
       // RUMS-FLÖDE: klienten säger att den gått in i solo-tutorialen → phase='tutorial' (bara i lobby, före start).
       case 'phaseTutorial': { if (!started && phase !== 'spel') phase = 'tutorial'; break; }
       case 'gmcmd': { try { handleGmCmd(m); } catch (e) { console.warn(`[gm] fel vid WS-kommando: ${e.message}`); } break; }

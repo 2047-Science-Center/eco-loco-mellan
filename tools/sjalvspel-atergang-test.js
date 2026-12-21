@@ -16,7 +16,7 @@ let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
 const delay = ms => new Promise(r => setTimeout(r, ms));
 // RIGG_BROKER pekar på en stängd port så att testet aldrig kan nå den riktiga riggen.
-const srv = spawn('node', [join(ROT, 'server', 'server.js')], { env: { ...process.env, PORT: String(PORT), RIGG_BROKER: '127.0.0.1', RIGG_PORT: '1', SLUT_ATERGANG_SEK: '4', OVERGIVET_SEK: '4', START_OVERGIVEN_SEK: '4' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', [join(ROT, 'server', 'server.js')], { env: { ...process.env, PORT: String(PORT), RIGG_BROKER: '127.0.0.1', RIGG_PORT: '1', SLUT_ATERGANG_SEK: '4', OVERGIVET_SEK: '4', START_OVERGIVEN_SEK: '4', IGEN_VANTA_SEK: '4' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let logg = ''; srv.stdout.on('data', d => logg += d); srv.stderr.on('data', d => logg += d);
 function klart(code) { srv.kill('SIGKILL'); process.exit(code); }
 
@@ -93,6 +93,13 @@ try {
   await spelaTillForlust(bs); rensa(bs);
   ok(await vanta(() => bs.every(b => b.ev.includes('tillattract')), 120000), 'alla skärmar till attract av sig själva');
   ok(a.orsak === 'auto', 'orsak = auto (ingen "Spelledaren…"-text)');
+
+  console.log('— Flash: en trycker SPELA IGEN, de andra inte');
+  a.send({ type: 'startGame' }); await vanta(() => fas(a) === 'spel', 3000);
+  await spelaTillForlust(bs); rensa(bs);
+  bs[0].send({ type: 'spelaIgen' });
+  for (let i = 0; i < 3; i++) { await delay(1500); a.send({ type: 'rord' }); }   // någon rör skärmen → förlänger INTE väntan
+  ok(await vanta(() => bs.every(b => b.ev.includes('tillattract')), 4000) && !a.ev.includes('startCountdown'), 'alla tryckte inte inom tiden → attract, trots att skärmen rörs');
 
   console.log('— Alla går under övningsåret');
   rensa(bs);
