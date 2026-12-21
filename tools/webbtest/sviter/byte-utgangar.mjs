@@ -1,0 +1,37 @@
+// BYTE, alla utgångar på riktiga skärmar: rutan stängs alltid och en stor ruta säger varför.
+import { openWithScript, BASE, delay, gmcmd, OUT } from '../lib/cdp.mjs';
+let fel = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fel++; };
+const oppen = (t, id) => t.ev(`!!document.getElementById('${id}')?.classList.contains('open')`);
+const klick = (t, id) => t.ev(`document.getElementById('${id}').click()`);
+const vanta = async (f, s) => { for (let i = 0; i < s * 10; i++) { if (await f()) return true; await delay(100); } return false; };
+const txt = t => t.ev(`document.getElementById('ov-traderes').classList.contains('open') ? document.getElementById('traderes-card').innerText.replace(/\\s+/g, ' ').trim() : ''`);
+const HOOK = `(() => { const W = window.WebSocket; window.WebSocket = class extends W { constructor(...a) { super(...a); window.__ws = this; } }; })();`;
+await gmcmd('tilllobby'); await gmcmd('variant', { val: 'mellan' }); await gmcmd('spelledare', { on: true }); await delay(500);
+const [A, B, C] = await Promise.all(['aker', 'skog', 'tundra'].map(l => openWithScript(`${BASE}/spel.html?online=1&lag=${l}`, l, HOOK))); await delay(5000);
+await gmcmd('tillrunda1'); await delay(6000);
+const fraga = async (t, till = 'skog') => { await klick(t, 'btn-trade'); await delay(250); await t.ev(`document.querySelector('#partners [data-p=${till}]').click(); document.getElementById('btn-trade-go').click()`); };
+const lugn = async () => { await delay(4200); for (const t of [A, B, C]) ok(!await oppen(t, 'ov-traderes') && !await oppen(t, 'ov-tradein'), `${t.label}: allt stängt igen`); };
+const rad = async (t, re, namn) => { ok(await vanta(async () => re.test(await t.ev(`document.getElementById('toasts').innerText`)), 5) && !await txt(t) && !await oppen(t, 'ov-tradein'), `${t.label}: ingen stor ruta, liten rad "${(await t.ev(`document.getElementById('toasts').innerText`)).trim()}"`); if (OUT && namn) await t.shot(`${OUT}/rad-${namn}.png`); };
+const ser = async (t, re, namn) => { ok(await vanta(async () => re.test(await txt(t)), 5) && !await oppen(t, 'ov-trade') && !await oppen(t, 'ov-tradein'), `${t.label}: "${await txt(t)}"`); if (OUT && namn) await t.shot(`${OUT}/utgang-${namn}.png`); };
+console.log('  — upptagen'); await fraga(A); await vanta(() => oppen(B, 'ov-tradein'), 5); await fraga(C); const knapp = () => C.ev(`document.getElementById('btn-trade-go').innerText.trim() + '|' + document.getElementById('btn-trade-go').disabled`);
+ok(await vanta(async () => await knapp() === 'BJÖRNEN ÄR UPPTAGEN|true', 3) && await oppen(C, 'ov-trade') && !await txt(C), `tundra: knappen säger "${await knapp()}", rutan ligger kvar, ingen stor pop-up`); if (OUT) await C.shot(`${OUT}/knapp-upptagen.png`);
+await C.ev(`document.querySelector('#partners [data-p=stad]').click()`); ok(await knapp() === 'FÖRESLÅ BYTET|false', 'annat lag valt → knappen som vanligt direkt');
+await C.ev(`document.querySelector('#partners [data-p=skog]').click(); document.getElementById('btn-trade-go').click()`); await vanta(async () => /UPPTAGEN/.test(await knapp()), 3); await delay(3300); ok(await knapp() === 'FÖRESLÅ BYTET|false', 'efter 3 s går det att försöka igen'); await klick(C, 'btn-trade-cancel'); ok(await oppen(A, 'ov-trade'), 'aker väntar fortfarande');
+console.log('  — avbryt'); await klick(A, 'btn-trade-cancel2'); await rad(B, /Oxen ångrade bytet/, 'angrade'); ok(!await oppen(A, 'ov-trade'), 'aker: rutan stängd'); await lugn();
+console.log('  — ja'); await fraga(A); await vanta(() => oppen(B, 'ov-tradein'), 5); await klick(B, 'btn-tradein-ja'); await ser(A, /BYTT/); await ser(B, /BYTT/, 'bytt-B'); await lugn();
+console.log('  — nej'); await fraga(A); await vanta(() => oppen(B, 'ov-tradein'), 5); await klick(B, 'btn-tradein-nej'); await ser(A, /NEJ TACK/); await lugn();
+console.log('  — händelse mitt i ett byte'); await fraga(A); await vanta(() => oppen(B, 'ov-tradein'), 5); await klick(C, 'btn-trade'); await gmcmd('gmEvent', { id: 'gm_braskord' });
+ok(await vanta(() => oppen(B, 'ov-event'), 8), 'händelsen visas'); await delay(700);
+const overst = t => t.ev(`document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('.overlay')?.id`);
+for (const [t, id] of [[A, 'ov-trade'], [B, 'ov-tradein'], [C, 'ov-trade']]) ok(await overst(t) === 'ov-event' && await oppen(t, id), `${t.label}: händelsen ligger överst, ${id} ligger kvar under`);
+if (OUT) await B.shot(`${OUT}/handelse-over.png`);
+ok(await vanta(async () => !await oppen(A, 'ov-event') && !await oppen(B, 'ov-event'), 25), 'händelsen stängs'); await delay(500);
+ok(await overst(B) === 'ov-tradein' && await oppen(A, 'ov-trade') && await overst(C) === 'ov-trade', 'bytesrutorna är kvar efteråt'); if (OUT) await B.shot(`${OUT}/handelse-efter.png`);
+await klick(B, 'btn-tradein-ja'); await ser(A, /BYTT/); await klick(C, 'btn-trade-cancel'); await lugn();
+console.log('  — inget svar (30 s)'); await fraga(A); await delay(27000); ok(await oppen(A, 'ov-trade'), 'väntar'); await rad(A, /Björnen svarade inte/, 'svar'); ok(!await oppen(A, 'ov-trade'), 'aker: bytesrutan stängd'); await rad(B, /Förfrågan från Oxen gick ut/, 'gickut'); await lugn();
+console.log('  — acceptera precis för sent'); await fraga(A); await vanta(() => oppen(B, 'ov-tradein'), 5); await klick(A, 'btn-trade-cancel2'); await B.ev(`document.getElementById('btn-tradein-ja').onclick()`); await rad(B, /Förfrågan hann gå ut/); await lugn();
+console.log('  — den som frågar tappar kontakten'); await fraga(C); await vanta(() => oppen(B, 'ov-tradein'), 5); await C.ev('location.reload()'); await rad(B, /Räven tappade kontakten/); await delay(5000);
+console.log('  — tappar kontakten'); await fraga(A); await vanta(() => oppen(B, 'ov-tradein'), 5); await B.close(); await rad(A, /Björnen är inte ansluten/, 'kontakt'); ok(!await oppen(A, 'ov-trade'), 'aker: bytesrutan stängd'); await delay(4500);
+console.log('  — egen kontakt'); await klick(A, 'btn-trade'); await A.ev(`document.querySelector('#partners [data-p=tundra]').click(); document.getElementById('btn-trade-go').click()`); await delay(600); await A.ev('window.__ws.close()'); await rad(A, /Ingen kontakt/, 'egenkontakt'); ok(!await oppen(A, 'ov-trade'), 'aker: bytesrutan stängd');
+for (const t of [A, C]) { const e = t.realErrors(); ok(!e.runtime.length && !e.consoleErr.length, `${t.label}: inga JS-fel ${e.runtime[0] || ''}`); await t.close(); }
+await gmcmd('tilllobby'); process.exit(fel ? 1 : 0);

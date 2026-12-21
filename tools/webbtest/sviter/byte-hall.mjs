@@ -1,0 +1,20 @@
+// Bytesrutans − / +: ett tryck = 1, håll in = allt snabbare, stannar när man släpper. Mus och pekskärm.
+import { openTab, BASE, delay, gmcmd, OUT } from '../lib/cdp.mjs';
+let fel = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'} ${m}`); if (!c) fel++; };
+await gmcmd('tilllobby'); await gmcmd('variant', { val: 'mellan' }); await gmcmd('spelledare', { on: true }); await delay(500);
+const A = await openTab(`${BASE}/spel.html?online=1&lag=aker`, 'A'); await delay(4000);
+await gmcmd('tillrunda1'); await delay(5000);
+await A.ev(`document.getElementById('btn-trade').click()`); await delay(500);
+const tal = id => A.ev(`+document.getElementById('${id}').textContent.replace('−', '-')`).then(Math.abs);
+const punkt = async id => ({ x: +await A.ev(`(r => r.x + r.width / 2)(document.getElementById('${id}').getBoundingClientRect())`), y: +await A.ev(`(r => r.y + r.height / 2)(document.getElementById('${id}').getBoundingClientRect())`) });
+const mus = async (id, ms) => { const p = await punkt(id); await A.cmd('Input.dispatchMouseEvent', { type: 'mousePressed', ...p, button: 'left', clickCount: 1 }); await delay(ms); await A.cmd('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p, button: 'left', clickCount: 1 }); await delay(150); };
+const finger = async (id, ms) => { const p = await punkt(id); await A.cmd('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [p] }); await delay(ms); await A.cmd('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await delay(400); };
+await mus('get-plus', 60); ok(await tal('get-amt') === 11, `ett klick: 10 → ${await tal('get-amt')}`);
+await finger('get-plus', 60); ok(await tal('get-amt') === 12, `ett fingertryck: 11 → ${await tal('get-amt')}`);
+let f = await tal('get-amt'); await finger('get-plus', 1400); let e1 = await tal('get-amt'); ok(e1 > f + 5, `finger 1,4 s: ${f} → ${e1}`);
+await delay(600); ok(await tal('get-amt') === e1, 'står still när man släppt');
+f = e1; await finger('get-plus', 2800); let e2 = await tal('get-amt'); ok(e2 - f > 2.5 * (e1 - 12), `finger 2,8 s går snabbare: ${f} → ${e2}`);
+await mus('get-minus', 5000); ok(await tal('get-amt') === 1, `håll −: ner till ${await tal('get-amt')} (aldrig under 1)`);
+await mus('give-plus', 4000); const max = +await A.ev(`document.getElementById('me-material').textContent.replace(/\\D/g, '')`); ok(await tal('give-amt') === max, `håll + på DU GER: stannar på det man har (${await tal('give-amt')}/${max})`);
+if (OUT) await A.shot(`${OUT}/byte-hall.png`);
+const e = A.realErrors(); ok(!e.runtime.length, 'inga JS-fel'); await gmcmd('tilllobby'); await A.close(); process.exit(fel ? 1 : 0);
