@@ -1,0 +1,53 @@
+{
+ "film": "maktspelet-k1-forlust",
+ "duration_s": 34.04,
+ "sprak": [
+  "sv"
+ ],
+ "master": "film.mp3",
+ "rigg_cues": "rigg-cues.json",
+ "repliker": [
+  {
+   "rad": "f1",
+   "text": "Invånarna kastade ut politikerna.",
+   "start": 0.6,
+   "slut": 3.32
+  },
+  {
+   "rad": "f2",
+   "text": "De släppte in fyra företag. De skulle få fart på ön.",
+   "start": 3.6,
+   "slut": 8.8
+  },
+  {
+   "rad": "f3",
+   "text": "Det krävde bara en sak: att ni arbetade tillsammans.",
+   "start": 9.02,
+   "slut": 14.16
+  },
+  {
+   "rad": "f4",
+   "text": "Men när det kom till kritan…",
+   "start": 14.46,
+   "slut": 16.84
+  },
+  {
+   "rad": "f5",
+   "text": "…tänkte varje företag bara på sig självt.",
+   "start": 17.06,
+   "slut": 20.26
+  },
+  {
+   "rad": "f6",
+   "text": "Ni glömde dem som allt handlade om. Det var deras välstånd som skulle växa.",
+   "start": 20.62,
+   "slut": 27.82
+  },
+  {
+   "rad": "f7",
+   "text": "Invånarna har kastat ut makthavare förut.",
+   "start": 28.26,
+   "slut": 32.34
+  }
+ ]
+}

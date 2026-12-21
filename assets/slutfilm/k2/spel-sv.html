@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Maktspelet slutklipp: k2-vinst. GENERERAS av slutklipp/verktyg/bygg.py ur rösten (vo/k2-vinst/). Redigera storyboarden där. -->
+    <script src="vendor/gsap.min.js"></script>
+    <script src="vendor/hyperframe.runtime.iife.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #121009; }
+      #root { position: relative; width: 100%; height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="41.78" data-width="1920" data-height="1080">
+      <div id="bild-host" data-composition-id="bild" data-composition-src="compositions/bild.html" data-start="0" data-duration="41.78" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:1"></div>
+      <div id="vagg-tand-host" data-composition-id="vagg-tand" data-composition-src="compositions/vagg-tand.html" data-start="7.107" data-duration="2.863" data-track-index="2" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:10"></div>
+      <div id="delad-host" data-composition-id="delad" data-composition-src="compositions/delad.html" data-start="12.193" data-duration="7.854" data-track-index="3" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:11"></div>
+      <div id="vagg-hopp-host" data-composition-id="vagg-hopp" data-composition-src="compositions/vagg-hopp.html" data-start="35.13" data-duration="6.65" data-track-index="4" data-track-kind="graphics" data-width="1920" data-height="1080" style="z-index:12"></div>
+      <div id="undertext-host" data-composition-id="undertext" data-composition-src="compositions/undertext.html" data-start="0" data-duration="41.78" data-track-index="20" data-track-kind="captions" data-width="1920" data-height="1080" style="z-index:50" data-hidden></div>
+    </div>
+    <script>
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

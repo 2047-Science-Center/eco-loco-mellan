@@ -55,19 +55,8 @@ repoint_button(){   # knappen → repots git-hanterade uppdatera.sh; ta bort ev.
   return 0
 }
 
-reload_browser(){   # klient: ladda om kiosken så den hämtar serverns nya kod
-  echo "== Laddar om spelskärmen =="
-  pkill -f 'chromium.*--app=.*spel\.html' 2>/dev/null
-  rm -f "$HOME/.config/chromium/Singleton"* 2>/dev/null    # stale-lås efter kill → annars startar inte chromium igen
-  sleep 1.5
-  if [ -x "$HOME/.local/bin/eco-loco-kiosk.sh" ]; then
-    setsid bash "$HOME/.local/bin/eco-loco-kiosk.sh" >/tmp/eco-kiosk.log 2>&1 </dev/null &
-    sleep 4
-    if [ "$(pgrep -c chromium 2>/dev/null || echo 0)" -gt 0 ]; then echo "  ✓ skärmen omladdad (hämtar serverns nuvarande version)"
-    else echo "  ! webbläsaren kom inte upp — öppna skrivbordsikonen 'Starta spelare' manuellt"; fi
-  else
-    echo "  (hittar inget kiosk-skript — stäng med Alt+F4 och öppna 'Starta spelare')"
-  fi
+reload_browser(){   # klient: ladda om kiosken så den hämtar serverns nya kod (samma väg som knappen "Ladda om skärmen")
+  bash "${REPO:-$HERE/../..}/drift/mint/ladda-om-skarm.sh"
 }
 
 REPO="$(find_repo)" || REPO=""

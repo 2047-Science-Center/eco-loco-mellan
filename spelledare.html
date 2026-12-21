@@ -47,6 +47,12 @@
   /* "gör så här nu" */
   .nu-rad{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-radius:11px;background:#2a2410;border:2px solid var(--gold);font-size:16px;font-weight:700;flex:0 0 auto;white-space:nowrap;overflow:hidden}
   .nu-rad i{font-style:normal;font-size:11px;font-weight:800;letter-spacing:2px;background:var(--gold);color:#1a1710;border-radius:6px;padding:4px 8px}
+  /* manusstödet: repliken till vänster, instruktionen till höger. Två rader ryms i samma höjd som förut */
+  .nu-rad #nu-sag,.nu-rad #nu-txt{white-space:normal;line-height:1.2;max-height:38px;overflow:hidden}
+  .nu-rad #nu-sag{flex:1.7}
+  .nu-rad.sag #nu-txt{flex:1;font-size:13px;color:var(--dim);border-left:2px solid var(--edge2);padding-left:12px}
+  .nu-rad.lang #nu-sag{font-size:14px}
+  .chip.cm{font-size:11px;padding:6px 11px;margin:0 -6px 0 auto;flex:0 0 auto;background:var(--panel3)} .chip.cm.pa{color:var(--green);border-color:#2c5e3d} .chip.cm.av{color:var(--gold);border-color:var(--gold)}
   .nu-rad.varning{background:#3d2320;border-color:var(--red)} .nu-rad.varning i{background:var(--red)}
 
   /* de fyra lagen */
@@ -156,12 +162,38 @@
   .kol3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;flex:1}
   .note{font-size:13px;color:var(--dim);line-height:1.5}
 
+  /* intromanus i ruta 2 tills START eller en genväg tryckts */
+  #intro-manus{display:none}
+  #k-spel.introlage #intro-manus{display:block}
+  #k-spel.introlage #pausbtn, #k-spel.introlage #val{display:none}
+  #intro-manus .tal{border:2px solid var(--gold);border-radius:10px;padding:9px 13px;font-size:16px;line-height:1.5;background:#14110b;color:var(--text)}
+  #intro-manus .tal p{margin:5px 0} #intro-manus .regi{color:var(--dim);font-size:12.5px;font-style:italic}
+  /* MANUS-fliken (referens: intro, repliker, frågor, gå ur rollen, lägen) */
+  .view.manus{gap:8px}
+  .view.manus .mtabs{display:flex;gap:6px}
+  .view.manus .mtabs button{flex:1;padding:10px 4px;border-radius:9px;border:2px solid var(--edge2);background:var(--panel);color:var(--dim);font:inherit;font-weight:800;font-size:14px;letter-spacing:.5px}
+  .view.manus .mtabs button.sel{border-color:var(--gold);color:var(--gold)}
+  .view.manus .mkropp{flex:1;min-height:0;overflow:auto;background:var(--panel);border:2px solid var(--edge2);border-radius:12px;padding:12px 16px;font-size:15px;line-height:1.5;color:var(--text)}
+  .view.manus .mpane{display:none} .view.manus .mpane.sel{display:block}
+  .view.manus .lage{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#000;border:1px solid var(--edge2);letter-spacing:.5px}
+  .view.manus .tal{border:2px solid var(--gold);border-radius:10px;padding:12px 18px;font-size:21px;line-height:1.55;background:#14110b;max-width:900px}
+  .view.manus .tal p{margin:8px 0} .view.manus .regi{color:var(--dim);font-size:14px;font-style:italic}
+  .view.manus table{border-collapse:collapse;width:100%;font-size:14.5px} .view.manus td{border-top:1px solid var(--edge2);padding:6px 8px;vertical-align:top} .view.manus td:first-child{color:var(--dim);width:22%;font-weight:700}
+  .view.manus .aldrig{margin-top:10px;border:2px solid var(--red);border-radius:9px;padding:8px 12px;font-size:14px}
   /* popupar */
   .popup{display:none;position:absolute;right:290px;top:70px;z-index:6;width:440px;background:var(--panel2);border:2px solid var(--edge2);border-radius:12px;padding:13px;font-size:13px;line-height:1.6;color:var(--dim);box-shadow:0 14px 40px #000}
   .popup.visa{display:block}
   .popup b{color:var(--text)}
   .popup code{font-family:var(--font-num)}
   #coach-url{display:block;font-size:17px;font-weight:700;color:var(--gold);background:#000;border-radius:8px;padding:6px 10px;margin:4px 0 10px;user-select:all}
+
+  /* politiken i ruta 3 */
+  .pol{width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px;background:var(--panel3);border:3px solid var(--acc);border-radius:14px}
+  .pol .tt{color:var(--acc);font-size:14px;letter-spacing:1px;text-transform:uppercase}
+  .pol .nm{font-size:24px;font-weight:800;line-height:1.1}
+  .pol .roster{display:flex;gap:14px} .pol .roster div{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:62px}
+  .pol .roster svg{display:block} .pol .tom{width:22px;height:22px;border-radius:50%;border:2px dashed var(--edge2)}
+  .pol .kvar{font:700 26px var(--font-num);color:var(--gold)}
 
   /* guiden */
   .guide{display:none;position:absolute;inset:0;z-index:20}
@@ -174,7 +206,7 @@
   .bubbla .fot span{font:700 13px var(--font-num);color:var(--dim)}
   .bubbla .fot .btn{min-height:40px;padding:4px 16px;font-size:14px}
 
-  #toast{position:absolute;left:50%;top:72px;transform:translateX(-50%) translateY(-10px);z-index:25;white-space:nowrap;
+  #toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%) translateY(-10px);z-index:25;white-space:nowrap;
     background:var(--panel2);border:2px solid var(--gold);color:var(--gold);font-weight:800;padding:12px 20px;
     border-radius:12px;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -197,6 +229,7 @@
     <button class="chip hjalp" id="hjalp">? SÅ GÖR DU</button>
     <div class="flikar">
       <button class="sel" data-go="spelledare">SPELLEDARE</button>
+      <button data-go="manus">MANUS</button>
       <button data-go="skola">SKOLA</button>
       <button data-go="rigg">RIGG</button>
     </div>
@@ -219,7 +252,7 @@
 
   <!-- ── VY: SPELLEDARE ── -->
   <section class="view sel" data-view="spelledare">
-    <div class="nu-rad" id="nu-rad"><i>NU</i><span id="nu-txt">Ansluter…</span></div>
+    <div class="nu-rad" id="nu-rad"><i id="nu-tagg">NU</i><span id="nu-sag" hidden></span><span id="nu-txt">Ansluter…</span><button class="chip cm" id="cm-btn" hidden>CENTRALMAKTEN: –</button></div>
     <div class="lag" id="lag-list"></div>
     <div class="kolumner">
 
@@ -231,8 +264,8 @@
           <button class="btn var" data-variant="skola">SKOLA</button>
         </div>
         <div class="varrad" id="varrad"></div>
-        <div class="vaxel" id="gm-switch"><div><b>Spelledarläge</b><span>På = du delar ut priser och gör val</span></div><div class="knopp"></div></div>
         <button class="btn guld xl vaxa" id="startspel-btn">▶ STARTA SPELET<small id="start-flode">film → övning → år 1</small></button>
+        <button class="btn" id="obemannat-btn" style="min-height:64px" hidden>🔒 Öppna obemannat<small>startskärm på alla bänkar · låser den här skärmen</small></button>
         <div class="lbl">Genvägar <span>— behövs sällan</span></div>
         <div class="g2">
           <button class="btn" id="trailer-btn">🎬 Spela filmen</button>
@@ -244,21 +277,21 @@
 
       <div class="kort" id="k-spel">
         <div class="rubrik"><div class="nr">2</div><div><h2>Under bygget</h2><p>Spelet går av sig självt</p></div></div>
+        <div id="intro-manus"><div class="tal" id="intro-manus-text"></div><p class="note" style="margin-top:8px">Tryck sedan <b>STARTA SPELET</b> (ruta 1) och stå stilla och tyst. Då försvinner manuset och bygget visas här.</p></div>
         <button class="btn" id="pausbtn">⏸ PAUSA SPELET</button>
         <div class="val" id="val">
           <div class="ejtext">Spelledarval finns inte i Flash</div>
-          <div class="valrubrik">★ Dina val <span>frivilligt · tryck två gånger</span></div>
-          <div class="lbl">Händelser <span>— sker direkt, en gång per spel</span></div>
+          <div class="lbl">Händelser <span>— tryck två gånger</span></div>
           <div id="gm-event-grid"></div>
-          <div class="lbl">Dilemman &amp; omröstningar <span>— lagen röstar, en gång per spel</span></div>
+          <div class="lbl">Dilemman &amp; omröstningar <span>— lagen röstar</span></div>
           <div id="beslut-grid"></div>
-          <button class="btn safe" id="pengbtn">💸 Pengasläpp<small>+10 pengar och +10 material till alla · flera gånger</small></button>
+          <button class="btn safe" id="pengbtn">💸 Pengasläpp<small>+10 pengar och +10 material till alla</small></button>
         </div>
       </div>
 
       <div class="hoger">
         <div class="kort priskort" id="k-pris">
-          <div class="rubrik"><div class="nr">3</div><div><h2>Prisutdelning</h2><p id="prissteg">Efter varje år</p></div></div>
+          <div class="rubrik"><div class="nr">3</div><div><h2 id="pris-h2">Prisutdelning</h2><p id="prissteg">Efter varje år</p></div></div>
           <div class="vinnare" id="vinnare"></div>
           <button class="btn" id="award-btn" disabled>NÄSTA PRIS ››</button>
         </div>
@@ -275,6 +308,66 @@
   </section>
 
   <!-- ── VY: SKOLA (slutdelen; fler skolmoment tillkommer när Skola-varianten färdigställs) ── -->
+  <section class="view manus" data-view="manus">
+    <div class="nu-rad" id="nu-rad2"><i>NU</i><span id="nu-txt2">Ansluter…</span><span class="lage" id="manus-lage" style="margin-left:auto">CENTRALMAKTEN: –</span></div>
+    <div class="mtabs"><button class="sel" data-mt="intro">INTRO</button><button data-mt="repl">REPLIKER</button><button data-mt="fraga">FRÅGOR</button><button data-mt="ur">GÅ UR ROLLEN</button><button data-mt="lagen">LÄGEN</button></div>
+    <div class="mkropp">
+      <div class="mpane sel" data-mp="intro">
+        <div class="tal">
+<p class="regi">[Vänta tills det är tyst. Lyft blicken.]</p>
+<p><b>Välkomna.</b></p>
+<p>Jag är Centralmaktens representant. Mitt uppdrag är att övervaka och samordna det arbete som utförs här.</p>
+<p>Ni har kallats hit av en anledning.</p>
+<p>Inom kort tilldelas ni ert uppdrag. Det kommer att kräva strategi, samarbete — och förmågan att fatta svåra beslut.</p>
+<p>Vilka beslut ni fattar är upp till er.</p>
+<p class="regi">[Kort paus.]</p>
+<p>Centralmakten informerar nu om läget. Jag ber om er fulla uppmärksamhet.</p>
+        </div>
+        <p class="note" style="margin-top:8px">Tryck sedan <b>STARTA SPELET</b> (fliken SPELLEDARE) och stå stilla och tyst. Introfilm, information, roller, kris, kröning och avslutning är <b>alltid Centralmaktens</b>.</p>
+      </div>
+      <div class="mpane" data-mp="repl">
+        <p class="note">Det du säger. Välj en variant. Gula raden visar vilken replik som passar just nu.</p>
+        <div id="manus-repl"></div>
+      </div>
+      <div class="mpane" data-mp="fraga">
+      <p class="note">Svara kort, i karaktär. Välj en av varianterna. Praktiska frågor får praktiska svar.</p>
+      <table>
+        <tr><td>"Vad ska vi göra?"</td><td>"Det avgör ni." · "Centralmakten följer era beslut."</td></tr>
+        <tr><td>"Hur vinner man?"</td><td>"Centralmakten följer era beslut." · "Det visar sig."</td></tr>
+        <tr><td>"Vad händer om …?"</td><td>"Det får ni se." · "Ön svarar."</td></tr>
+        <tr><td>"Vem är du?"</td><td>"Centralmaktens representant." · "Jag övervakar. Inte mer."</td></tr>
+        <tr><td>"Kan du hjälpa oss?"</td><td>"Det avgör ni." <i>(visa sedan tyst var man trycker, om det gäller teknik)</i></td></tr>
+        <tr><td>"Hur ringer man?"</td><td>Visa tyst på skärmen: "Så här." · "Så här når ni ett annat lag."</td></tr>
+        <tr><td>"Hur länge är det kvar?"</td><td>"Tiden visas på skärmen." · "Se klockan."</td></tr>
+        <tr><td>"Får vi byta med dem?"</td><td>"Det avgör ni."  <i>(visa hur man byter om de frågar hur)</i></td></tr>
+        <tr><td>"Är det någon som vinner?"</td><td>"Centralmakten följer utvecklingen." · "Ön följer med."</td></tr>
+        <tr><td>"Vi förstår inte."</td><td>"Läs på skärmen." · Visa tyst vad som är en knapp. Ställ en fråga: "Vad behöver ni?"</td></tr>
+        <tr><td>Gruppen fastnar</td><td>"Vad behöver ni?" · "Ni har tid."</td></tr>
+        <tr><td>Någon klagar eller är arg</td><td>Lugnt: "Centralmakten noterar det." Gå ur rollen om det behövs.</td></tr>
+      </table>
+      <div class="aldrig"><b>Aldrig strategisk rådgivning.</b> Säg aldrig "bör", "borde", "rekommenderar", "smart", "bäst". Visa <i>var</i> man trycker, inte vad man ska göra. Du tar aldrig ställning till ett lags val.</div>
+    </div>
+
+      <div class="mpane" data-mp="ur">
+      <p><b>Gå ur karaktären kort och tydligt</b> (ordinarie röst) vid:</p>
+      <ul style="margin:4px 0 8px 18px;padding:0">
+        <li><b>Tekniskt fel</b> (skärm hängd, inget ljud, rigg): "Ett ögonblick, vi justerar något."</li>
+        <li><b>Säkerhet, oro, ett barn som mår dåligt</b>, någon som vill avbryta.</li>
+        <li>Någon som inte förstår trots att du visat.</li>
+      </ul>
+      <p><b>Signal:</b> slå av röstförvrängningen (eller lyft handen). Gå in i rollen igen när det är löst.</p>
+      <p class="note"><b>Avslutning:</b> efter kröningen tystnad, stäng av röstförvrängningen och säg: "Tack för i dag." Ingen separat reflektion i Mellan.</p>
+    </div>
+
+      <div class="mpane" data-mp="lagen">
+        <p><b>Läge PÅ (automatiserat):</b> Centralmakten säger Örådet och priserna. Du är tyst och observerande. Du ingriper vid frågor, praktisk hjälp och tekniska problem.</p>
+        <p><b>Läge AV (aktivt):</b> du leder Örådet, priserna och händelserna med replikerna här. Du är i karaktär och strategiskt neutral.</p>
+        <p><b>Alltid Centralmaktens, oavsett läge:</b> introfilmen, informationen efter filmen, rollfördelningen, krisvarningen, "X år har gått", kröningen och avslutningen.</p>
+        <p class="note">Du är Centralmaktens <b>ombud</b>. Tala om Centralmakten i tredje person. Säg lite. Praktisk vägledning, aldrig strategiska råd. Stå stilla, tala långsamt, korta meningar.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="view skola" data-view="skola">
     <div class="kol3">
       <div class="kort">
@@ -350,8 +443,14 @@ import { logoSVG } from './src/logos.js';
 import { ico } from './src/icons.js';
 import { EVENTS } from './spec/engine.js';
 import { DILEMMAS } from './spec/content/dilemmas.js';
+import { GM_PANEL } from './spec/config/gm-panel.js';
+import { MANUS } from './spec/content/spelledarmanus.js';
 import { GM_EVENTS } from './spec/content/gm-events.js';
+import { PROPOSALS } from './spec/content/proposals.js';
 import { proposalEligible } from './spec/systems/proposal-selector.js';
+import { kopplaLas, oppnaObemannat } from './src/pult-las.js';
+import { Spelledarstod } from './src/spelledarstod.js';
+import { kroningLangd } from './spec/kroning.js';
 
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const R = 'ecoloco/rigg/';
@@ -372,6 +471,33 @@ $$('[data-pop]').forEach(b => b.onclick = () => {
   $$('.popup').forEach(x => x.classList.remove('visa')); p.classList.toggle('visa', visa);
 });
 
+const MANUS_NAMN = { lobby_tom: 'Väntar på lag', lobby: 'Lobbyn', film: 'Film, information, roller', ovning: 'Övningsåret', forsta_aret: 'Första året', nytt_ar: 'Nytt år', bygge: 'Bygget',
+  handelse: 'Händelse', dilemma: 'Dilemma', kris: 'Kris', radet_samlas: 'Örådet samlas', pris_led: 'Pris: ledande', pris_eld: 'Pris: eldsjäl', pris_sab: 'Pris: sabotör', pris_ingen: 'Ingen sabotör',
+  ordforande: 'Ordföranden har ordet', omrostning: 'Omröstning', forslag_ja: 'Förslag antaget', forslag_nej: 'Förslag nekat', utan_forslag: 'Inget förslag', radet_klart: 'Örådet klart',
+  kroning: 'Kröning', slut: 'Spelet är slut', slutdel: 'Slutdel (Skola)' };
+function manusTabell() {
+  const PLATS = { '{lag}': '[lag]', '{ar}': '[år]', '{namn}': '[händelsens namn]', '{text}': '[texten]', '{ordforande}': '[ordförande]', '{forslag}': '[förslaget]' };
+  const vis = t => Object.entries(PLATS).reduce((x, [k, v]) => x.split(k).join(v), t);
+  const varianter = x => (Array.isArray(x) ? x : [x]).map(t => `”${vis(t)}”`).join('<br>');
+  const rader = Object.entries(MANUS).filter(([, m]) => m.av && m.av.sag).map(([k, m]) =>
+    `<tr><td>${MANUS_NAMN[k] || k}</td><td>${varianter(m.av.sag)}${m.av.gor ? `<br><span class="note">${vis(m.av.gor)}</span>` : ''}</td></tr>`);
+  $('#manus-repl').innerHTML = `<table>${rader.join('')}</table>`;
+}
+manusTabell();
+// ——— MANUS-fliken: underflikar + Centralmaktens läge (skrivskyddat) ———
+$$('.view.manus .mtabs button').forEach(b => b.onclick = () => {
+  $$('.view.manus .mtabs button').forEach(x => x.classList.toggle('sel', x === b));
+  $$('.view.manus .mpane').forEach(p => p.classList.toggle('sel', p.dataset.mp === b.dataset.mt));
+});
+$('#intro-manus-text').innerHTML = $('.view.manus [data-mp=intro] .tal').innerHTML;   // samma text som i fliken MANUS
+let introKlar = false;   // START eller filmen har tryckts → manuset går undan (nollas när spelet lämnat lobbyn)
+['#startspel-btn', '#trailer-btn'].forEach(id => $(id).addEventListener('click', () => { introKlar = true; }));
+function manusLage() {
+  const ra = net.reader?.S?.rostAuto, el = $('#manus-lage');
+  el.textContent = ra === true ? 'CENTRALMAKTEN: PÅ (den talar under spelåren)' : ra === false ? 'CENTRALMAKTEN: AV (du talar under spelåren)' : 'CENTRALMAKTEN: –';
+}
+setInterval(manusLage, 1000);
+
 // ——— toast + bekräfta-knapp ———
 let tTimer;
 function toast(msg) { const t = $('#toast'); t.textContent = '✓ ' + msg; t.classList.add('show');
@@ -387,8 +513,12 @@ function confirmAct(b, fn) {
 
 // ——— lokal paneltillstånd ———
 let gmOn = false, paused = false, ansluten = false;
+let cmPa = false;           // Centralmaktens meddelanden PÅ/AV (servern äger valet; Flash = alltid på)
+const stod = new Spelledarstod({ forslagNamn: id => PROPOSALS.find(x => x.id === id)?.namn || 'ett förslag', dilemma: id => DILEMMAS.find(x => x.id === id),
+  kroningSek: d => { try { return kroningLangd(d); } catch { return 60; } } });   // manusstödet: moment → text (texterna: spec/content/spelledarmanus.js)
 let timerLeft = null;
 let award = null;           // {typ,w,i,total} under ceremoni
+let polKvar = null;         // sekunder kvar av förslag/omröstning
 let slutdelState = null;    // {i,total,label}
 let roundKlar = new Set();  // lag som tryckt AVSLUTA denna runda
 let tutKlara = new Set();   // lag som rapporterat tutorial klar (förspelet)
@@ -404,15 +534,16 @@ const LAG = [
 // ——— "Dina val": en knapp per val, ur samma innehållsfiler som servern bygger sina kataloger av ———
 const KORT_NAMN = {
   gm_marknadskrasch: '📉 Marknadskrasch', gm_leveransstopp: '🚚 Leveransstopp', gm_braskord: '🌾 Bra skörd', gm_ekonomisktstod: '💰 Ekonomiskt stöd',
-  koncernerbjudande: 'Koncern&shy;erbjudandet', algblomning: 'Algblomningen', oljefynd: 'Olja under tundran', markkonflikt: 'Sista marken',
+  algblomning: 'Algblomningen', oljefynd: 'Olja under tundran', markkonflikt: 'Sista marken',
   sponsrat: 'Sponsrat erbjudande',
   turistboom: 'Turistboomen', stormflod: 'Stormfloden', fororenaren_betalar: 'Förorenaren betalar', jarnvag: 'Nya järnvägen',
   vattenbrist: 'Vattenbristen', overgiven_industri: 'Övergivna industrin', miljofond: 'Miljöfonden', klimatavtal: 'Klimatavtalet',
 };
-const BESLUT = [
-  ...DILEMMAS.filter(d => !d.flashOnly).map(d => ({ id: d.id, namn: d.namn, kind: 'dilemma', tagg: 'A / B', eligibility: d.eligibility, granskning: !!d.granskning })),
-  ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, namn: e.rubrik, kind: 'event', tagg: 'JA / NEJ', granskning: !!e.granskning })),
-];
+// Panelens urval = spec/config/gm-panel.js (exakt åtta, i den ordningen) — samma lista som servern och motorn använder.
+const BESLUT = GM_PANEL.map(p => {
+  const d = p.kind === 'dilemma' ? DILEMMAS.find(x => x.id === p.id) : EVENTS.find(x => x.id === p.id);
+  return d && { id: p.id, namn: p.kind === 'dilemma' ? d.namn : d.rubrik, kind: p.kind, tagg: p.kind === 'dilemma' ? 'A / B' : 'JA / NEJ', eligibility: d.eligibility, granskning: !!d.granskning };
+}).filter(Boolean);
 $('#gm-event-grid').innerHTML = GM_EVENTS.map(e => `<button class="btn safe liten" data-gmev="${e.id}">${KORT_NAMN[e.id] || e.namn}</button>`).join('');
 $('#beslut-grid').innerHTML = BESLUT.map(b => `<button class="btn safe liten rost" data-beslut="${b.id}" data-kind="${b.kind}" title="${b.namn}"${b.granskning ? ' hidden' : ''}><em>${b.tagg}</em>${KORT_NAMN[b.id] || b.namn}</button>`).join('');
 $$('[data-gmev]').forEach(b => b.onclick = () => confirmAct(b, () => {
@@ -437,26 +568,30 @@ net.on('disconnected', () => { ansluten = false; award = null; render(); });
 net.on('reconnected', () => { ansluten = true; render(); });
 ['timer','roundStart','ohalsa','roundEnd','gameEnd','lobby','notis','voteUpdate','paused',
  'event','award','awardCeremony','awardStep','awardDone','tilllobby','tillattract','trailer','trailerDone','start','startGo','startWindow',
- 'klarUpdate','tutReadyUpdate','politicsStart','politicsTimer','politicsDone','finalOrad','dilemmaOpened','proposalOpened',
+ 'klarUpdate','tutReadyUpdate','politicsStart','politicsTimer','politicsDone','finalOrad','dilemmaOpened','proposalOpened','proposalResolved',
+ 'companyEvent','eventClosed','crisis','oradUtanForslag','kroning',
  'slutdelStart','slutdelQuestion','slutdelReveal','slutdelDist','slutdelDone'].forEach(ev => net.on(ev, p => onEvent(ev, p)));
 
 const first = await net.connect(null);   // åskådare (inget lag)
 ansluten = true;
 if (first?.state) net.reader.S = first.state;
+kopplaLas(net);                         // låst pult (obemannad Flash): se src/pult-las.js
 skala();
 render();
 
 function onEvent(ev, p) {
-  if (ev === 'lobby') { const g = p.gm ?? p.spelledare; if (typeof g === 'boolean') gmOn = g; }   // i lobbyn finns ingen motor-state än
+  if (ev === 'lobby') { const g = p.spelledare; if (typeof g === 'boolean') gmOn = g; if (typeof p.rostAuto === 'boolean') cmPa = p.rostAuto; }   // i lobbyn finns ingen motor-state än
+  stod.hant(ev, p || {});
   if (ev === 'klarUpdate') { roundKlar = new Set(p.klar || []); }
   else if (ev === 'tutReadyUpdate') { tutKlara = new Set(p.klara || []); }
   else if (ev === 'roundStart') { roundKlar = new Set(); }
   else if (ev === 'tilllobby' || ev === 'tillattract' || ev === 'startGo') { roundKlar = new Set(); tutKlara = new Set(); }
   if (ev === 'timer') { timerLeft = p.left; }   // OBS: timer.paused=true kommer även under prisutdelningen → driv INTE paus härifrån, bara från äkta paused-eventet
   else if (ev === 'paused') { paused = !!p.paused; if (p.left !== undefined) timerLeft = p.left; }
-  else if (ev === 'awardCeremony') { award = { i: -1, total: p.total }; toast('Prisutdelning startad'); }
+  else if (ev === 'awardCeremony') { award = { i: -1, total: p.total }; }
   else if (ev === 'awardStep') { award = p; }
-  else if (ev === 'awardDone') { award = null; }
+  else if (ev === 'awardDone' || ev === 'politicsStart') { award = null; polKvar = null; }
+  else if (ev === 'politicsTimer') { polKvar = p.left; }
   else if (ev === 'gameEnd') { toast('Partiet är slut'); }
   else if (ev === 'tilllobby') { timerLeft = null; paused = false; award = null; slutdelState = null; toast('Tillbaka i lobbyn'); }
   else if (ev === 'slutdelStart') { slutdelState = { i: 0, total: p.total, label: 'steg 1' }; }
@@ -477,6 +612,7 @@ function render() {
   const inSpel = !!s.started && !over;
   const foreSpel = ph === 'lobby' || ph === 'intro' || ph === 'tutorial';
   if (typeof s.gmMode === 'boolean') gmOn = s.gmMode;          // servern är auktoritativ när state finns
+  if (!foreSpel && typeof s.rostAuto === 'boolean') cmPa = s.rostAuto;
 
   // topprad
   $('#st-dot').classList.toggle('off', !ansluten);
@@ -502,13 +638,14 @@ function render() {
   $$('[data-variant]').forEach(b => { b.classList.toggle('kor', b.dataset.variant === kor); b.classList.toggle('nasta', b.dataset.variant === vi.selected); });
   $('#varrad').innerHTML = (kor ? `<span class="g">Körs nu: <b>${vNamn(kor)}</b></span>` : '')
     + `<span class="y">${kor ? 'Nästa parti' : 'Startar'}: <b>${vNamn(vi.selected)}</b></span>`;
-  $('#gm-switch').classList.toggle('on-state', gmOn);
   // Servern skickar bara startsignalen vidare till spelskärmarna. Med övning (Mellan) startar bara skärmar som
   // valt lag → utan någon sådan händer ingenting, så säg det i stället för att ha en knapp utan verkan.
   const ingaLag = !Object.values(net.claims || {}).includes('human');
   const saknasLag = ph === 'lobby' && vi.mode === 'tutorial' && ingaLag;
   $('#start-flode').textContent = saknasLag ? 'inget lag anslutet än' : vi.mode === 'tutorial' ? 'film → övning → år 1' : 'film → år 1';
   $('#startspel-btn').disabled  = ph !== 'lobby' || saknasLag;          // hela flödet startas bara från lobbyn
+  $('#obemannat-btn').hidden = vi.selected !== 'flash';                 // bara Flash klarar sig utan personal
+  $('#obemannat-btn').disabled = !ansluten;
   $('#trailer-btn').disabled    = !(ph === 'lobby' || ph === 'intro');  // filmen hör till förspelet
   $('#skipintro-btn').disabled  = ph !== 'intro';
   $('#tillrunda1-btn').disabled = !foreSpel;
@@ -534,6 +671,11 @@ function render() {
     if (inSpel && !proposalEligible(d, { oh: s.oh, cfg: net.reader.cfg, teams: s.teams })) b.disabled = true;
   });
   const flash = (kor || vi.selected) === 'flash';       // Flash körs helt utan spelledarval
+  if (ph !== 'lobby') introKlar = false;
+  $('#k-spel').classList.toggle('introlage', ph === 'lobby' && !flash && !introKlar);   // intromanus i mitten tills START/genväg (Mellan/Skola)
+  { const il = $('#k-spel').classList.contains('introlage'), hr = $('#k-spel .rubrik');
+    hr.querySelector('h2').textContent = il ? 'Intromanus' : 'Under bygget';
+    hr.querySelector('p').textContent = il ? 'Läs när alla sitter. Röstförvrängningen på.' : 'Spelet går av sig självt'; }
   $('#val').classList.toggle('ejflash', flash);
   if (flash) $$('#val button').forEach(b => b.disabled = true);
   else $('#pengbtn').disabled = !(inSpel && ph === 'spel' && !orad);   // släckt under prisutdelning och öråd (Klara 2026-12-16)
@@ -544,11 +686,24 @@ function render() {
   const vinnare = visat?.w;
   const ruta = $('#vinnare');
   // rita bara om när priset byts (render körs varje sekund)
-  const nyckel = pris ? `${visat.typ}|${vinnare?.teamId}|${vinnare?.varde}` : award ? 'orad' : '';
+  // POLITIKEN tar över rutan när priserna är klara (Klara 2026-12-16): vem som har ordet, förslaget, rösterna, resultatet.
+  const harPolitik = net.reader?.cfg?.decisionSystem !== 'dilemma';
+  const pol = harPolitik && orad && !award;
+  const prop = pol ? s.proposal : null;
+  const ordf = LAG.find(l => l.id === s.powerTeam);
+  const propNamn = prop && (PROPOSALS.find(x => x.id === prop.type)?.namn || 'Förslag');
+  $('#pris-h2').textContent = pol ? 'Politiskt beslut' : 'Prisutdelning';
+  if (pol) ruta.innerHTML = `<div class="pol" style="--acc:${prop?.resolved ? (prop.passed ? 'var(--green)' : 'var(--red)') : 'var(--gold)'}">`
+      + `<div class="tt">${!prop ? 'Har ordet' : prop.resolved ? (prop.passed ? 'Gick igenom' : 'Föll') : `${ordf?.namn || ''} föreslår`}</div>`
+      + (!prop ? `${ordf ? logoSVG(ordf.id, 56) : ''}<div class="nm">${ordf?.namn || ''}</div>`
+        : `<div class="nm">${propNamn}</div><div class="roster">${LAG.map(l => { const v = prop.votes?.[l.id]; return `<div>${logoSVG(l.id, 34)}${v === undefined ? '<i class="tom"></i>' : ico(v ? 'ja' : 'nej', 24)}</div>`; }).join('')}</div>`)
+      + (polKvar != null && !prop?.resolved ? `<div class="kvar">⏱ ${polKvar} s</div>` : '') + `</div>`;
+  const nyckel = pol ? 'politik' : pris ? `${visat.typ}|${vinnare?.teamId}|${vinnare?.varde}` : award ? 'orad' : '';
   if (ruta._nyckel !== nyckel) {
     ruta._nyckel = nyckel;
-    ruta.classList.toggle('visa', !!pris);
-    if (!pris) ruta.textContent = award ? 'Skärmarna visar ÖRÅD. Dags för första priset.' : 'Här står vem som vunnit när priserna delas ut.';
+    ruta.classList.toggle('visa', !!pris || pol);
+    if (pol) { /* ritas ovan */ }
+    else if (!pris) ruta.textContent = award ? 'Skärmarna visar ÖRÅD. Dags för första priset.' : 'Här står vem som vunnit när priserna delas ut.';
     else ruta.innerHTML = `<div class="aw-ban" style="--acc:${vinnare ? pris.acc : 'var(--green)'}"><div class="bar"></div>`
       + `<div class="tt">${ico(pris.ikon, 24)}${pris.titel}</div>`
       + (vinnare
@@ -557,31 +712,37 @@ function render() {
         : `<div class="mitt"><div class="nm">INGEN BOV</div></div><div class="vl">${ico('ja', 30)}</div>`)
       + `</div>`;
   }
-  $('#prissteg').textContent = visat ? `Pris ${visat.i + 1} av ${visat.total} · syns nu på skärmarna` : 'Efter varje år';
+  $('#prissteg').textContent = visat ? `Pris ${visat.i + 1} av ${visat.total} · syns nu på skärmarna` : pol ? (!prop ? 'Väljer ett förslag på sin skärm' : prop.resolved ? 'Resultatet visas på skärmarna' : 'Alla lag röstar · 3 av 4 JA krävs') : 'Efter varje år';
   const aBtn = $('#award-btn');
   aBtn.disabled = !(gmOn && award);
+  aBtn.style.display = pol ? 'none' : '';
   aBtn.classList.toggle('guld', gmOn && !!award);
-  aBtn.textContent = award && !gmOn ? 'Går av sig själv' : !award || (visat && visat.i < visat.total - 1) ? 'NÄSTA PRIS ››' : visat ? 'KLAR ››' : 'VISA FÖRSTA PRISET ››';
+  aBtn.textContent = award && !gmOn ? 'Går av sig själv' : !award || (visat && visat.i < visat.total - 1) ? 'NÄSTA PRIS ››' : visat ? (harPolitik && !over ? 'POLITISKT BESLUT ››' : 'KLAR ››') : 'VISA FÖRSTA PRISET ››';
 
   // markera var man är
   $('#k-start').classList.toggle('nu', foreSpel);
   $('#k-spel').classList.toggle('nu', ph === 'spel' && inSpel && !orad);
-  $('#k-pris').classList.toggle('nu', !!award);
+  $('#k-pris').classList.toggle('nu', !!award || pol);
   $('#k-om').classList.toggle('nu', ph !== 'lobby' && over && !award);
 
-  // "gör så här nu"
-  const sag = pris ? (vinnare ? `Säg: ”${pris.titel} är ${vinnare.namn}!”` : 'Säg: ”Ingen sabotör i år, ön andas ut!”') : null;
-  $('#nu-txt').textContent = !ansluten ? 'Ingen kontakt med servern. Vänta, panelen försöker igen.'
-    : paused ? 'Spelet är pausat. Tryck FORTSÄTT när ni är redo.'
-    : award ? (sag ? sag + (gmOn ? ' Tryck sedan nästa.' : '') : gmOn ? 'Prisutdelning: tryck VISA FÖRSTA PRISET.' : 'Prisutdelningen går av sig själv.')
-    : ph === 'lobby' ? (ingaLag ? 'Väntar på lag: välj lag på minst en spelskärm.' : 'Kolla att lagen är anslutna och tryck sedan STARTA SPELET.')
-    : ph === 'intro' ? 'Filmen spelas på skärmarna.'
-    : ph === 'tutorial' ? 'Lagen övar. Spelet börjar när alla är redo.'
-    : ph === 'slutdel' ? 'Slutdelen pågår. Stega den under fliken SKOLA.'
-    : orad ? 'Öråd: lagen beslutar på sina skärmar.'
-    : over ? 'Spelet är slut. Tryck Ny grupp eller Spela igen när ni är klara.'
-    : gmOn ? 'Spelet rullar av sig självt. Vill du påverka finns dina val i ruta 2.'
-    : 'Spelet går helt av sig självt.';
+  // Centralmaktens meddelanden PÅ/AV: vem som kommunicerar. Finns inte i Flash (alltid på, ingen spelledare).
+  const cm = $('#cm-btn');
+  cm.hidden = flash; cm.disabled = !ansluten;
+  cm.textContent = 'CENTRALMAKTEN: ' + (cmPa ? 'PÅ' : 'AV');
+  cm.classList.toggle('pa', cmPa); cm.classList.toggle('av', !cmPa);
+
+  // "gör så här nu" + manusstödet: repliken (SÄG) och instruktionen för momentet, ur spec/content/spelledarmanus.js
+  const m = !ansluten ? { gor: 'Ingen kontakt med servern. Vänta, panelen försöker igen.' }
+    : paused ? { gor: 'Spelet är pausat. Tryck FORTSÄTT när ni är redo.' }
+    : !gmOn && award ? { gor: 'Prisutdelningen går av sig själv.' }
+    : !gmOn && ph === 'spel' && !over ? { gor: 'Spelet går helt av sig självt.' }
+    : stod.text(stod.moment({ fas: ph, slut: over, finnsLag: !ingaLag, pris: award, orad: pol, s }), cmPa);
+  $('#nu-tagg').textContent = m.sag ? 'SÄG' : 'NU';
+  $('#nu-sag').hidden = !m.sag; $('#nu-sag').textContent = m.sag ? `”${m.sag}”` : '';
+  $('#nu-txt').hidden = !m.gor; $('#nu-txt').textContent = m.gor || '';
+  $('#nu-rad').classList.toggle('sag', !!m.sag); $('#nu-rad').classList.toggle('lang', (m.sag || '').length > 85);
+  $('#nu-rad').dataset.moment = m.id || '';
+  $('#nu-txt2').textContent = (m.sag ? `SÄG: ”${m.sag}”  ·  ` : '') + (m.gor || '');   // samma rad i fliken MANUS
   $('#nu-rad').classList.toggle('varning', !ansluten || paused);
 
   // slutdel
@@ -620,14 +781,12 @@ function renderDist(p) {
 
 // ——— spel-kommandon ———
 $('#award-btn').onclick = () => { net.gmcmd({ cmd: 'award_next' }); };
+$('#cm-btn').onclick    = () => {                                  // byter bara vem som talar; spelets gång är densamma. Går att byta mitt i spelet.
+  cmPa = !cmPa; net.gmcmd({ cmd: 'rostAuto', on: cmPa }); toast(cmPa ? 'Centralmakten talar' : 'Du talar'); render();
+};
+setInterval(() => { if (ansluten) render(); }, 1000);              // moment som varar en stund ska släppa även när spelets timer står still
 $('#pausbtn').onclick   = () => { net.gmcmd({ cmd: 'pause', on: !paused }); };
 $('#pengbtn').onclick   = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'pengaslapp' }); toast('Pengasläpp (+10/+10 till alla)'); });
-$('#gm-switch').onclick = () => {
-  gmOn = !gmOn;                                        // spelledarläge = gm + spelledare ihop (riggen styrs manuellt)
-  net.gmcmd({ cmd: 'gm', on: gmOn });
-  net.gmcmd({ cmd: 'spelledare', on: gmOn });
-  toast('Spelledarläge ' + (gmOn ? 'PÅ' : 'AV')); render();
-};
 $$('[data-variant]').forEach(b => b.onclick = () => {
   const v = b.dataset.variant;
   net.gmcmd({ cmd: 'variant', val: v });
@@ -635,6 +794,7 @@ $$('[data-variant]').forEach(b => b.onclick = () => {
   toast('Nästa parti: ' + vNamn(v)); render();
 });
 $('#startspel-btn').onclick  = () => { net.gmcmd({ cmd: 'startspel' }); toast('Startar spelet'); };
+$('#obemannat-btn').onclick  = e => confirmAct(e.currentTarget, oppnaObemannat);   // två tryck: avbryter ett pågående parti
 $('#trailer-btn').onclick    = () => { net.gmcmd({ cmd: 'trailer' }); toast('Spelar filmen'); };
 $('#skipintro-btn').onclick  = () => { net.skipIntro(); toast('Hoppar över filmen'); };
 $('#tillrunda1-btn').onclick = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'tillrunda1' }); toast('Direkt till år 1'); });
@@ -688,7 +848,8 @@ $('#wave-btn').onclick = e => { const on = e.currentTarget.classList.toggle('act
 const GUIDE = [
   ['#nu-rad', 'Börja här', 'Den gula raden säger alltid vad du ska göra just nu. Är du osäker, titta här.'],
   ['#lag-list', 'De fyra lagen', 'SPELARE betyder att någon sitter vid skärmen. BOT spelar datorn. TOM är ingen ansluten. Under spelet ser du vem som är redo.'],
-  ['#k-start', '1 · Starta', 'Välj version, bestäm om du vill ha spelledarläge och tryck STARTA SPELET.'],
+  ['#cm-btn', 'Centralmakten PÅ eller AV', 'Du väljer vem som talar under spelåren. PÅ: Centralmakten läser upp Örådet och priserna, du är tyst och observerar. AV: du säger det själv med replikerna i fliken MANUS, och gula raden visar vad. Alltid Centralmaktens, oavsett val: film, information, roller, kriser och kröning. Du kan byta mitt i spelet.'],
+  ['#k-start', '1 · Starta', 'Välj version och tryck STARTA SPELET. Mellan och Skola leder du själv, Flash går av sig självt. Utan personal: välj FLASH och tryck Öppna obemannat. Lås upp genom att hålla fingret i övre vänstra hörnet i 5 sekunder.'],
   ['#k-spel', '2 · Under bygget', 'Pausa när du vill prata med gruppen. Dina val är helt frivilliga: skapa en händelse, låt lagen rösta eller ge alla mer pengar och material.'],
   ['#k-pris', '3 · Prisutdelning', 'Här ser du vem som vann, så att du kan säga det högt. Tryck vidare när du är klar.'],
   ['#k-om', '4 · Börja om', 'Kommer ett nytt gäng: tryck Ny grupp. Vill samma grupp spela en gång till: tryck Spela igen.'],

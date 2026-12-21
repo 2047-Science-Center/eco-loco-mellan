@@ -1,5 +1,7 @@
 # Mellan — nya trösklar & årskrav för lokala företagskriser
 
+> **OBS (2026-12-16): historiskt analys-/förslagsunderlag.** Siffrorna gällde när dokumentet skrevs (standardbyggnad −3, kriser −4/−8, Uppror −3, Miljölyft +15, gamla prestationsvillkor). Senare balansändringar är gjorda och gäller nu: se `design/handelser-spec.html`, `design/BALANS.md` och `design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md`. Texten nedan är oförändrad.
+
 *Skriven 2026-11-19 av Claude. Implementation + analys av beslutet (Klara/Josef) att de lokala
 företagskriserna inträffade för tidigt. Nya regler: tröskel **−15/−25** och **årskrav** (minor år 2,
 major år 4). Resursförluster/öhälsoeffekter och allt annat i händelsesystemet är OFÖRÄNDRAT. Bygger vidare

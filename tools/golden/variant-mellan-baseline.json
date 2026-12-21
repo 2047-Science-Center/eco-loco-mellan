@@ -1,0 +1,1701 @@
+{
+ "variant": "mellan",
+ "regler": {
+  "byggnadsPaverkan": {
+   "smutsig": -6,
+   "standard": -2,
+   "gron": 3
+  },
+  "crisisOhalsa": {
+   "minor": -3,
+   "major": -6
+  },
+  "miljolyftNetto": 18,
+  "prestation": [
+   "expansion",
+   "framtidsvisionar",
+   "gemensamsatsning",
+   "gronafonden",
+   "gronomstallning",
+   "prioritet",
+   "uppror"
+  ],
+  "rounds": 8
+ },
+ "slut": {
+  "oh": 38,
+  "round": 8,
+  "over": true,
+  "teams": [
+   {
+    "id": "aker",
+    "pengar": 14,
+    "material": 151,
+    "built": 8,
+    "gron": 5,
+    "impactNeg": -18
+   },
+   {
+    "id": "skog",
+    "pengar": 0,
+    "material": 165,
+    "built": 8,
+    "gron": 5,
+    "impactNeg": -18
+   },
+   {
+    "id": "tundra",
+    "pengar": 136,
+    "material": 8,
+    "built": 8,
+    "gron": 6,
+    "impactNeg": -12
+   },
+   {
+    "id": "stad",
+    "pengar": 165,
+    "material": 0,
+    "built": 8,
+    "gron": 5,
+    "impactNeg": -18
+   }
+  ]
+ },
+ "handelser": [
+  "gemensamsatsning@-",
+  "aker_minor@aker",
+  "skog_minor@skog",
+  "stad_minor@stad",
+  "gronafonden@tundra"
+ ],
+ "antalHandelser": 123,
+ "events": [
+  [
+   "roundStart",
+   {
+    "round": 1,
+    "powerTeam": null
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 50,
+    "mode": "neutralt",
+    "delta": 0
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "aker",
+    "area": "aker",
+    "card": {
+     "tier": "smutsig",
+     "kp": 8,
+     "km": 0,
+     "gp": 0,
+     "gm": 9,
+     "oh": -6,
+     "namn": "Storodling",
+     "asset": "aker_smutsig"
+    },
+    "slotIndex": 0,
+    "cost": {
+     "pengar": 8,
+     "material": 0
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "skog",
+    "area": "skog",
+    "card": {
+     "tier": "smutsig",
+     "kp": 8,
+     "km": 0,
+     "gp": 0,
+     "gm": 9,
+     "oh": -6,
+     "namn": "Skövling",
+     "asset": "skog_smutsig"
+    },
+    "slotIndex": 0,
+    "cost": {
+     "pengar": 8,
+     "material": 0
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "tundra",
+    "area": "tundra",
+    "card": {
+     "tier": "smutsig",
+     "kp": 0,
+     "km": 8,
+     "gp": 9,
+     "gm": 0,
+     "oh": -6,
+     "namn": "Oljefält",
+     "asset": "tundra_smutsig"
+    },
+    "slotIndex": 0,
+    "cost": {
+     "pengar": 0,
+     "material": 8
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "stad",
+    "area": "stad",
+    "card": {
+     "tier": "smutsig",
+     "kp": 0,
+     "km": 8,
+     "gp": 9,
+     "gm": 0,
+     "oh": -6,
+     "namn": "Betongstad",
+     "asset": "stad_smutsig"
+    },
+    "slotIndex": 0,
+    "cost": {
+     "pengar": 0,
+     "material": 8
+    }
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "aker",
+    "pengar": 0,
+    "material": 9
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "skog",
+    "pengar": 0,
+    "material": 9
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "tundra",
+    "pengar": 9,
+    "material": 0
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "stad",
+    "pengar": 9,
+    "material": 0
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 26,
+    "mode": "daligt",
+    "delta": -24
+   }
+  ],
+  [
+   "award",
+   {
+    "round": 1,
+    "led": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": 1
+    },
+    "eld": null,
+    "sab": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": -6
+    }
+   }
+  ],
+  [
+   "roundEnd",
+   {
+    "round": 1
+   }
+  ],
+  [
+   "roundStart",
+   {
+    "round": 2,
+    "powerTeam": "aker"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "aker",
+    "area": "aker",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Ekogård",
+     "asset": "aker_gron"
+    },
+    "slotIndex": 1,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "skog",
+    "area": "skog",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Hållbart skogsbruk",
+     "asset": "skog_gron"
+    },
+    "slotIndex": 1,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "tundra",
+    "area": "tundra",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Vindkraft",
+     "asset": "tundra_gron"
+    },
+    "slotIndex": 1,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "stad",
+    "area": "stad",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Stadskvarter",
+     "asset": "stad_gron"
+    },
+    "slotIndex": 1,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "companyEvent",
+   {
+    "id": "gemensamsatsning",
+    "teamId": null,
+    "namn": "GEMENSAM SATSNING",
+    "text": "För en gångs skull drar alla företag åt samma håll!",
+    "warn": false,
+    "teams": [
+     {
+      "teamId": "aker",
+      "dPengar": 0,
+      "dMaterial": 5
+     },
+     {
+      "teamId": "skog",
+      "dPengar": 0,
+      "dMaterial": 5
+     },
+     {
+      "teamId": "tundra",
+      "dPengar": 5,
+      "dMaterial": 0
+     },
+     {
+      "teamId": "stad",
+      "dPengar": 5,
+      "dMaterial": 0
+     }
+    ],
+    "dPengar": 0,
+    "dMaterial": 0,
+    "ohalsa": 0,
+    "ohAfter": 26
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "aker",
+    "pengar": 0,
+    "material": 14
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "skog",
+    "pengar": 0,
+    "material": 14
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "tundra",
+    "pengar": 14,
+    "material": 0
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "stad",
+    "pengar": 14,
+    "material": 0
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 38,
+    "mode": "daligt",
+    "delta": 12
+   }
+  ],
+  [
+   "award",
+   {
+    "round": 2,
+    "led": null,
+    "eld": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": 3
+    },
+    "sab": null
+   }
+  ],
+  [
+   "roundEnd",
+   {
+    "round": 2
+   }
+  ],
+  [
+   "roundStart",
+   {
+    "round": 3,
+    "powerTeam": "skog"
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "aker",
+    "to": "skog",
+    "give": 1,
+    "giveCur": "material",
+    "get": 1,
+    "getCur": "pengar"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "aker",
+    "area": "aker",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Ekogård",
+     "asset": "aker_gron"
+    },
+    "slotIndex": 2,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "skog",
+    "to": "tundra",
+    "give": 2,
+    "giveCur": "material",
+    "get": 2,
+    "getCur": "pengar"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "skog",
+    "area": "skog",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Hållbart skogsbruk",
+     "asset": "skog_gron"
+    },
+    "slotIndex": 2,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "tundra",
+    "area": "tundra",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Vindkraft",
+     "asset": "tundra_gron"
+    },
+    "slotIndex": 2,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "stad",
+    "to": "aker",
+    "give": 1,
+    "giveCur": "pengar",
+    "get": 1,
+    "getCur": "material"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "stad",
+    "area": "stad",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Stadskvarter",
+     "asset": "stad_gron"
+    },
+    "slotIndex": 2,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "aker",
+    "pengar": 0,
+    "material": 19
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "skog",
+    "pengar": 0,
+    "material": 19
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "tundra",
+    "pengar": 19,
+    "material": 0
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "stad",
+    "pengar": 19,
+    "material": 0
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 50,
+    "mode": "neutralt",
+    "delta": 12
+   }
+  ],
+  [
+   "award",
+   {
+    "round": 3,
+    "led": null,
+    "eld": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": 3
+    },
+    "sab": null
+   }
+  ],
+  [
+   "roundEnd",
+   {
+    "round": 3
+   }
+  ],
+  [
+   "roundStart",
+   {
+    "round": 4,
+    "powerTeam": "tundra"
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "aker",
+    "to": "tundra",
+    "give": 7,
+    "giveCur": "material",
+    "get": 7,
+    "getCur": "pengar"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "aker",
+    "area": "aker",
+    "card": {
+     "tier": "smutsig",
+     "kp": 8,
+     "km": 0,
+     "gp": 0,
+     "gm": 9,
+     "oh": -6,
+     "namn": "Storodling",
+     "asset": "aker_smutsig"
+    },
+    "slotIndex": 3,
+    "cost": {
+     "pengar": 8,
+     "material": 0
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "skog",
+    "to": "tundra",
+    "give": 8,
+    "giveCur": "material",
+    "get": 8,
+    "getCur": "pengar"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "skog",
+    "area": "skog",
+    "card": {
+     "tier": "smutsig",
+     "kp": 8,
+     "km": 0,
+     "gp": 0,
+     "gm": 9,
+     "oh": -6,
+     "namn": "Skövling",
+     "asset": "skog_smutsig"
+    },
+    "slotIndex": 3,
+    "cost": {
+     "pengar": 8,
+     "material": 0
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "tundra",
+    "area": "tundra",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Vindkraft",
+     "asset": "tundra_gron"
+    },
+    "slotIndex": 3,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "stad",
+    "to": "aker",
+    "give": 8,
+    "giveCur": "pengar",
+    "get": 8,
+    "getCur": "material"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "stad",
+    "area": "stad",
+    "card": {
+     "tier": "smutsig",
+     "kp": 0,
+     "km": 8,
+     "gp": 9,
+     "gm": 0,
+     "oh": -6,
+     "namn": "Betongstad",
+     "asset": "stad_smutsig"
+    },
+    "slotIndex": 3,
+    "cost": {
+     "pengar": 0,
+     "material": 8
+    }
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "aker",
+    "pengar": 0,
+    "material": 28
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "skog",
+    "pengar": 0,
+    "material": 28
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "tundra",
+    "pengar": 24,
+    "material": 0
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "stad",
+    "pengar": 28,
+    "material": 0
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 35,
+    "mode": "daligt",
+    "delta": -15
+   }
+  ],
+  [
+   "award",
+   {
+    "round": 4,
+    "led": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": 20
+    },
+    "eld": {
+     "teamId": "tundra",
+     "namn": "Räven",
+     "farg": "#D98A3C",
+     "varde": 3
+    },
+    "sab": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": -6
+    }
+   }
+  ],
+  [
+   "roundEnd",
+   {
+    "round": 4
+   }
+  ],
+  [
+   "roundStart",
+   {
+    "round": 5,
+    "powerTeam": "stad"
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "aker",
+    "to": "tundra",
+    "give": 6,
+    "giveCur": "material",
+    "get": 6,
+    "getCur": "pengar"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "aker",
+    "area": "aker",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Ekogård",
+     "asset": "aker_gron"
+    },
+    "slotIndex": 4,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "skog",
+    "to": "tundra",
+    "give": 14,
+    "giveCur": "material",
+    "get": 14,
+    "getCur": "pengar"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "skog",
+    "area": "skog",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Hållbart skogsbruk",
+     "asset": "skog_gron"
+    },
+    "slotIndex": 4,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "tundra",
+    "area": "tundra",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Vindkraft",
+     "asset": "tundra_gron"
+    },
+    "slotIndex": 4,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "stad",
+    "to": "aker",
+    "give": 14,
+    "giveCur": "pengar",
+    "get": 14,
+    "getCur": "material"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "stad",
+    "area": "stad",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Stadskvarter",
+     "asset": "stad_gron"
+    },
+    "slotIndex": 4,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "aker",
+    "pengar": 0,
+    "material": 33
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "skog",
+    "pengar": 0,
+    "material": 33
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "tundra",
+    "pengar": 29,
+    "material": 0
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "stad",
+    "pengar": 33,
+    "material": 0
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 47,
+    "mode": "neutralt",
+    "delta": 12
+   }
+  ],
+  [
+   "award",
+   {
+    "round": 5,
+    "led": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": 9
+    },
+    "eld": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": 3
+    },
+    "sab": null
+   }
+  ],
+  [
+   "roundEnd",
+   {
+    "round": 5
+   }
+  ],
+  [
+   "roundStart",
+   {
+    "round": 6,
+    "powerTeam": "aker"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "aker",
+    "area": "aker",
+    "card": {
+     "tier": "smutsig",
+     "kp": 8,
+     "km": 0,
+     "gp": 0,
+     "gm": 9,
+     "oh": -6,
+     "namn": "Storodling",
+     "asset": "aker_smutsig"
+    },
+    "slotIndex": 5,
+    "cost": {
+     "pengar": 8,
+     "material": 0
+    }
+   }
+  ],
+  [
+   "companyEvent",
+   {
+    "id": "aker_minor",
+    "teamId": "aker",
+    "namn": "VATTENBRIST",
+    "text": "Åkrarna får för lite vatten!",
+    "warn": true,
+    "teams": [
+     {
+      "teamId": "aker",
+      "dPengar": 0,
+      "dMaterial": -10
+     }
+    ],
+    "dPengar": 0,
+    "dMaterial": -10,
+    "ohalsa": -3,
+    "ohAfter": 44
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 44,
+    "mode": "neutralt",
+    "delta": -3
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "skog",
+    "to": "tundra",
+    "give": 8,
+    "giveCur": "material",
+    "get": 8,
+    "getCur": "pengar"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "skog",
+    "area": "skog",
+    "card": {
+     "tier": "smutsig",
+     "kp": 8,
+     "km": 0,
+     "gp": 0,
+     "gm": 9,
+     "oh": -6,
+     "namn": "Skövling",
+     "asset": "skog_smutsig"
+    },
+    "slotIndex": 5,
+    "cost": {
+     "pengar": 8,
+     "material": 0
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "tundra",
+    "area": "tundra",
+    "card": {
+     "tier": "smutsig",
+     "kp": 0,
+     "km": 8,
+     "gp": 9,
+     "gm": 0,
+     "oh": -6,
+     "namn": "Oljefält",
+     "asset": "tundra_smutsig"
+    },
+    "slotIndex": 5,
+    "cost": {
+     "pengar": 0,
+     "material": 8
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "stad",
+    "to": "aker",
+    "give": 8,
+    "giveCur": "pengar",
+    "get": 8,
+    "getCur": "material"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "stad",
+    "area": "stad",
+    "card": {
+     "tier": "smutsig",
+     "kp": 0,
+     "km": 8,
+     "gp": 9,
+     "gm": 0,
+     "oh": -6,
+     "namn": "Betongstad",
+     "asset": "stad_smutsig"
+    },
+    "slotIndex": 5,
+    "cost": {
+     "pengar": 0,
+     "material": 8
+    }
+   }
+  ],
+  [
+   "companyEvent",
+   {
+    "id": "skog_minor",
+    "teamId": "skog",
+    "namn": "SKADEDJUR",
+    "text": "Träden angrips av insekter!",
+    "warn": true,
+    "teams": [
+     {
+      "teamId": "skog",
+      "dPengar": 0,
+      "dMaterial": -10
+     }
+    ],
+    "dPengar": 0,
+    "dMaterial": -10,
+    "ohalsa": -3,
+    "ohAfter": 41
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 41,
+    "mode": "neutralt",
+    "delta": -3
+   }
+  ],
+  [
+   "companyEvent",
+   {
+    "id": "stad_minor",
+    "teamId": "stad",
+    "namn": "ÖVERBELASTNING",
+    "text": "Staden växer för snabbt!",
+    "warn": true,
+    "teams": [
+     {
+      "teamId": "stad",
+      "dPengar": -10,
+      "dMaterial": 0
+     }
+    ],
+    "dPengar": -10,
+    "dMaterial": 0,
+    "ohalsa": -3,
+    "ohAfter": 38
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 38,
+    "mode": "daligt",
+    "delta": -3
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "aker",
+    "pengar": 0,
+    "material": 42
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "skog",
+    "pengar": 0,
+    "material": 42
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "tundra",
+    "pengar": 38,
+    "material": 0
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "stad",
+    "pengar": 42,
+    "material": 0
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 14,
+    "mode": "superdaligt",
+    "delta": -24
+   }
+  ],
+  [
+   "award",
+   {
+    "round": 6,
+    "led": {
+     "teamId": "tundra",
+     "namn": "Räven",
+     "farg": "#D98A3C",
+     "varde": 30
+    },
+    "eld": null,
+    "sab": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": -6
+    }
+   }
+  ],
+  [
+   "roundEnd",
+   {
+    "round": 6
+   }
+  ],
+  [
+   "crisis",
+   {
+    "on": true,
+    "oh": 14,
+    "replaysLeft": 2
+   }
+  ],
+  [
+   "roundStart",
+   {
+    "round": 7,
+    "powerTeam": "skog"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "aker",
+    "area": "aker",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Ekogård",
+     "asset": "aker_gron"
+    },
+    "slotIndex": 6,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "skog",
+    "to": "tundra",
+    "give": 14,
+    "giveCur": "material",
+    "get": 14,
+    "getCur": "pengar"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "skog",
+    "area": "skog",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Hållbart skogsbruk",
+     "asset": "skog_gron"
+    },
+    "slotIndex": 6,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "tundra",
+    "area": "tundra",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Vindkraft",
+     "asset": "tundra_gron"
+    },
+    "slotIndex": 6,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "companyEvent",
+   {
+    "id": "gronafonden",
+    "teamId": "tundra",
+    "namn": "GRÖNA FONDEN",
+    "text": "Företagets miljösatsningar belönas!",
+    "warn": false,
+    "teams": [
+     {
+      "teamId": "tundra",
+      "dPengar": 5,
+      "dMaterial": 0
+     }
+    ],
+    "dPengar": 5,
+    "dMaterial": 0,
+    "ohalsa": 0,
+    "ohAfter": 14
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "stad",
+    "to": "aker",
+    "give": 14,
+    "giveCur": "pengar",
+    "get": 14,
+    "getCur": "material"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "stad",
+    "area": "stad",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Stadskvarter",
+     "asset": "stad_gron"
+    },
+    "slotIndex": 6,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "aker",
+    "pengar": 0,
+    "material": 47
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "skog",
+    "pengar": 0,
+    "material": 47
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "tundra",
+    "pengar": 43,
+    "material": 0
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "stad",
+    "pengar": 47,
+    "material": 0
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 26,
+    "mode": "daligt",
+    "delta": 12
+   }
+  ],
+  [
+   "award",
+   {
+    "round": 7,
+    "led": {
+     "teamId": "tundra",
+     "namn": "Räven",
+     "farg": "#D98A3C",
+     "varde": 24
+    },
+    "eld": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": 3
+    },
+    "sab": null
+   }
+  ],
+  [
+   "roundEnd",
+   {
+    "round": 7
+   }
+  ],
+  [
+   "roundStart",
+   {
+    "round": 8,
+    "powerTeam": "tundra"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "aker",
+    "area": "aker",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Ekogård",
+     "asset": "aker_gron"
+    },
+    "slotIndex": 7,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "skog",
+    "to": "tundra",
+    "give": 14,
+    "giveCur": "material",
+    "get": 14,
+    "getCur": "pengar"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "skog",
+    "area": "skog",
+    "card": {
+     "tier": "gron",
+     "kp": 14,
+     "km": 10,
+     "gp": 0,
+     "gm": 5,
+     "oh": 3,
+     "namn": "Hållbart skogsbruk",
+     "asset": "skog_gron"
+    },
+    "slotIndex": 7,
+    "cost": {
+     "pengar": 14,
+     "material": 10
+    }
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "tundra",
+    "area": "tundra",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Vindkraft",
+     "asset": "tundra_gron"
+    },
+    "slotIndex": 7,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "trade",
+   {
+    "from": "stad",
+    "to": "aker",
+    "give": 14,
+    "giveCur": "pengar",
+    "get": 14,
+    "getCur": "material"
+   }
+  ],
+  [
+   "build",
+   {
+    "teamId": "stad",
+    "area": "stad",
+    "card": {
+     "tier": "gron",
+     "kp": 10,
+     "km": 14,
+     "gp": 5,
+     "gm": 0,
+     "oh": 3,
+     "namn": "Stadskvarter",
+     "asset": "stad_gron"
+    },
+    "slotIndex": 7,
+    "cost": {
+     "pengar": 10,
+     "material": 14
+    }
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "aker",
+    "pengar": 0,
+    "material": 52
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "skog",
+    "pengar": 0,
+    "material": 52
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "tundra",
+    "pengar": 48,
+    "material": 0
+   }
+  ],
+  [
+   "income",
+   {
+    "teamId": "stad",
+    "pengar": 52,
+    "material": 0
+   }
+  ],
+  [
+   "ohalsa",
+   {
+    "value": 38,
+    "mode": "daligt",
+    "delta": 12
+   }
+  ],
+  [
+   "award",
+   {
+    "round": 8,
+    "led": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": 28
+    },
+    "eld": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "farg": "#E7C24C",
+     "varde": 3
+    },
+    "sab": null
+   }
+  ],
+  [
+   "roundEnd",
+   {
+    "round": 8
+   }
+  ],
+  [
+   "crisis",
+   {
+    "on": false,
+    "oh": 38,
+    "replaysLeft": 2
+   }
+  ],
+  [
+   "gameEnd",
+   {
+    "won": false,
+    "reason": "Ön nådde bara 38 — under tröskeln 60.",
+    "winner": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "kapital": 165
+    },
+    "klimatbov": {
+     "teamId": "aker",
+     "namn": "Oxen",
+     "skada": -18
+    },
+    "oh": 38,
+    "threshold": 60
+   }
+  ]
+ ]
+}

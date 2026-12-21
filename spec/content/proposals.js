@@ -17,6 +17,7 @@
 //               (whitelist), men Mellans/Skolas urval styrs av `category`. Lämnade kvar som referens.
 //   eligibility VILLKOR för att förslaget får PRESENTERAS (urvalet filtrerar). {} / {always} = alltid.
 //   conditions  villkor för att EFFEKTERNA ska genomföras (utöver motorns 3/4-grind), t.ex. exakt 3 ja.
+//               3/4-grinden passerad men villkoret brutet → förslaget MISSLYCKAS (proposalResolved.misslyckat).
 //   effects     förändringar av spel-status (se spec/effects.js för typer/selektorer).
 //
 // INGA förslag är obligatoriska eller har särskild status i urvalet.
@@ -36,12 +37,12 @@ export const PROPOSALS = [
   // ── SAMARBETE (cooperation) — 5 ──
   { id: 'gron', namn: 'Grön satsning', category: 'cooperation', tags: ['environment'], eligibility: { always: true }, conditions: [],
     effects: [
-      { type: 'resource', target: 'yesVoters', currency: 'pengar', amount: { cfgKey: 'gronCost' }, op: 'sub', floor: 0 },
+      { type: 'resource', target: 'yesVoters', currency: 'huvudravara', amount: { cfgKey: 'gronCost' }, op: 'sub', floor: 0 },
       { type: 'ohalsa', cfgKey: 'gronGain', when: 'immediate' },
     ] },
   { id: 'krispaket', namn: 'SOS Krispaket', category: 'cooperation', tags: ['crisis', 'environment'], eligibility: { ohBelow: { cfgKey: 'krisProposalOh' } }, conditions: [],
     effects: [
-      { type: 'resource', target: 'yesVoters', currency: 'pengar', amount: { cfgKey: 'krispaketCost' }, op: 'sub', floor: 0 },
+      { type: 'resource', target: 'yesVoters', currency: 'huvudravara', amount: { cfgKey: 'krispaketCost' }, op: 'sub', floor: 0 },
       { type: 'ohalsa', cfgKey: 'krispaketGain', when: 'immediate' },
     ] },
   { id: 'marknadsavtal', namn: 'Marknadsavtal', category: 'cooperation', tags: ['economy'], eligibility: {}, conditions: [{ yesCountEquals: 3 }],
@@ -52,8 +53,9 @@ export const PROPOSALS = [
   { id: 'gronstod', namn: 'Riktat grönt stöd', category: 'cooperation', tags: ['environment'], eligibility: {}, conditions: [],
     effects: [
       { type: 'pot', from: 'yesVoters', to: 'greenest', currency: 'pengar', amount: { cfgKey: 'gronCost' }, split: 'whole', toTiming: 'after' },
+      { type: 'ohalsa', cfgKey: 'gronstodOh', when: 'immediate' },
     ] },
-  { id: 'allians', namn: 'Allians', category: 'cooperation', tags: ['economy'], eligibility: {}, conditions: [],
+  { id: 'allians', namn: 'Allians', category: 'cooperation', tags: ['economy'], eligibility: {}, conditions: [{ yesCountEquals: 3 }],
     effects: [
       { type: 'resource', target: 'yesVoters', currency: 'pengar', amount: { cfgKey: 'alliansBonus' }, op: 'add' },
       { type: 'resource', target: 'noVoters', currency: 'pengar', amount: { cfgKey: 'alliansBoter' }, op: 'sub', floor: 0 },
@@ -80,7 +82,7 @@ export const PROPOSALS = [
 
   // ── SEKTORKONFLIKT (sector) — 4 ──
   // Industriskatt + Naturbruksskatt är SPEGLAR: samma mekanik, motsatt riktning. sektorPengar = Räven
-  // (tundra) + Örnen (stad); sectorMaterial = Oxen (aker) + Björnen (skog). Betalare golvas vid 0 i
+  // (tundra) + Örnen (stad) och betalar pengar; sectorMaterial betalar material (2026-12-17). sectorMaterial = Oxen (aker) + Björnen (skog). Betalare golvas vid 0 i
   // applyPot (Math.min) → pengar blir aldrig negativt. ID 'sektorskatt' behålls (bara visningsnamnet
   // bytte till "Industriskatt" i src/ui.js) så inga referenser bryts.
   { id: 'sektorskatt', namn: 'Industriskatt', category: 'sector', tags: ['economy'], eligibility: {}, conditions: [],
@@ -89,7 +91,7 @@ export const PROPOSALS = [
     ] },
   { id: 'naturbruksskatt', namn: 'Naturbruksskatt', category: 'sector', tags: ['economy'], eligibility: {}, conditions: [],
     effects: [
-      { type: 'pot', from: 'sectorMaterial', to: 'sectorPengar', currency: 'pengar', amount: { cfgKey: 'naturbruksskattAmount' }, split: 'floor' },
+      { type: 'pot', from: 'sectorMaterial', to: 'sectorPengar', currency: 'material', amount: { cfgKey: 'naturbruksskattAmount' }, split: 'floor' },
     ] },
   { id: 'kustvakt', namn: 'Kustvakt', category: 'sector', tags: ['environment'], eligibility: {}, conditions: [],
     effects: [
@@ -98,7 +100,7 @@ export const PROPOSALS = [
     ] },
   { id: 'skogsvard', namn: 'Skogsvård', category: 'sector', tags: ['environment'], eligibility: {}, conditions: [],
     effects: [
-      { type: 'resource', target: ['omrade:aker', 'omrade:skog'], currency: 'pengar', amount: { cfgKey: 'skogsvardAmount' }, op: 'sub', floor: 0 },
+      { type: 'resource', target: ['omrade:aker', 'omrade:skog'], currency: 'material', amount: { cfgKey: 'skogsvardAmount' }, op: 'sub', floor: 0 },
       { type: 'ohalsa', cfgKey: 'skogsvardOh', when: 'immediate' },
     ] },
 ];

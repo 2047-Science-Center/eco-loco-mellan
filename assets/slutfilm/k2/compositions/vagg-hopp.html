@@ -1,0 +1,50 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #vagg-hopp { position: absolute; inset: 0; overflow: hidden; }
+    #vagg-hopp { background:#000; }
+    #vagg-hopp .vw { position:absolute; inset:0; }
+    #vagg-hopp .vb, #vagg-hopp .vl { position:absolute; left:0; top:0; width:1920px; height:1080px; object-fit:cover; }
+    #vagg-hopp .vl { opacity:0; mix-blend-mode:lighten; }
+    #vagg-hopp .rod { position:absolute; inset:0; background: radial-gradient(ellipse at 50% 30%, #ff1a0a, #5a0000 70%); mix-blend-mode:multiply; opacity:0; }
+  </style>
+  <div id="vagg-hopp" data-composition-id="vagg-hopp" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div class="vw" id="vagg-hopp-vw">
+      <img class="vb" src="assets/img/vagg-mork.jpg" />
+      <img class="vl" id="vagg-hopp-skog" src="assets/img/vagg-skog.jpg" />
+      <img class="vl" id="vagg-hopp-aker" src="assets/img/vagg-aker.jpg" />
+      <img class="vl" id="vagg-hopp-tundra" src="assets/img/vagg-tundra.jpg" />
+      <img class="vl" id="vagg-hopp-stad" src="assets/img/vagg-stad.jpg" />
+      <div class="rod" id="vagg-hopp-rod"></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#vagg-hopp-vw", {opacity:0, scale:1.0}, {opacity:1, duration:.35, ease:"power1.out"}, 0);
+    tl.fromTo("#vagg-hopp-vw", {scale:1.0}, {scale:1.05, duration:6.65, ease:"none", immediateRender:false}, 0);
+    tl.fromTo("#vagg-hopp-aker", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 1.0);
+    tl.to("#vagg-hopp-aker", {opacity:0, duration:.08}, 1.53);
+    tl.fromTo("#vagg-hopp-stad", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 1.55);
+    tl.to("#vagg-hopp-stad", {opacity:0, duration:.08}, 2.036);
+    tl.fromTo("#vagg-hopp-skog", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 2.056);
+    tl.to("#vagg-hopp-skog", {opacity:0, duration:.08}, 2.502);
+    tl.fromTo("#vagg-hopp-tundra", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 2.522);
+    tl.to("#vagg-hopp-tundra", {opacity:0, duration:.08}, 2.93);
+    tl.fromTo("#vagg-hopp-stad", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 2.95);
+    tl.to("#vagg-hopp-stad", {opacity:0, duration:.08}, 3.324);
+    tl.fromTo("#vagg-hopp-aker", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 3.344);
+    tl.to("#vagg-hopp-aker", {opacity:0, duration:.08}, 3.686);
+    tl.fromTo("#vagg-hopp-skog", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 3.706);
+    tl.to("#vagg-hopp-skog", {opacity:0, duration:.08}, 4.02);
+    tl.fromTo("#vagg-hopp-stad", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 4.04);
+    tl.to("#vagg-hopp-stad", {opacity:0, duration:.08}, 4.327);
+    tl.fromTo("#vagg-hopp-tundra", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 4.347);
+    tl.to("#vagg-hopp-tundra", {opacity:0, duration:.08}, 4.609);
+    tl.fromTo("#vagg-hopp-skog", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 4.629);
+    tl.to("#vagg-hopp-skog", {opacity:0, duration:.08}, 4.869);
+    tl.fromTo("#vagg-hopp-aker", {opacity:0}, {opacity:1, duration:.06, immediateRender:false}, 4.889);
+    tl.to("#vagg-hopp-aker", {opacity:0, duration:.08}, 5.107);
+    tl.to("#vagg-hopp .vl", {opacity:1, duration:.5, ease:"power2.out"}, 5.227);
+    window.__timelines["vagg-hopp"] = tl;
+  </script>
+</template>

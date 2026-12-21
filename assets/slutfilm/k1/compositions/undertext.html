@@ -1,0 +1,22 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #undertext { position: absolute; inset: 0; overflow: hidden; }
+    .ut { position:absolute; left:0; right:0; bottom:64px; text-align:center; }
+    .ut span { display:inline-block; padding:8px 26px 10px; background:rgba(18,16,9,.82); color:#F2ECDD; font-family:"Oxanium"; font-weight:600; font-size:50px; line-height:1.2; }
+  </style>
+  <div id="undertext" data-composition-id="undertext" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div id="ut-f1" class="clip ut" data-start="0.5" data-duration="3.07"><span>Invånarna kastade ut politikerna.</span></div>
+    <div id="ut-f2" class="clip ut" data-start="3.5" data-duration="5.55"><span>De släppte in fyra företag. De skulle få fart på ön.</span></div>
+    <div id="ut-f3" class="clip ut" data-start="8.92" data-duration="5.49"><span>Det krävde bara en sak: att ni arbetade tillsammans.</span></div>
+    <div id="ut-f4" class="clip ut" data-start="14.36" data-duration="2.73"><span>Men när det kom till kritan…</span></div>
+    <div id="ut-f5" class="clip ut" data-start="16.96" data-duration="3.55"><span>…tänkte varje företag bara på sig självt.</span></div>
+    <div id="ut-f6" class="clip ut" data-start="20.52" data-duration="7.55"><span>Ni glömde dem som allt handlade om. Det var deras välstånd som skulle växa.</span></div>
+    <div id="ut-f7" class="clip ut" data-start="28.16" data-duration="4.43"><span>Invånarna har kastat ut makthavare förut.</span></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    window.__timelines["undertext"] = tl;
+  </script>
+</template>

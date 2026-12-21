@@ -1,5 +1,7 @@
 # Ombalansering av Eco Loco (Mellan) — förslag
 
+> **OBS (2026-12-16): historiskt analys-/förslagsunderlag.** Siffrorna gällde när dokumentet skrevs (standardbyggnad −3, kriser −4/−8, Uppror −3, Miljölyft +15, gamla prestationsvillkor). Senare balansändringar är gjorda och gäller nu: se `design/handelser-spec.html`, `design/BALANS.md` och `design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md`. Texten nedan är oförändrad.
+
 *Arbetsfil. Inte beslutad, inte committad. Grundad i `spec/engine.js` (motorn = sanning), validerad med
 Monte Carlo (N=4000/scenario) och korskontrollerad mot riktiga speltest-utvärderingar (se §6) och det
 ursprungliga balansunderlaget. Allt nedan är **parameter-/sifferjusteringar** + EN liten

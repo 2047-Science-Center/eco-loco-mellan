@@ -163,7 +163,7 @@ async function makeOnline() {
     selectCard: t => net.selectCard(t),
     trade: (to, give, gc, get, gc2) => net.trade(to, give, gc, get, gc2),
     openProposal: t => net.openProposal(t),
-    politicsSkip: () => net.politicsSkip(),
+    markeraForslag: t => net.markeraForslag(t),
     vote: y => net.vote(y),
     klar: () => net.klar(),
     awardsKlara: () => net.awardsKlara(),
@@ -198,11 +198,11 @@ function makeProxy() {
   const FWD = ['start', 'roundStart', 'build', 'trade', 'proposalOpened', 'proposalResolved',
                'dilemmaOpened', 'dilemmaResolved',
                'income', 'ohalsa', 'award', 'awardCeremony', 'awardStep', 'awardDone',
-               'event', 'eventClosed', 'reloadClients', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
+               'event', 'eventClosed', 'reloadClients', 'companyEvent', 'sistaChansen', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd', 'timer', 'resolveStart',
                'lobby', 'klarUpdate', 'claimAck', 'voteUpdate', 'tradeIncoming', 'tradeUtanRad', 'tradeStang', 'tradeInfo', 'tradeKomponerar', 'notis',
                'botTakeover', 'disconnected', 'reconnected', 'paused',
-               'politicsStart', 'politicsDone', 'politicsTimer',
-               'trailer', 'trailerDone',
+               'politicsStart', 'politicsDone', 'politicsTimer', 'oradUtanForslag', 'oradNekad', 'oradBetalning', 'oradLage',
+               'trailer', 'trailerDone', 'slutfilm', 'slutfilmDone',
                'startWindow', 'startGo', 'startWindowCancel', 'tilllobby',
                'slutdelStart', 'slutdelQuestion', 'slutdelReveal', 'slutdelDist', 'slutdelDone', 'kroning', 'finalOrad'];
   return {
@@ -224,7 +224,7 @@ function makeProxy() {
     selectCard: (...a) => cur.selectCard(...a),
     trade: (...a) => cur.trade(...a),
     openProposal: (...a) => cur.openProposal(...a),
-    politicsSkip: (...a) => cur.politicsSkip?.(...a),
+    markeraForslag: (...a) => cur.markeraForslag?.(...a),
     vote: (...a) => cur.vote(...a),
     klar: (...a) => cur.klar(...a),
     awardsKlara: (...a) => cur.awardsKlara?.(...a),
@@ -559,14 +559,12 @@ game.on('event', p => run(async () => {
 //   on:true  → fyll #ov-event med kris-innehållet (röd .warn-ram) + visa kortet + tänd .krisglow.
 //              Kortet stängs som andra event (tryck/timeout) MEN glöden ligger kvar tills on:false.
 //   on:false → släck .krisglow (krisen löst).
-let krisVisad = false;   // stora rutan visas EN gång per parti (Klara 2026-12-16). Faller ön i kris igen: röd glöd, riggens larm och en liten rad.
-game.on('start', () => { krisVisad = false; });
-game.on('crisis', p => run(async () => {
+//   Kortet visas bara partiets FÖRSTA kris (Klara 2026-12-16); blir det kris igen tänds bara glöden (+ riggens larm).
+game.on('crisis', p => { const igen = (E()?.getState()?.krisAntal || 1) > 1; run(async () => {
   if (p.on) {
     $('krisglow').classList.add('on');
     renderMe(); renderTeams(); renderRegs();
-    if (krisVisad) { toast(`${ico('varning', 16)} Ön är i kris igen`, true); return; }
-    krisVisad = true;
+    if (igen) return;
     const reset = E().cfg.krisReset ?? 35;
     $('event-img').src = 'assets/kris.png';
     $('event-rubrik').textContent = 'Ön står inför kollaps';
@@ -592,14 +590,15 @@ game.on('crisis', p => run(async () => {
     $('krisglow').classList.remove('on');
     toast(`${ico('ja', 16)} Krisen avvärjd — ön andas ut`);
   }
-}));
+}); });
 
 // Företagshändelse (companyEvent): miljökriser (warn) + prestationshändelser (belöning). Visas i
 // Händelse-popupen ligger kvar UPP TILL 15 s, men ett klick (efter 3 s klicklås, längre om bilden inte laddats) stänger den — och via
 // eventDismiss→servern→eventClosed stängs ALLA skärmar samtidigt + spelet resumas. 15,5 s failsafe.
 let _evCloseResolve = null, _evFailsafe = null;
 let _omstartNr = 0;   // räknas upp vid omstart → en händelse från det gamla partiet visas aldrig i lobbyn eller nästa parti
-game.on('eventClosed', () => { if (_evCloseResolve) _evCloseResolve(); });
+let _evStangda = 0;   // hur många gånger servern stängt händelserutan → en skärm som ligger efter visar inte en ruta som redan är stängd för alla
+game.on('eventClosed', () => { _evStangda++; if (_evCloseResolve) _evCloseResolve(); });
 // Spelledaren tryckte "ladda om alla skärmar" (t.ex. efter variant-byte) → hård omladdning.
 game.on('reloadClients', () => { try { location.reload(); } catch {} });
 function waitEventClose(el) {
@@ -611,9 +610,9 @@ function waitEventClose(el) {
     const img = el.querySelector('img');
     const bildKlar = () => !img || !img.getAttribute('src') || (img.complete && img.naturalWidth > 0);
     const t0 = Date.now();
-    const lasUpp = () => { locked = false; el.classList.remove('clicklock'); el.classList.add('kan-klicka'); };
+    const lasUpp = () => { locked = false; el.classList.remove('clicklock'); };
     let lockT = setTimeout(function koll() { if (bildKlar() || Date.now() - t0 >= 6000) lasUpp(); else lockT = setTimeout(koll, 250); }, 3000);
-    const finish = () => { el.classList.remove('kan-klicka'); clearTimeout(lockT); clearTimeout(_evFailsafe); el.removeEventListener('pointerdown', onDown); _evCloseResolve = null; res(); };
+    const finish = () => { clearTimeout(lockT); clearTimeout(_evFailsafe); el.removeEventListener('pointerdown', onDown); _evCloseResolve = null; res(); };
     const onDown = () => { if (!locked) { game.eventDismiss?.(); finish(); } };   // klick → be servern lösa + stäng
     el.addEventListener('pointerdown', onDown);
     _evCloseResolve = finish;                 // 'eventClosed' från servern (annan skärm klickade / 15 s) → stäng
@@ -621,10 +620,11 @@ function waitEventClose(el) {
   });
 }
 // #ov-event (samma kort som vanliga händelser). warn styr röd/neutral ram.
-game.on('companyEvent', p => run(async () => {
+game.on('companyEvent', p => { const stangda = _evStangda; run(async () => {
   const nr = _omstartNr;
+  if (stangda !== _evStangda) { renderMe(); renderTeams(); renderRegs(); return; }   // redan stängd medan skärmen visade annat
   await vantaPaRiggCue();   // riggens ljud + ljus går först (3 s), sedan poppar rutan upp — samma upplägg som spelledarens beslut (Klara 2026-12-16)
-  if (nr !== _omstartNr) return;
+  if (nr !== _omstartNr || stangda !== _evStangda) return;
   renderMe(); renderTeams(); renderRegs();
   // Bild per händelse-id (assets/event_<id>.png). Saknas den → generisk storm/gronafonden.
   const evFallback = p.warn ? 'assets/event_storm.png' : 'assets/event_naturenblomstrar.png';
@@ -645,7 +645,19 @@ game.on('companyEvent', p => run(async () => {
   await waitEventClose($('ov-event'));   // upp till 15 s / klick / eventClosed (synkat över alla skärmar)
   $('ov-event').classList.remove('open', 'clicklock');
   await delay(150);
+}); });
+
+// SISTA CHANSEN (Klara 2026-12-16): ön står på 0 men året är inte slut. Servern skickar den efter händelserutan, en gång per år.
+game.on('sistaChansen', () => run(async () => {
+  const nr = _omstartNr, ov = $('ov-noll');
+  ov.classList.add('open');
+  await delay(300);
+  if (nr !== _omstartNr) return;
+  await waitEventClose(ov);
+  ov.classList.remove('open', 'clicklock');
+  await delay(150);
 }));
+game.on('resolveStart', () => $('ohsista').classList.remove('on'));
 
 // Award-popup: tryck går vidare; auto-fortsätter efter 8 s så självspelande läge aldrig fastnar.
 // Paus fryser auto-nedräkningen (uiPaused) → skärmens prisutdelning håller i takt med riggen.
@@ -661,14 +673,14 @@ function clickOrTimeout(el, ms, lockMs = 0, ignorePause = false) {
     let locked = lockMs > 0;
     const step = 100;
     let t = setTimeout(tick, step);
-    const lockT = locked ? setTimeout(() => { locked = false; el.classList.remove('clicklock'); el.classList.add('kan-klicka'); }, lockMs) : null;
-    el.classList.add(locked ? 'clicklock' : 'kan-klicka');
+    const lockT = locked ? setTimeout(() => { locked = false; el.classList.remove('clicklock'); }, lockMs) : null;
+    if (locked) el.classList.add('clicklock');
     function tick() {
       if (ignorePause || !uiPaused) remaining -= step;
       if (remaining <= 0) done(); else t = setTimeout(tick, step);
     }
     function onDown() { if (!locked) done(); }
-    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock', 'kan-klicka'); el.removeEventListener('pointerdown', onDown); _vantarPopup.delete(done); res(); }
+    function done() { clearTimeout(t); clearTimeout(lockT); el.classList.remove('clicklock'); el.removeEventListener('pointerdown', onDown); _vantarPopup.delete(done); res(); }
     _vantarPopup.add(done);
     el.addEventListener('pointerdown', onDown);
   });
@@ -923,14 +935,16 @@ game.on('gameEnd', p => run(async () => {
 }));
 
 // ── KRÖNINGSCEREMONIN (spec/kroning.js + src/kroning.js) — ersätter slutskärmen i Mellan och Flash ──
-function startaKroning(data, forbi = 0) {
+function startaKroning(data, forbi = 0, filmPaus = 0) {
   // Allt annat stängs: ceremonin börjar i det släckta kontrollrummet.
   ['ov-award', 'ov-power', 'ov-choose', 'ov-vote', 'ov-dilemma', 'ov-result', 'ov-year', 'ov-event', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-bot', 'ov-slut']
     .forEach(id => $(id)?.classList.remove('open'));
   pendingSlut = null; clearTimeout(slutFailsafe); slutFailsafe = null;
   const gmNu = !!E()?.getState()?.gmMode;          // spelledarläge: spelledaren leder avslutningen (ingen knapp)
   visaKroning(data, {
-    forbi,
+    forbi, filmPaus,                                 // filmPaus > 0 → borgmästardelen är framskjuten, slutfilmen spelas mitt i
+    rost: (id) => introRost(id),                     // Centralmaktens kröningsröster (båda varianter): "X år har gått", kröning/ingen
+    variant: realGame?.net?.variant?.selected,       // väljer ar_gatt_mellan/flash
     knapp: gmNu ? null : 'SPELA IGEN',
     onKort: () => { oradAktivt = false; rivRummet(); },
     // Online: slutrutan står kvar tills servern startat partiet ('start' stänger den på ALLA skärmar). Uteblir svaret
@@ -938,7 +952,7 @@ function startaKroning(data, forbi = 0) {
     onKnapp: () => { if (!ONLINE) stangKroning(); $('btn-again').click(); },
   });
 }
-game.on('kroning', p => run(async () => startaKroning(p.data, p.forbi || 0)));
+game.on('kroning', p => run(async () => startaKroning(p.data, p.forbi || 0, p.filmPaus || 0)));
 game.on('finalOrad', () => run(async () => { forladdaKroning(); }));
 
 game.on('proposalOpened', p => run(async () => {
@@ -995,18 +1009,72 @@ game.on('proposalResolved', p => run(async () => {
   renderVoteState();
   $('vote-btns').style.display = 'none';
   await delay(900);
+  await visaOradResultat(p, 4200);
+}));
+// Resultatrutan för ett politiskt förslag: GICK IGENOM / FÖLL, eller misslyckat när fyra röstat JA på något som kräver exakt tre.
+async function visaOradResultat(p, ms) {
   const def = propDefs().find(d => d.type === p.type);
   const teams = E().getState().teams;
   const ic = ICON_IDS.includes(p.type) ? ico(p.type, 120) : (def?.pic || '');
+  const ex = EXAKT_TRE[p.type];
+  const rubrik = p.passed ? 'GICK IGENOM' : p.misslyckat && ex ? ex[0] : 'FÖLL';
+  const orsak = p.passed ? '' : p.misslyckat && ex ? `Alla fyra röstade JA. ${ex[1]} kräver exakt tre.` : ex ? `${ex[1]} kräver exakt tre JA.` : 'Det krävs minst tre JA.';
+  $('ov-result').dataset.forslag = p.type;
   $('ov-result').innerHTML = `<div class="rp ${p.passed ? 'ok' : 'no'}"><div class="rtop"><span class="ri">${ic}</span>`
-    + `<div class="rm"><div class="rl">${def?.rubrik || p.event?.rubrik || 'Förslag'}</div><div class="rs">${ico(p.passed ? 'ja' : 'nej', 64)} ${p.passed ? 'GICK IGENOM' : 'FÖLL'}</div></div>`
+    + `<div class="rm"><div class="rl">${def?.rubrik || p.event?.rubrik || 'Förslag'}</div><div class="rs${p.misslyckat ? ' lang' : ''}">${p.misslyckat ? '' : ico(p.passed ? 'ja' : 'nej', 64)} ${rubrik}</div>${orsak ? `<div class="rorsak">${orsak}</div>` : ''}</div>`
     + `<div class="rn">${p.yesCount}<span>/ ${teams.length}</span></div></div>`
     + `<div class="rv">${teams.map((t, i) => { const ja = p.votes?.[t.id] === true; return `<span class="vtm" style="animation-delay:${(1 + i * .18).toFixed(2)}s"><i class="c ${ja ? 'ja' : 'nej'}">${ico(ja ? 'ja' : 'nej', 52)}</i><em>${t.namn}${t.id === game.me ? ' (du)' : ''}</em></span>`; }).join('')}</div></div>`;
   $('ov-result').classList.remove('gm'); $('ov-result').classList.add('open');   // politik = alltid i kontrollrummet
   $('ov-vote').classList.remove('open'); voteOpenFor = null; renderMe(); renderTeams(); renderRegs();
-  await delay(4200);
+  visaMinBetalning();
+  await delay(ms);
+  $('ov-result').classList.remove('open'); $('ov-result').innerHTML = ''; minBetalning = null;
+}
+// EGEN BETALNING: servern skickar den bara till det berörda företagets skärm, strax före resultatet (eller efter vid omladdning).
+let minBetalning = null;
+game.on('oradBetalning', p => { minBetalning = p; visaMinBetalning(); });
+function visaMinBetalning() {
+  const ov = $('ov-result'), rp = ov.querySelector('.rp'), b = minBetalning;
+  if (!b || !rp || !ov.classList.contains('open') || ov.dataset.forslag !== b.type || rp.querySelector('.rpriv')) return;
+  const belopp = (r, tecken, cls) => ['pengar', 'material'].filter(c => r[c] > 0).map(c => `<b class="${cls}">${tecken}${r[c]}</b>${ico(c, 34)}`).join('');
+  const ut = belopp(b.betalt, '−', 'down'), inn = belopp(b.fatt, '+', 'up');
+  const text = b.saknades === 'allt' ? (ut ? 'Resurserna räcker inte. Ni betalar allt ni har.' : 'Ni har inget att betala med.')
+    : b.saknades === 'pengar' ? 'Pengarna räcker inte. Resterande kostnad täcks med material.'
+    : b.saknades === 'material' ? 'Materialet räcker inte. Resterande kostnad täcks med pengar.' : 'Ert företag';
+  rp.insertAdjacentHTML('beforeend', `<div class="rpriv">${logoSVG(game.me, 72)}<div class="t">${text}</div><div class="s">${ut ? `<div>Ni betalar ${ut}</div>` : ''}${inn ? `<div>Ni får ${inn}</div>` : ''}</div></div>`);
+}
+// INGET FÖRSLAG I TID: samma meddelande på alla skärmar, ingen omröstning. Texten kommer från servern.
+game.on('oradUtanForslag', p => run(() => visaUtanForslag(p, 4800)));
+async function visaUtanForslag(p, ms) {
+  lagtForslag = true; $('btn-choose-ok').disabled = true;
+  $('ov-choose').classList.remove('open');
+  audio.play('proposal_fail');
+  $('ov-result').dataset.forslag = '';
+  $('ov-result').innerHTML = `<div class="rp none"><div class="rtop"><span class="ri">${ico('orad', 120)}</span><div class="rm"><div class="rs lang">${p.rubrik}</div><div class="rorsak">${p.text.replace(' Ö-rådet', '<br>Ö-rådet')}</div></div></div></div>`;
+  $('ov-result').classList.remove('gm'); $('ov-result').classList.add('open');
+  await delay(ms);
   $('ov-result').classList.remove('open'); $('ov-result').innerHTML = '';
-}));
+}
+// Servern sa nej till ett tryck. Bara paus och ogiltigt val går att försöka igen; annars är rådet redan på nästa steg.
+game.on('oradNekad', p => {
+  if (p.orsak !== 'paus' && p.orsak !== 'ogiltigt') return;
+  if (p.vad === 'forslag') { lagtForslag = false; markeraKort(valtForslag); }
+  else if (p.vad === 'rost' && voteOpenFor && !harRostat(E().getState()?.proposal || {})) $('vote-btns').style.display = 'flex';
+});
+// OMLADDAD / ÅTERANSLUTEN mitt i rådet: visa steget som rummet är på, med serverns tid (timern ägs av servern).
+game.on('oradLage', p => {
+  const visaTid = () => { for (const id of ['choose-timer', 'vote-timer']) if (!$(id).textContent) { $(id).textContent = `⏱ ${p.left}s`; $(id).classList.toggle('hot', p.left <= 10); } };
+  $('choose-timer').textContent = $('vote-timer').textContent = ''; visaTid();
+  run(async () => {
+    const S = E().getState(); if (!S) return;
+    oradAktivt = true; $('ov-power').classList.remove('open'); $('ov-power').innerHTML = '';
+    $('roundnum').textContent = p.nr; if (!p.sista) cerNastaRunda = S.round;   // rådet hör till året som varit; ÅR N-bannern kommer efter rådet
+    if (p.stage === 'propose') { if (!S.proposal || S.proposal.resolved) openPolitikval(p.power, p.markerat); }
+    else if (p.stage === 'vote') { $('ov-choose').classList.remove('open'); if (S.proposal && !S.proposal.resolved) openVoteModal(S.proposal); }
+    else if (p.stage === 'done' && p.resultat) { $('ov-choose').classList.remove('open'); $('ov-vote').classList.remove('open'); voteOpenFor = null; await visaOradResultat(p.resultat, 2500); }
+    else if (p.stage === 'timeout' && p.utanForslag) await visaUtanForslag(p.utanForslag, 2500);
+  });
+});
 
 // DILEMMA (Flash Ö-råd): auto-presenterat → A/B-röstning → resultat. politicsDone stänger + stegar året.
 game.on('dilemmaOpened', p => run(async () => {
@@ -1141,6 +1209,7 @@ function updateOh({ value, mode, delta }) {
   const d = $('ohdelta');
   d.textContent = delta === 0 ? '—' : (delta > 0 ? `▲ ${delta}` : `▼ ${-delta}`);
   d.className = 'ohdelta' + (delta > 0 ? ' pos' : delta < 0 ? ' neg' : '');
+  $('ohsista').classList.toggle('on', value <= 0 && !resolving && !tutRunning && !E()?.getState()?.over);   // raden "Sista chansen: bygg grönt"
   $('ohmode').innerHTML = moodIco(mode, 44);   // bara emoji/ikon (ordet borttaget) — större
   map.setOhalsaMode(mode);
   // Ambiens flyttad till centralhögtalaren (rigg/hjärna) — skärmen är tyst mellan interaktioner.
@@ -1571,26 +1640,32 @@ function openTradeIncoming(m) {
 // — inget förslag har särskild status. Ordnade per kategori (future/cooperation/polluter/sector).
 function propDefs() {
   const c = E().cfg, bov = E().worstPolluter(), rik = E().richest(), gron = E()._greenest();
+  // tx = väljarens korta mening: all information, plus i grönt och minus i rött. Omröstningen visar rader (propKons).
+  const pg = n => `<span class="nb">${n} ${ico('pengar', 26)}</span>`, mt = n => `<span class="nb">${n} ${ico('material', 26)}</span>`;
+  const oh = n => `<span class="nb">Öns hälsa <b class="${n > 0 ? 'up' : 'down'}">${n > 0 ? '+' : '−'}${Math.abs(n)}</b></span>`;
+  const egen = n => `<span class="nb">${n} ${ico('pengar', 26)}/${ico('material', 26)}</span>`;   // lagets egen huvudråvara; JA-knappen visar vilken
+  const min = E().team(game.me)?.sektor || 'pengar';   // vår egen huvudråvara, på JA-knappen
+  const EXAKT = 'Exakt tre JA krävs, annars händer inget.';
   return [
     // ── FRAMTIDA (future) ──
-    { type: 'forbud', pic: ico('forbud', 64), rubrik: 'Förbjud smutsig', tx: `Nästa år kan <b>ingen</b> bygga det smutsiga kortet.`, ja: 'JA — förbjud smutsig' },
-    { type: 'naturreservat', pic: ico('naturreservat', 64), rubrik: 'Naturreservat', tx: `Ön <b>+${c.naturreservatOh}</b> — men <b>ingen</b> får<br>bygga nästa år.`, ja: 'JA — pausa för naturen' },
+    { type: 'forbud', pic: ico('forbud', 64), rubrik: 'Förbjud smutsig', tx: `Ingen får bygga smutsigt nästa år.`, ja: 'JA — förbjud smutsig' },
+    { type: 'naturreservat', pic: ico('naturreservat', 64), rubrik: 'Naturreservat', tx: `Ingen får bygga nästa år.<br>${oh(c.naturreservatOh)}`, ja: 'JA — pausa för naturen' },
     // ── SAMARBETE (cooperation) ──
-    { type: 'gron', pic: ico('gron', 64), rubrik: 'Grön satsning', tx: `Alla som röstar JA betalar ${c.gronCost} ${ico('pengar', 14)}.<br>Öns hälsa går <b>upp +${c.gronGain}</b>.`, ja: `JA — jag betalar ${c.gronCost} ${ico('pengar', 14)}` },
-    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', tx: `Alla som röstar JA betalar ${c.krispaketCost} ${ico('pengar', 14)} (eller allt man har).<br>Går det igenom lyfts öns hälsa <b>+${c.krispaketGain}</b>.`, ja: `JA — jag betalar ${c.krispaketCost} ${ico('pengar', 14)}` },
-    { type: 'marknadsavtal', pic: ico('marknadsavtal', 64), rubrik: 'Marknadsavtal', tx: `Bonus <b>+${c.marknadsavtalBonus} ${ico('pengar', 14)} till alla</b> — men <b>bara om exakt 3 av 4</b> röstar JA.<br>En måste avstå.`, ja: 'JA — jag är med' },
-    { type: 'gronstod', pic: ico('gronstod', 64), rubrik: 'Riktat grönt stöd', tx: `Alla som röstar JA betalar ${c.gronCost} ${ico('pengar', 14)} → hela potten<br>går till grönaste laget (<b>${gron.namn}</b>).`, ja: `JA — jag skänker ${c.gronCost} ${ico('pengar', 14)}` },
-    { type: 'allians', pic: ico('allians', 64), rubrik: 'Allians', tx: `Varje <b>JA-lag</b> får +${c.alliansBonus} ${ico('pengar', 14)},<br>varje <b>NEJ-lag</b> betalar ${c.alliansBoter} ${ico('pengar', 14)}.`, ja: `JA — gå med` },
+    { type: 'gron', pic: ico('gron', 64), rubrik: 'Grön satsning', tx: `Alla som röstar JA betalar ${egen(c.gronCost)}.<br>${oh(c.gronGain)}`, ja: `JA — jag betalar ${c.gronCost} ${ico(min, 26)}` },
+    { type: 'krispaket', pic: ico('krispaket', 64), rubrik: 'Krispaket', tx: `Alla som röstar JA betalar ${egen(c.krispaketCost)}.<br>${oh(c.krispaketGain)}`, ja: `JA — jag betalar ${c.krispaketCost} ${ico(min, 26)}` },
+    { type: 'marknadsavtal', pic: ico('marknadsavtal', 64), rubrik: 'Marknadsavtal', tx: `Alla företag får ${pg(c.marknadsavtalBonus)}. ${oh(c.marknadsavtalOh)}<br>${EXAKT}`, ja: 'JA — jag är med' },
+    { type: 'gronstod', pic: ico('gronstod', 64), rubrik: 'Riktat grönt stöd', tx: `JA-lagen betalar ${pg(c.gronCost)} var till grönaste laget (${gron.namn}).<br>${oh(c.gronstodOh)}`, ja: `JA — jag skänker ${c.gronCost} ${ico('pengar', 14)}` },
+    { type: 'allians', pic: ico('allians', 64), rubrik: 'Allians', tx: `JA-lagen får ${pg(c.alliansBonus)} var, NEJ-laget betalar ${pg(c.alliansBoter)}.<br>${EXAKT}`, ja: `JA — gå med` },
     // ── BOVEN (polluter) ──
-    { type: 'skatt', pic: ico('skatt', 64), rubrik: 'Miljöskatt', tx: `Värsta boven (<b>${bov.namn}</b>) betalar ${c.taxAmount} ${ico('pengar', 14)}<br>som delas mellan de andra lagen.`, ja: 'JA — beskatta boven' },
-    { type: 'utslappshandel', pic: ico('utslappshandel', 64), rubrik: 'Utsläppshandel', tx: `Värsta boven betalar ${c.utslappAmount} ${ico('pengar', 14)} till<br>grönaste laget — ön ${c.utslappOh}.`, ja: 'JA' },
-    { type: 'solidaritet', pic: ico('solidaritet', 64), rubrik: 'Solidaritetsskatt', tx: `Rikaste laget (<b>${rik.namn}</b>) betalar ${c.solidaritetPengar} ${ico('pengar', 14)} + ${c.solidaritetMaterial} ${ico('material', 14)}<br>som delas mellan de tre andra.`, ja: 'JA — beskatta rikaste' },
-    { type: 'grannskatt', pic: ico('grannskatt', 64), rubrik: 'Grannskatt', tx: `De <b>två rikaste</b> betalar ${c.grannskattAmount} ${ico('pengar', 14)} var →<br>delas på de två fattigaste.`, ja: 'JA — ta från de rika' },
+    { type: 'skatt', pic: ico('skatt', 64), rubrik: 'Miljöskatt', tx: `Värsta boven (${bov.namn}) betalar ${pg(c.taxAmount)},<br>som delas mellan de andra lagen.`, ja: 'JA — beskatta boven' },
+    { type: 'utslappshandel', pic: ico('utslappshandel', 64), rubrik: 'Utsläppshandel', tx: `Boven (${bov.namn}) betalar ${pg(c.utslappAmount)} till grönaste laget (${gron.namn}).<br>${oh(c.utslappOh)}`, ja: 'JA' },
+    { type: 'solidaritet', pic: ico('solidaritet', 64), rubrik: 'Solidaritetsskatt', tx: `Rikaste laget (${rik.namn}) betalar ${pg(c.solidaritetPengar)} och ${mt(c.solidaritetMaterial)},<br>som delas mellan de andra lagen.`, ja: 'JA — beskatta rikaste' },
+    { type: 'grannskatt', pic: ico('grannskatt', 64), rubrik: 'Grannskatt', tx: `De två rikaste betalar ${pg(c.grannskattAmount)} var<br>till de två fattigaste.`, ja: 'JA — ta från de rika' },
     // ── SEKTORKONFLIKT (sector) ──
-    { type: 'sektorskatt', pic: ico('sektorskatt', 64), rubrik: 'Industriskatt', tx: `<b>Räven + Örnen</b> betalar ${c.sektorskattAmount} ${ico('pengar', 14)} var<br>som delas mellan Oxen + Björnen.`, ja: 'JA — beskatta industrin' },
-    { type: 'naturbruksskatt', pic: ico('naturbruksskatt', 64), rubrik: 'Naturbruksskatt', tx: `<b>Oxen + Björnen</b> betalar ${c.naturbruksskattAmount} ${ico('pengar', 14)} var<br>som delas mellan Räven + Örnen.`, ja: 'JA — beskatta naturbruket' },
-    { type: 'kustvakt', pic: ico('kustvakt', 64), rubrik: 'Kustvakt', tx: `<b>Räven + Örnen</b> betalar ${c.kustvaktAmount} ${ico('pengar', 14)} var<br>för stormskydd → ön +${c.kustvaktOh}.`, ja: 'JA — skydda kusten' },
-    { type: 'skogsvard', pic: ico('skogsvard', 64), rubrik: 'Skogsvård', tx: `<b>Oxen + Björnen</b> betalar ${c.skogsvardAmount} ${ico('pengar', 14)} var<br>för att återställa skadad skog och mark → ön +${c.skogsvardOh}.`, ja: 'JA — återställ naturen' },
+    { type: 'sektorskatt', pic: ico('sektorskatt', 64), rubrik: 'Industriskatt', tx: `Räven och Örnen betalar ${pg(c.sektorskattAmount)} var<br>till Oxen och Björnen.`, ja: 'JA — beskatta industrin' },
+    { type: 'naturbruksskatt', pic: ico('naturbruksskatt', 64), rubrik: 'Naturbruksskatt', tx: `Oxen och Björnen betalar ${mt(c.naturbruksskattAmount)} var<br>till Räven och Örnen.`, ja: 'JA — beskatta naturbruket' },
+    { type: 'kustvakt', pic: ico('kustvakt', 64), rubrik: 'Kustvakt', tx: `Räven och Örnen betalar ${pg(c.kustvaktAmount)} var för stormskydd.<br>${oh(c.kustvaktOh)}`, ja: 'JA — skydda kusten' },
+    { type: 'skogsvard', pic: ico('skogsvard', 64), rubrik: 'Skogsvård', tx: `Oxen och Björnen betalar ${mt(c.skogsvardAmount)} var för att vårda skogen.<br>${oh(c.skogsvardOh)}`, ja: 'JA — återställ naturen' },
   ];
 }
 // Rundans valbara förslag — ALLTID ur server-auktoritativ spelstatus (S.proposalChoices), aldrig
@@ -1602,25 +1677,22 @@ function visibleProps() {
 }
 // POLITIK-knappen borttagen (händelseloggen ersatte den). Spelarna lägger inte längre egna förslag
 // via UI:t; bot-/server-lagda förslag visas fortfarande som omröstning (ov-vote) och loggas.
-let valtForslag = null, lagtForslag = false, avstaT = null;
-function avstaArmad(pa) {   // INGET FÖRSLAG kräver två tryck
-  clearTimeout(avstaT); avstaT = pa ? setTimeout(() => avstaArmad(false), 4000) : null;
-  $('btn-choose-inget').textContent = pa ? 'SÄKER? TRYCK IGEN' : 'INGET FÖRSLAG';
+let valtForslag = null, lagtForslag = false;
+// Ordföranden markerar ett kort (kan byta fritt) och bekräftar med knappen. Inget skickas förrän knappen trycks.
+function markeraKort(type) {
+  valtForslag = type;
+  document.querySelectorAll('#proplist .propchoice').forEach(x => x.classList.toggle('vald', x.dataset.type === type));
+  $('btn-choose-ok').disabled = !valtForslag || lagtForslag;
 }
 $('btn-choose-ok').addEventListener('click', () => {
   if (!valtForslag || lagtForslag) return;
   audio.play('ui_tap'); lagtForslag = true; $('btn-choose-ok').disabled = true;
   game.openProposal(valtForslag);
 });
-$('btn-choose-inget').addEventListener('click', () => {
-  if (lagtForslag) return;
-  if (!avstaT) { audio.play('ui_tap'); avstaArmad(true); return; }
-  avstaArmad(false); audio.play('ui_close'); $('ov-choose').classList.remove('open'); game.politicsSkip?.();
-});
 
-// ═══════════ ÖRÅD-politik (klient): ordförande-ruta → förslagsväljare (5 förslag) → röstning ═══════════
+// ═══════════ ÖRÅD-politik (klient): ordförande-ruta → förslagsväljare (fyra förslag) → röstning ═══════════
 game.on('politicsStart', p => run(async () => {
-  oradAktivt = true;
+  oradAktivt = true; minBetalning = null;
   await showOrdforande(p.power);
   openPolitikval(p.power);
 }));
@@ -1689,27 +1761,24 @@ game.on('politicsDone', p => run(async () => {
   syncBotOverlay();
 }));
 
-// Förslagsväljaren i ÖRÅD: 5 förslag på ALLA skärmar. Ordföranden kan lägga; övriga ser bara (gråa).
-function openPolitikval(power) {
+// Förslagsväljaren i ÖRÅD: fyra förslag på ALLA skärmar. Ordföranden kan lägga; övriga ser bara (gråa).
+// markerat = kortet som var markerat före en omladdning (servern minns det).
+function openPolitikval(power, markerat = null) {
   const kanLagga = !!game.me && power === game.me;
   const farg = AREAS.find(a => a.id === power)?.farg || 'var(--gold)';
   $('choose-title').innerHTML = kanLagga ? `${ico('rosta', 24)} DU HAR ORDET — VÄLJ ETT FÖRSLAG` : `${ico('rosta', 24)} ${teamName(power).toUpperCase()} HAR ORDET`;
-  $('choose-sub').innerHTML = kanLagga ? 'Välj ett kort och tryck LÄGG FÖRSLAGET. Sedan röstar alla (3 av 4 JA avgör).' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
+  $('choose-sub').innerHTML = kanLagga ? 'Markera ett kort. Inget läggs fram förrän du trycker på knappen.' : `<b style="color:${farg}">${teamName(power)}</b> lägger ett beslut — ring och påverka!`;
   $('proplist').innerHTML = visibleProps().map(p => `<div class="propcard propchoice${kanLagga ? '' : ' readonly'}" data-type="${p.type}"${kanLagga ? '' : ' aria-disabled="true"'}>
       <div class="pic">${p.pic}</div>
-      <div class="tx"><b style="color:var(--text)">${p.rubrik}</b><br>${p.tx}</div>
+      <div class="tx"><div class="pt">${p.rubrik}</div>${p.tx}</div>
     </div>`).join('');
-  // Första trycket markerar, knappen LÄGG FÖRSLAGET skickar → ett felträffat tryck lägger aldrig ett beslut (Klara 2026-12-16).
-  valtForslag = null;
   if (kanLagga) document.querySelectorAll('#proplist .propchoice').forEach(el =>
     el.addEventListener('click', () => {
       if (lagtForslag) return;                                    // redan lagt
-      audio.play('ui_tap'); valtForslag = el.dataset.type; avstaArmad(false);
-      document.querySelectorAll('#proplist .propchoice').forEach(x => x.classList.toggle('vald', x === el));
-      $('btn-choose-ok').disabled = false;
+      audio.play('ui_tap'); markeraKort(el.dataset.type); game.markeraForslag(valtForslag);
     }));
-  lagtForslag = false; $('btn-choose-ok').disabled = true; avstaArmad(false);
-  $('btn-choose-ok').style.display = $('btn-choose-inget').style.display = kanLagga ? '' : 'none';   // bara ordföranden kan lägga eller avstå
+  lagtForslag = false; markeraKort(kanLagga ? markerat : null);
+  $('btn-choose-ok').style.display = kanLagga ? '' : 'none';   // bara ordföranden kan lägga fram
   $('choose-timer').classList.remove('hot');
   audio.play('ui_open');
   $('ov-choose').classList.add('open');
@@ -1722,30 +1791,35 @@ function propKons(type) {
   const sg = n => (n > 0 ? '+' : '−') + Math.abs(n);
   const num = (n, sym) => `<b class="${n > 0 ? 'up' : 'down'}">${sg(n)}</b><span class="sy">${ico(sym, 34)}</span>`;
   const pg = n => num(n, 'pengar'), mt = n => num(n, 'material');
+  const egen = n => num(n, 'pengar') + `<span class="who">eller</span><span class="sy">${ico('material', 34)}</span>`;   // varje lag betalar i det det själv producerar
   const W = t => `<span class="who">${t}</span>`;
   const R = (...x) => `<div class="r">${x.join('')}</div>`;
   const ARR = '<span class="arr">→</span>';
   const warn = t => `<span class="who">${ico('varning', 34)} ${t}</span>`;
   const oh = n => `<div class="r ke"><span class="isl">${ico('on', 44)}</span>${W('Öns hälsa')}${num(n, n > 0 ? 'tillvaxt' : 'industri')}</div>`;
+  const EXAKT = R(warn('Exakt tre JA krävs, annars händer inget'));
   switch (type) {
     case 'forbud': return R(warn('Ingen får bygga smutsigt nästa år'));
     case 'naturreservat': return R(warn('Ingen får bygga nästa år')) + oh(c.naturreservatOh);
-    case 'gron': return R(W('Alla som röstar JA'), pg(-c.gronCost)) + oh(c.gronGain);
-    case 'krispaket': return R(W('Alla som röstar JA'), pg(-c.krispaketCost)) + oh(c.krispaketGain);
-    case 'marknadsavtal': return R(W('Alla företag'), pg(c.marknadsavtalBonus), '<span class="sep">–</span>', '<span class="cond">bara om exakt 3 av 4 röstar JA</span>') + oh(c.marknadsavtalOh);
-    case 'gronstod': return R(W('Alla som röstar JA'), pg(-c.gronCost)) + R(ARR, W(`Grönaste laget (${gron.namn})`), W('får allt'));
-    case 'allians': return R(W('Varje JA-lag'), pg(c.alliansBonus)) + R(W('Varje NEJ-lag'), pg(-c.alliansBoter));
-    case 'skatt': return R(W(`Värsta boven (${bov.namn})`), pg(-c.taxAmount)) + R(ARR, W('De andra'), pg(Math.floor(c.taxAmount / 3)));
+    case 'gron': return R(W('Alla som röstar JA'), egen(-c.gronCost)) + oh(c.gronGain);
+    case 'krispaket': return R(W('Alla som röstar JA'), egen(-c.krispaketCost)) + oh(c.krispaketGain);
+    case 'marknadsavtal': return R(W('Alla företag'), pg(c.marknadsavtalBonus)) + oh(c.marknadsavtalOh) + EXAKT;
+    case 'gronstod': return R(W('Alla som röstar JA'), pg(-c.gronCost)) + R(ARR, W(`Grönaste laget (${gron.namn})`), W('får allt')) + oh(c.gronstodOh);
+    case 'allians': return R(W('Varje JA-lag'), pg(c.alliansBonus)) + R(W('NEJ-laget'), pg(-c.alliansBoter)) + EXAKT;
+    case 'skatt': return R(W(`Värsta boven (${bov.namn})`), pg(-c.taxAmount)) + R(ARR, W('De andra delar på'), pg(c.taxAmount));
     case 'utslappshandel': return R(W(`Värsta boven (${bov.namn})`), pg(-c.utslappAmount)) + R(ARR, W(`${gron.namn} (grönaste)`), pg(c.utslappAmount)) + oh(c.utslappOh);
-    case 'solidaritet': return R(W(`Rikaste (${rik.namn})`), pg(-c.solidaritetPengar), mt(-c.solidaritetMaterial)) + R(ARR, W('De andra'), pg(Math.floor(c.solidaritetPengar / 3)), mt(Math.floor(c.solidaritetMaterial / 3)));
-    case 'grannskatt': return R(W('De två rikaste'), pg(-c.grannskattAmount)) + R(ARR, W('De två fattigaste'), pg(c.grannskattAmount));
-    case 'sektorskatt': return R(W('Räven + Örnen'), pg(-c.sektorskattAmount)) + R(ARR, W('Oxen + Björnen'), pg(c.sektorskattAmount));
-    case 'naturbruksskatt': return R(W('Oxen + Björnen'), pg(-c.naturbruksskattAmount)) + R(ARR, W('Räven + Örnen'), pg(c.naturbruksskattAmount));
-    case 'kustvakt': return R(W('Räven + Örnen'), pg(-c.kustvaktAmount)) + oh(c.kustvaktOh);
-    case 'skogsvard': return R(W('Oxen + Björnen'), pg(-c.skogsvardAmount)) + oh(c.skogsvardOh);
+    case 'solidaritet': return R(W(`Rikaste (${rik.namn})`), pg(-c.solidaritetPengar), mt(-c.solidaritetMaterial)) + R(ARR, W('De andra delar på'), pg(c.solidaritetPengar), mt(c.solidaritetMaterial));
+    case 'grannskatt': return R(W('De två rikaste'), pg(-c.grannskattAmount), W('var')) + R(ARR, W('De två fattigaste'), pg(c.grannskattAmount), W('var'));
+    case 'sektorskatt': return R(W('Räven + Örnen'), pg(-c.sektorskattAmount), W('var')) + R(ARR, W('Oxen + Björnen'), pg(c.sektorskattAmount), W('var'));
+    case 'naturbruksskatt': return R(W('Oxen + Björnen'), mt(-c.naturbruksskattAmount), W('var')) + R(ARR, W('Räven + Örnen'), mt(c.naturbruksskattAmount), W('var'));
+    case 'kustvakt': return R(W('Räven + Örnen'), pg(-c.kustvaktAmount), W('var')) + oh(c.kustvaktOh);
+    case 'skogsvard': return R(W('Oxen + Björnen'), mt(-c.skogsvardAmount), W('var')) + oh(c.skogsvardOh);
   }
   return '';
 }
+const EXAKT_TRE = { marknadsavtal: ['AVTALET MISSLYCKADES', 'Avtalet'], allians: ['ALLIANSEN MISSLYCKADES', 'Alliansen'] };
+const kraverExaktTre = type => !!EXAKT_TRE[type];
+const harRostat = p => p.by === game.me || p.votes?.[game.me] !== undefined;
 function openVoteModal(p) {
   voteOpenFor = p;
   $('vote-btns').classList.remove('dilemma'); $('votestat').classList.remove('dilemma');   // ja/nej → grön/röd
@@ -1766,12 +1840,12 @@ function openVoteModal(p) {
     return;
   }
   const def = propDefs().find(d => d.type === p.type);
-  $('vote-sub').textContent = `${teamName(p.by)} föreslår — det krävs 3 av 4 JA`;
+  $('vote-sub').textContent = `${teamName(p.by)} föreslår — det krävs ${kraverExaktTre(def.type) ? 'exakt' : 'minst'} 3 JA av 4`;
   $('vote-pic').innerHTML = ICON_IDS.includes(def.type) ? ico(def.type, 150) : def.pic;   // stor ikon för förslaget
   $('vote-tx').innerHTML = `<div class="pt">${def.rubrik}</div><div class="kons">${propKons(def.type)}</div>`;
   $('ov-vote').classList.add('pk');
   $('btn-ja').innerHTML = def.ja;
-  $('vote-btns').style.display = p.by === game.me ? 'none' : 'flex';
+  $('vote-btns').style.display = harRostat(p) ? 'none' : 'flex';   // ordföranden har redan sitt JA; omladdad skärm får inte rösta igen
   renderVoteState();
   $('ov-vote').classList.add('open');
 }
@@ -2155,6 +2229,9 @@ function rebuildFromState(S) {
     if (S.proposal.kind === 'dilemma') {   // reconnect mitt i ett dilemma → bygg payload ur banken
       const d = dilemmaById(S.proposal.dilemmaId);
       if (d) openDilemmaModal({ id: d.id, rubrik: d.namn, text: d.text, alternativ: { A: { namn: d.alternativ.A.namn }, B: { namn: d.alternativ.B.namn } }, bild: d.bild || null });
+    } else if (S.proposal.type === 'event') {   // erbjudande (Sponsrat): samma ruta ovanpå ön som när det öppnades; statet bär bankens fältnamn → översätt som motorns proposalOpened
+      const ev = S.proposal.event || {};
+      openSponsratModal({ ...S.proposal, event: { ...ev, ja: ev.pengarTillJa, dzBild: ev.bild || null } });
     } else openVoteModal(S.proposal);
   }
   $('ov-start').classList.remove('open');
@@ -2258,12 +2335,13 @@ function oppnaNarrativ() {
 // 'trailerDone' — och senast efter dur (failsafe) så flödet (tutorial/spel) ALDRIG fastnar.
 // En äldre .mp4-src spelas fortfarande i <video> (bakåtkompatibelt).
 let trailerFailsafe = null, trailerRiv = null;
-// T3 (Klara 2026-12-14): introfilmen från bänkens EGEN disk. Bänken kör drift/mint/film-lokalt.py på 127.0.0.1:8767
-// (serverar repots assets/trailer-film/). Vid sidladdning jämförs bänkens spel-sv.html (pekar ut klippen via
-// innehållsavtryck) med serverns: identiska → filmen spelas lokalt, men klockan hämtas fortfarande från servern
-// (?tid=) så alla skärmar är i synk. Allt annat (ingen lokal server, annan version, fel) → serverns kopia som förut.
+// T3 (Klara 2026-12-14, slutfilmerna 2026-12-17): filmerna från bänkens EGEN disk. Bänken kör drift/mint/film-lokalt.py på
+// 127.0.0.1:8767. Vid sidladdning jämförs varje films sida + delar (klippen pekas ut via innehållsavtryck) med serverns:
+// identiska → filmen spelas lokalt, men klockan hämtas fortfarande från servern (?tid=) så alla skärmar är i synk.
+// Allt annat (ingen lokal server, annan version, fel) → serverns kopia som förut.
 const FILM_LOKAL = 'http://127.0.0.1:8767';
-let filmLokalOk = false;
+const FILMER = ['assets/trailer-film/', ...['k1', 'k2', 'k1f', 'k2f'].map(id => `assets/slutfilm/${id}/`)];
+const filmLokalOk = new Set();   // mappar där bänkens kopia är identisk med serverns
 (async () => {
   if (!ONLINE || /^(127\.0\.0\.1|localhost)$/.test(location.hostname)) return;   // spelar redan lokalt
   const hamta = async (url) => {
@@ -2271,14 +2349,21 @@ let filmLokalOk = false;
     try { const r = await fetch(url, { cache: 'no-store', signal: ctl.signal }); return r.ok ? await r.text() : null; }
     catch { return null; } finally { clearTimeout(t); }
   };
-  const lokal = await hamta(`${FILM_LOKAL}/assets/trailer-film/spel-sv.html`);
-  if (!lokal) return;
-  const server = await hamta('assets/trailer-film/spel-sv.html');
-  filmLokalOk = !!server && server === lokal;
-  console.info(`[trailer] filmen spelas ${filmLokalOk ? 'från bänkens disk' : 'från servern (lokal kopia har annan version)'}`);
+  for (const mapp of FILMER) {
+    const lika = async fil => {
+      const lokal = await hamta(`${FILM_LOKAL}/${mapp}${fil}`);
+      return lokal && lokal === await hamta(mapp + fil) ? lokal : null;
+    };
+    const sida = await lika('spel-sv.html');
+    let ok = !!sida && !!(await lika('skarm.html'));
+    for (const del of new Set(sida?.match(/compositions\/[\w-]+\.html/g) || [])) ok = ok && !!(await lika(del));
+    if (ok) filmLokalOk.add(mapp);
+    console.info(`[film] ${mapp} spelas ${ok ? 'från bänkens disk' : 'från servern'}`);
+    if (!sida && mapp === FILMER[0] && !(await hamta(`${FILM_LOKAL}/ok`))) return;   // ingen lokal filmserver på den här skärmen
+  }
 })();
 function trailerKalla(src) {
-  if (!filmLokalOk || !/^assets\/trailer-film\//.test(src)) return src;
+  if (![...filmLokalOk].some(mapp => src.startsWith(mapp))) return src;
   return `${FILM_LOKAL}/${src}${src.includes('?') ? '&' : '?'}tid=${encodeURIComponent(location.origin + '/time')}`;
 }
 // Mjuk övergång efter filmen (Klara 2026-11-27): filmens sista bild ligger KVAR medan introt tonar in svart ovanpå
@@ -2304,7 +2389,7 @@ function rivTrailer() {
   const v = $('trailer-video');
   try { v.pause?.(); } catch {}
   const ram = $('trailer-ram');
-  if (ram) { ramNavigera(ram, 'about:blank'); ram.style.display = 'none'; }   // stoppa HTML-filmen helt
+  if (ram) { ramNavigera(ram, 'about:blank'); ram.style.display = 'none'; ram.style.opacity = ''; ram.style.transition = ''; }   // stoppa HTML-filmen helt
   const ov = $('ov-trailer');
   ov.classList.remove('open'); ov.style.transition = ''; ov.style.opacity = '';
 }
@@ -2337,6 +2422,40 @@ game.on('trailer', p => {
   if (efterTrailer) { clearTimeout(efterTrailerFailsafe); efterTrailerFailsafe = setTimeout(korEfterTrailer, (dur + 5) * 1000); }
 });
 game.on('trailerDone', () => { doljTrailer(); korEfterTrailer(); });
+
+// SLUTFILMEN (2026-12-17): spelas före kröningen (K1/K2 Mellan, K1F/K2F Flash). Samma ram som introfilmen
+// (#ov-trailer, tyst HTML-film synkad mot serverns klocka, ljudet i centralhögtalaren), men den rör INTE introflödet
+// (trailerVisad/efterTrailer). Ligger över spelets popuper och utan kris-glöden ovanpå; kröningen (z 19) täcker den sedan.
+let slutfilmFailsafe = null;
+function doljSlutfilm() {
+  clearTimeout(slutfilmFailsafe); slutfilmFailsafe = null;
+  if (!document.body.classList.contains('slutfilm-pa')) return;
+  setTimeout(() => {   // kröningen hinner öppna ovanpå → ingen glimt av spelplanen mellan filmen och kröningen
+    if (slutfilmFailsafe) return;   // en ny slutfilm har startat under tiden
+    document.body.classList.remove('slutfilm-pa'); $('ov-trailer').style.zIndex = ''; rivTrailer();
+  }, 1200);
+}
+game.on('slutfilm', p => {
+  const src = p?.src || '';
+  if (!/\.html(\?|$)/.test(src) || !$('trailer-ram')) return;
+  clearTimeout(trailerRiv); trailerRiv = null;
+  const ov = $('ov-trailer');
+  ov.style.transition = ''; ov.style.opacity = ''; ov.classList.add('open');
+  ov.style.zIndex = '21';   // slutfilmen spelas mitt i kröningen (#ov-kroning z19) → filmen måste ligga ÖVER den
+  document.body.classList.add('slutfilm-pa');
+  $('trailer-video').style.display = 'none'; $('trailer-fallback').style.display = 'none';
+  const ram = $('trailer-ram'); ram.style.display = '';
+  // Göm iframe:en (svart overlay syns) tills filmen laddat → ingen vit blink innan den mörka filmen målas.
+  ram.style.transition = 'none'; ram.style.opacity = '0';
+  const visaRam = () => { ram.style.transition = 'opacity .25s ease'; ram.style.opacity = '1'; };
+  ram.addEventListener('load', visaRam, { once: true });
+  setTimeout(visaRam, 2500);   // reservvisning om 'load' uteblir
+  const kalla = trailerKalla(src);   // bänkens egen disk om kopian är identisk, annars servern
+  ramNavigera(ram, `${kalla}${kalla.includes('?') ? '&' : '?'}start_at=${Number(p?.start_at) || (Date.now() + 1500)}`);
+  clearTimeout(slutfilmFailsafe);
+  slutfilmFailsafe = setTimeout(doljSlutfilm, ((p?.dur || 45) + 3) * 1000);   // dölj senast efter filmens längd
+});
+game.on('slutfilmDone', () => { clearTimeout(slutfilmFailsafe); slutfilmFailsafe = null; document.body.classList.contains('slutfilm-pa') && doljSlutfilm(); });
 
 // Trailern spelas EN gång när STARTA trycks (efter att alla anslutit), sedan fortsätter flödet
 // (tutorial → riktiga spelet) när den är klar. Servern broadcastar 'trailer' till ALLA skärmar.
@@ -2437,7 +2556,7 @@ function resetToLobbyUI(orsak = 'spelledare') {
   clearTimeout(efterTrailerFailsafe); efterTrailerFailsafe = null;
   rivTrailer();
   ['ov-attract', 'ov-narrativ', 'ov-trailer', 'ov-roll', 'ov-intro', 'ov-ready', 'ov-countdown', 'ov-slut', 'ov-slutdel',
-   'ov-award', 'ov-event', 'ov-vote', 'ov-choose', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-paus', 'ov-bot', 'ov-mission', 'ov-power', 'ov-result', 'ov-year', 'ov-dilemma'].forEach(id => $(id)?.classList.remove('open'));
+   'ov-award', 'ov-event', 'ov-noll', 'ov-vote', 'ov-choose', 'ov-trade', 'ov-tradein', 'ov-register', 'ov-paus', 'ov-bot', 'ov-mission', 'ov-power', 'ov-result', 'ov-year', 'ov-dilemma'].forEach(id => $(id)?.classList.remove('open'));
   oradAktivt = false; rivRummet();              // omstart mitt i ett öråd → kontrollrummet får inte ligga kvar över lobbyn
   pendingSlut = null; clearTimeout(slutFailsafe); slutFailsafe = null; cerNastaRunda = null;
   tutIdleSent = false;
@@ -3223,7 +3342,10 @@ function tutSetup(name, myLag) {
 const INTRO_TERR = { aker: 'Åkermark', skog: 'Skog', tundra: 'Tundra', stad: 'Stad' };
 // Centralmakten-rösten i introt hörs i FÖRSTÄRKNINGSRIGGEN, inte i bänkarna (Klara 2026-12-16). Alla skärmar ber om
 // repliken; servern släpper igenom den första. Utan server (lokalt läge) finns ingen rigg → då spelar skärmen själv.
-function introRost(id) { const n = realGame?.net; if (n?.introRost) n.introRost(id); else audio.play(id); if (n?.introRost) audio.play(id); /* TEMP dev-fallback (Klara 2026-12-16): spela ALLTID lokalt också så rösten hörs i webbläsaren utan rigg — TA BORT före drift */ }
+// Centralmaktens röster spelas på EN plats: ansluten → servern/centralhögtalaren (riggen), aldrig på bänken.
+// Lokalt läge utan server (ingen net) spelar på skärmen så prototypen hörs. Servern släpper bara igenom
+// introröster (skärmen äger introts tidslinje); kröning/pris/öråd driver servern själv efter spelstart.
+function introRost(id) { const n = realGame?.net; if (n?.introRost) n.introRost(id); else audio.play(id); }
 async function runIntro(myLag, keepCover = false) {   // keepCover (Flash): tona INTE ut mot ön — lämna täckningen kvar så ceremonin kan korsa in
   const ov = $('ov-intro');
   const a = AREAS.find(x => x.id === myLag) || AREAS[0];
@@ -3551,15 +3673,144 @@ game.on('slutdelDone', () => run(async () => {
   $('ov-slut').classList.add('open');   // tillbaka till slutskärmen
 }));
 
-// ═══ TEST: visa kröningsceremonin direkt — spel.html?local=1&kroningtest=vinst (eller =forlust) ═══
+// ═══ TEST: visa kröningsceremonin direkt — spel.html?kroningtest=vinst (eller =forlust); &variant=flash för Flash-röst ═══
 if (params.has('kroningtest')) {
   const vinst = params.get('kroningtest') !== 'forlust';
+  const kvariant = params.get('variant') === 'flash' ? 'flash' : 'mellan';
   $('ov-start').classList.remove('open');
-  setTimeout(() => visaKroning({
-    vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar: 8,
-    placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
-    bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
-  }, { knapp: 'SPELA IGEN', onKnapp: () => location.reload() }), 300);
+  const hint = document.createElement('div');
+  hint.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#060504;color:#C9A94F;font:800 32px/1.3 Oxanium,system-ui,sans-serif;letter-spacing:2px;cursor:pointer;text-align:center';
+  hint.textContent = 'Tryck för att spela outrot ▸';
+  document.body.appendChild(hint);
+  hint.addEventListener('pointerdown', () => {   // första tryck → lås upp ljudet, annars tyst outro i webbläsaren
+    audio.unlock(); hint.textContent = '…';
+    setTimeout(() => {                           // kort paus så röstfilerna hinner laddas innan första repliken (bara i testet; i riktigt spel är de redan laddade)
+      hint.remove();
+      visaKroning({
+        vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar: kvariant === 'flash' ? 4 : 8,
+        placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
+        bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
+      }, { rost: (id) => { try { audio.play(id); } catch {} }, variant: kvariant, knapp: 'SPELA IGEN', onKnapp: () => location.reload() });
+    }, 800);
+  }, { once: true });
+}
+
+// ═══ TEST: hela avslutet — öråd → prisceremoni (3 kort med röst) → kröning — med RIKTIG visuell timing ═══
+//   spel.html?avslutsprov=vinst  (eller =forlust för "ön föll");  &variant=flash för Flash-röst/år.
+//   Rösten spelas lokalt på skärmen (i riktigt spel driver servern den till centralhögtalaren).
+if (params.has('avslutsprov')) {
+  const vinst = params.get('avslutsprov') !== 'forlust';
+  const kvariant = params.get('variant') === 'flash' ? 'flash' : 'mellan';
+  const ar = kvariant === 'flash' ? 4 : 8;
+  const prov = (id) => { try { audio.play(id); } catch {} };          // PROV: rösten lokalt på skärmen
+  const paus = ms => new Promise(r => setTimeout(r, ms));
+  // PROV: vänta in att röstfilen är laddad innan den spelas, så bild och röst syncar (annars hänger
+  // ljudet efter första gången eftersom filen hämtas just då). Fallback efter maxMs → kör ändå.
+  const redo = (id, maxMs = 1600) => new Promise(r => {
+    const a = audio.sfx && audio.sfx[id];
+    if (!a || a.readyState >= 3) return r();                           // saknad eller redan laddad → kör
+    let klar = false;
+    const ok = () => { if (!klar) { klar = true; a.removeEventListener('canplaythrough', ok); r(); } };
+    a.addEventListener('canplaythrough', ok);
+    try { a.load(); } catch {}
+    setTimeout(ok, maxMs);
+  });
+  // PROV: spela en röst och vänta tills den faktiskt TYSTNAT (+ extraMs), så nästa steg aldrig krockar
+  // — oavsett om klippet startade lite sent. Tak på maxMs ifall 'ended' aldrig kommer (saknad fil m.m.).
+  const spelaVanta = (id, extraMs = 600, maxMs = 9000) => new Promise(r => {
+    const a = audio.sfx && audio.sfx[id];
+    prov(id);
+    if (!a) return setTimeout(r, extraMs);
+    let klar = false;
+    const klarnu = () => { if (!klar) { klar = true; a.removeEventListener('ended', slut); r(); } };
+    const slut = () => setTimeout(klarnu, extraMs);
+    a.addEventListener('ended', slut, { once: true });
+    setTimeout(klarnu, maxMs);
+  });
+  const NAMN = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };
+  const komm = () => 1 + Math.floor(Math.random() * 5);
+  ['ov-attract', 'ov-narrativ', 'ov-start'].forEach(id => $(id)?.classList.remove('open'));
+  const hint = document.createElement('div');
+  hint.style.cssText = 'position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;background:#060504;color:#C9A94F;font:800 30px/1.4 Oxanium,system-ui,sans-serif;letter-spacing:2px;cursor:pointer;text-align:center;padding:30px';
+  hint.innerHTML = `Tryck för att spela hela avslutet ▸<br><span style="font-size:17px;opacity:.6">öråd → prisutdelning → kröning (${vinst ? 'vinst' : 'ön föll'})</span>`;
+  document.body.appendChild(hint);
+  // PROV: slutfilmen som spelas mitt i kröningen (ö-domen → film → borgmästaren). Ljudet förladdas HÄR,
+  // i tryck-gesten, så Safari tillåter uppspelning långt senare (i riktigt spel kommer ljudet från riggen).
+  const FILM_DUR = { k1: 34.04, k2: 41.78, k1f: 19.5, k2f: 18.01 };
+  const filmId = kvariant === 'flash' ? (vinst ? 'k2f' : 'k1f') : (vinst ? 'k2' : 'k1');
+  const dur = FILM_DUR[filmId];
+  const filmPaus = 1.5 + dur + 1;            // samma som servern (TRAILER_LEDTID + dur + buffert)
+  let filmLjud = null;
+  hint.addEventListener('pointerdown', () => {
+    audio.unlock(); hint.textContent = '…';
+    filmLjud = new Audio(`assets/audio/rigg/slutfilm-${filmId}.mp3`); filmLjud.preload = 'auto'; filmLjud.load();   // skapad i gesten → får spelas sen
+    // PROV/Safari: "blessa" varje ljud i själva trycket (muted play→pause) så Safari tillåter uppspelning
+    // flera sekunder senare. Bara i prov-läget — i drift kommer rösterna från riggen, inte skärmen.
+    for (const a of [...Object.values(audio.sfx || {}), filmLjud]) {
+      if (!a) continue;
+      try { a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; }); } catch {}
+    }
+    (async () => {
+      await redo('orad_samlas', 2500);       // vänta in rådet-samlas-rösten så den syncar med skylten
+      hint.remove();
+      // 1) ÖRÅD — RÅDET SAMLAS (samma skylt som i spelet)
+      prevAwardBild = '';
+      $('awardcard').className = 'awardcard prize ingen';
+      $('awardcard').innerHTML =
+        `<div class="aw-ban mid" style="--acc:var(--gold)"><div class="bar"></div>`
+        + `<div class="lg"><span class="halo"></span>${ico('orad', 150)}</div>`
+        + `<div class="info row"><div class="nm">ÖRÅD</div><div class="sub">– RÅDET SAMLAS</div></div>`
+        + `<div class="vl"><span class="lab">ÅR</span><span class="num2">${ar}</span></div></div>`;
+      await redo('orad_samlas', 6000);         // ha rösten HELT laddad innan den spelas (annars kan den spela sent, över första priset)
+      await new Promise(res => {               // visa skylten EXAKT när rösten börjar låta (tajt sync), vänta tills den tystnat
+        const a = audio.sfx && audio.sfx['orad_samlas'];
+        const visa = () => $('ov-award').classList.add('open');
+        if (!a) { visa(); prov('orad_samlas'); return setTimeout(res, 3500); }
+        a.addEventListener('playing', visa, { once: true });
+        a.addEventListener('ended', () => setTimeout(res, 1000), { once: true });   // +1 s efter att rösten tystnat → ingen krock med första priset
+        prov('orad_samlas');
+        setTimeout(visa, 1200);                // reservvisning om 'playing' dröjer
+        setTimeout(res, 13000);                // tak så sekvensen aldrig fastnar (högt så en sent laddad röst hinner tala klart)
+      });
+      // 2) PRISUTDELNING — ledande → eldsjäl → sabotör (intro → lagnamn → slumpad kommentar)
+      //    Gott om tid mellan replikerna och EXTRA paus efter kommentaren så hela den hinner höras
+      //    innan nästa pris (Klara 2026-12-17).
+      const priser = [
+        { typ: 'led', w: { teamId: 'aker', namn: 'Oxen', varde: 142 } },
+        { typ: 'eld', w: { teamId: 'skog', namn: 'Björnen', varde: 23 } },
+        { typ: 'sab', w: { teamId: 'stad', namn: 'Örnen', varde: 31 } },
+      ];
+      for (const p of priser) {
+        await redo(`${p.typ}_intro`, 1200);  // ha intro-rösten redo innan kortet byts
+        await tonaUtOrad();
+        renderAwardCard(p.typ, p.w);
+        $('ov-award').classList.add('open');
+        prov(`${p.typ}_intro`);
+        await paus(2000); prov(`namn_${NAMN[p.w.teamId]}`);
+        await paus(2200); prov(`${p.typ}_komm_${komm()}`);
+        await paus(4200);                    // låt kommentaren klinga ut innan nästa pris
+      }
+      $('ov-award').classList.remove('open');
+      await paus(400);
+      // 3) KRÖNING med SLUTFILMEN inlagd mitt i (ö-domen → lamporna slocknar → film → borgmästaren).
+      //    PROV: overlay via game._emit('slutfilm'); ljudet via den förladdade filmLjud. Servern driver detta i spel.
+      const onFilm = () => {
+        const startAt = Date.now() + 1500;
+        game._emit('slutfilm', { src: `assets/slutfilm/${filmId}/skarm.html`, dur, start_at: startAt });   // overlay (bild) synkat
+        setTimeout(() => { try { filmLjud.currentTime = 0; filmLjud.play().catch(() => {}); } catch {} }, 1500);
+        setTimeout(() => game._emit('slutfilmDone'), (1.5 + dur) * 1000);                                   // filmen slut → overlay bort → borgmästaren
+      };
+      visaKroning({
+        vunnet: vinst, vinnare: 'aker', oh: vinst ? 67 : 41, mal: 60, ar,
+        placering: [{ teamId: 'stad', namn: 'Örnen', kapital: 88 }, { teamId: 'tundra', namn: 'Räven', kapital: 104 }, { teamId: 'skog', namn: 'Björnen', kapital: 131 }, { teamId: 'aker', namn: 'Oxen', kapital: 142 }],
+        bov: { teamId: 'stad', namn: 'Örnen', skada: -31 },
+      }, {
+        rost: prov, variant: kvariant, filmPaus, onFilm,
+        knapp: vinst ? 'SE ÖN FÖLL ▸' : 'SE VINST ▸',
+        onKnapp: () => { try { filmLjud?.pause(); } catch {} location.search = `?avslutsprov=${vinst ? 'forlust' : 'vinst'}${kvariant === 'flash' ? '&variant=flash' : ''}`; },
+      });
+    })();
+  }, { once: true });
 }
 
 // ═══ TEST: öppna slutdelen direkt för genomklickning — spel.html?slutdeltest=1 ═══

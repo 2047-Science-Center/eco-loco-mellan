@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Händelser — spec</title>
+<style>
+:root{--bg:#121009;--panel:#211E17;--edge:#4A443A;--gold:#C9A94F;--text:#F2ECDD;--dim:#B8AF9A;--red:#F0564B;--green:#3DD68C}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 "Avenir Next",system-ui,sans-serif;padding:32px 20px 80px}
+main{max-width:1100px;margin:0 auto}
+h1{font-size:34px;margin:0 0 6px} h2{font-size:24px;margin:48px 0 8px;color:var(--gold);border-top:1px solid var(--edge);padding-top:22px}
+h3{font-size:18px;margin:22px 0 6px} p{margin:8px 0;color:var(--text)} .d{color:var(--dim)}
+table{border-collapse:collapse;width:100%;margin:10px 0 18px;background:var(--panel);border-radius:10px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--edge);vertical-align:top}
+th{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim);background:#17150f}
+tr:last-child td{border-bottom:0}
+.neg{color:var(--red);font-weight:700} .pos{color:var(--green);font-weight:700}
+.tag{display:inline-block;font-size:12px;font-weight:700;border:1px solid var(--edge);border-radius:999px;padding:1px 9px;margin-right:4px;color:var(--dim)}
+.f{color:var(--green);border-color:#2c5e3d} .m{color:var(--gold);border-color:#6b5f3c} .s{color:#8fb6ff;border-color:#3a5380}
+.box{background:var(--panel);border:1px solid var(--edge);border-left:5px solid var(--gold);border-radius:10px;padding:12px 16px;margin:12px 0}
+code{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#e6d9a8}
+ol,ul{margin:6px 0 6px 22px;padding:0} li{margin:3px 0}
+.rad{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.steg{flex:1 1 150px;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;font-size:14px}
+.steg b{display:block;color:var(--gold);margin-bottom:3px}
+</style></head><body><main>
+
+<h1>Händelser — hela specen</h1>
+<p class="d">Läst direkt ur koden 2026-12-14 (spec/content/*, spec/engine.js, server/server.js, variant-configarna). Siffror kan ändras i config/innehållsfilerna; tabellerna visar värdena just nu.</p>
+
+<h2>1 · Vilka händelser finns i vilken version</h2>
+<table>
+<tr><th>Typ</th><th>Flash</th><th>Mellan</th><th>Skola</th><th>Utlöses av</th></tr>
+<tr><td>Öhälsohändelser (4 st + Resursbrist)</td><td>✓ (4)</td><td>✓ (4)</td><td>✓ (5)</td><td>Öns hälsa vid bokslut</td></tr>
+<tr><td>Företagskriser (8 st)</td><td>–</td><td>✓</td><td>✓</td><td>Lagets samlade miljöskada + årtal</td></tr>
+<tr><td>Prestationshändelser (6 st)</td><td>–</td><td>✓</td><td>✓</td><td>Vad ett lag bygger/äger</td></tr>
+<tr><td>Spelledarens händelser (4 st + Pengasläpp)</td><td>–</td><td>✓</td><td>✓</td><td>Spelledaren trycker</td></tr>
+<tr><td>Spelledarens dilemman/omröstningar</td><td>–</td><td>✓</td><td>✓</td><td>Spelledaren trycker</td></tr>
+<tr><td>Ö-råd: dilemma eller erbjudande (1 per år)</td><td>✓</td><td>–</td><td>–</td><td>Slumpas fram efter varje år</td></tr>
+<tr><td>Ö-råd: politik (5 förslag, ett väljs)</td><td>–</td><td>✓</td><td>✓</td><td>Det lag som har ordet väljer</td></tr>
+<tr><td>KRIS (siren, röd look)</td><td>✓</td><td>✓</td><td>✓</td><td>Öhälsa ≤ 20 vid bokslut</td></tr>
+</table>
+
+<h2>2 · Så går ett år</h2>
+<div class="rad">
+<div class="steg"><b>1 · Bygg</b>Timer: Flash 60 s (år 1: 90 s), Mellan 100 s, Skola 180 s. Händelser från bygge och kriser dyker upp här.</div>
+<div class="steg"><b>2 · Bokslut</b>Öhälsan räknas. Motorn kollar KRIS och vilka öhälsohändelser som kvalificerar. Året räknas upp.</div>
+<div class="steg"><b>3 · Prisutdelning</b>Ledande · Eldsjäl · Sabotör.</div>
+<div class="steg"><b>4 · Ö-råd</b>Flash: ett dilemma/erbjudande. Mellan/Skola: politiken (ett lag har ordet).</div>
+<div class="steg"><b>5 · Nytt år</b>ÅR-banderoll, sedan byggfas igen.</div>
+</div>
+<p class="d">Sista året har också ett öråd. Sedan avgörs spelet: <b>öhälsa ≥ 60</b> → rikaste laget blir borgmästare. Under 60 → ön föll. Öhälsa 0 = total kollaps direkt. Efter det kommer kröningsceremonin.</p>
+
+<h2>3 · Så fungerar en händelse-popup (gäller kriser, prestationer, öhälsohändelser och spelledarens händelser)</h2>
+<ul>
+<li>Händelsen läggs i en <b>gemensam kö</b>. Varje händelse kan bara hända <b>en gång per spel</b>.</li>
+<li>Effekten gäller <b>direkt</b> när händelsen släpps ur kön. Pengar och material kan aldrig bli under 0.</li>
+<li>Spelet <b>fryser upp till 15 sekunder</b> medan rutan visas. Ett tryck på en skärm avfärdar den tidigare.</li>
+<li>Ligger fler i kön går det <b>4 sekunder normalt spel</b> mellan dem.</li>
+<li>Händelser visas <b>bara under byggfasen</b>. Skulle en komma när timern står stilla (prisutdelning/öråd) gäller effekten ändå, men ingen ruta visas.</li>
+<li>Ljud och ljus till riggen skickas vid varje händelse; i spelledarläge styr spelledaren riggen själv.</li>
+</ul>
+
+<h2>4 · Öhälsohändelser</h2>
+<p><b>Hur de utlöses:</b> vid <b>bokslut</b> (alla år utom sista) kollar motorn öns hälsa. De som kvalificerar blir <i>väntande</i> och visas <b>först i nästa byggfas</b>, efter <b>30 sekunders aktiv byggtid</b> (Flash: 10 s). Är flera väntande går det 30 s (Flash 10 s) mellan varje. Tid då spelet är pausat räknas inte. Ingen av dem ändrar öhälsan, och de ger ingen extra öhälsa.</p>
+<table>
+<tr><th>Händelse</th><th>Villkor vid bokslut</th><th>Effekt på alla lag</th><th>Version</th></tr>
+<tr><td><b>FISKEN ÄR TILLBAKA</b><br><span class="d">Naturen återhämtar sig</span></td><td>Öhälsa <b>≥ 70</b></td><td class="pos">+5 i lagets huvudresurs</td><td><span class="tag f">Flash</span><span class="tag m">Mellan</span><span class="tag s">Skola</span></td></tr>
+<tr><td><b>MILJÖLYFT</b><br><span class="d">Rekordstor förbättring</span></td><td>Öhälsan har <b>ökat med minst 18</b> under året i <b>Mellan och Skola</b> (<b>Flash: 15</b>). Bokslut minus årets start. <span class="d">(Höjd från 15, beslut 2026-12-16)</span></td><td class="pos">+3 i huvudresurs</td><td><span class="tag f">Flash</span><span class="tag m">Mellan</span><span class="tag s">Skola</span></td></tr>
+<tr><td><b>VÄRMEBÖLJA</b><br><span class="d">Extremvärme</span></td><td>Öhälsa <b>≤ 35</b></td><td class="neg">−3 i huvudresurs</td><td><span class="tag f">Flash</span><span class="tag m">Mellan</span><span class="tag s">Skola</span></td></tr>
+<tr><td><b>STORM</b><br><span class="d">Kraftiga stormar</span></td><td>Öhälsa <b>≤ 27</b></td><td class="neg">−5 i huvudresurs</td><td><span class="tag f">Flash</span><span class="tag m">Mellan</span><span class="tag s">Skola</span></td></tr>
+<tr><td><b>RESURSBRIST</b><br><span class="d">Naturresurserna sinar</span></td><td>Aktiveras när öhälsan går <b>≤ 30</b>, upphör vid <b>≥ 40</b>. Visas en gång, verkar sedan långvarigt.</td><td>Ingen direkt förlust. Produktionen minskar medan den är aktiv. Utlöses direkt, inte via bokslutet.</td><td><span class="tag s">Bara Skola</span></td></tr>
+</table>
+<p class="d"><b>Huvudresurs</b> = material för Oxen och Björnen, pengar för Räven och Örnen. Händelser som skulle kvalificera vid <i>sista</i> bokslutet visas aldrig (det finns inget nästa år).</p>
+
+<h2>5 · KRIS (siren och rött ljus)</h2>
+<table>
+<tr><th>Start</th><th>Slut</th><th>Vad som händer</th></tr>
+<tr><td>Öhälsa <b>≤ 20</b> vid bokslut</td><td>Öhälsa <b>≥ 35</b> vid bokslut (15 punkters marginal så den inte flimrar)</td><td>Röd look och siren, blandaren i riggen. <b>Ingen automatisk förlust</b>; krisen bara fortsätter tills ön räddas eller når 0. SOS Krispaket blir möjligt som politiskt förslag när öhälsan är under 20.</td></tr>
+</table>
+
+<h2>6 · Företagskriser (Mellan och Skola)</h2>
+<p><b>Hur de utlöses:</b> varje lag har en liten och en stor kris. De utlöses av lagets egen <b>ackumulerade miljöskada</b>, och dessutom måste spelet ha nått ett visst år. Båda villkoren krävs.</p>
+<ul>
+<li><b>Liten kris:</b> skada ≥ 15 (summan av negativ öhälsopåverkan från lagets byggen), tidigast <b>år 2</b>.</li>
+<li><b>Stor kris:</b> skada ≥ 25, tidigast <b>år 4</b>.</li>
+<li><b>När den kollas:</b> varje gång laget bygger, och i början av varje byggfas (så en kris som väntat på sitt år slår direkt när året kommer).</li>
+</ul>
+<table>
+<tr><th>Lag</th><th>Liten kris (−10 av lagets huvudresurs, <b>−3</b> öhälsa)</th><th>Stor kris (−20 av huvudresurs, <b>−6</b> öhälsa)</th></tr>
+<tr><td>Oxen</td><td>VATTENBRIST – Åkrarna får för lite vatten</td><td>TORKA – Skördarna torkar bort</td></tr>
+<tr><td>Björnen</td><td>SKADEDJUR – Träden angrips av insekter</td><td>SKOGSBRAND – Skogen står i lågor</td></tr>
+<tr><td>Räven</td><td>OLJEUTSLÄPP – Olja läcker ut på tundran</td><td>MARKEN RASAR – Marken ger vika under oljefälten</td></tr>
+<tr><td>Örnen</td><td>ÖVERBELASTNING – Staden växer för snabbt</td><td>STRÖMAVBROTT – Hela staden slocknar</td></tr>
+</table>
+<p class="d">Effekten drabbar bara det laget. Resursen som förloras är lagets egen sektor (material för Oxen/Björnen, pengar för Räven/Örnen). Varje kris händer högst en gång per spel. <span class="d">Öhälsoeffekten är −3/−6 (var −4/−8) sedan beslutet 2026-12-16; trösklar (−15/−25), årskrav (år 2/4) och resursförluster är oförändrade. Standardbyggnaden ger nu −2 (var −3), så trösklarna nås något senare.</span></p>
+
+<h2>7 · Prestationshändelser (Mellan och Skola)</h2>
+<p><b>Hur de utlöses:</b> direkt när ett lag bygger, om villkoret nu är uppfyllt. Belöningen går till laget som gjorde det, utom Gemensam satsning. <b>Regler sedan 2026-12-16</b> (delade av Mellan och Skola, <code>spec/config/shared-balance.js</code>):</p>
+<ul>
+<li><b>Tak (modell C):</b> max <b>en</b> individuell prestation (Gröna fonden, Expansion, Grön omställning, Framtidsvisionär) per <b>företag och spelår</b>.</li>
+<li><b>Prioritet</b> vid samtidig kvalificering: 1) Framtidsvisionär, 2) Grön omställning, 3) Gröna fonden, 4) Expansion.</li>
+<li><b>En blockerad händelse</b> köas inte, förbrukas inte och reserveras inte. Den kan slå för ett annat företag samma år, eller för samma företag ett senare år om villkoren fortfarande gäller.</li>
+<li><b>Engångsregel:</b> varje händelse kan bara slå <b>en gång per parti</b> (för alla företag tillsammans).</li>
+<li>Gemensam satsning, Uppror, företagskriser och öhälsohändelser ligger <b>utanför</b> taket.</li>
+<li><b>Ingen automatisk popup år 1</b>: Uppror och Gemensam satsning tidigast år 2. Det som skulle ha slagit år 1 köas eller förbrukas inte; villkoren måste uppfyllas på nytt från år 2.</li>
+<li>Inget krav på företagets relativa miljöpåverkan: även öns största förorenare kan få Grön omställning, och Gröna fonden om lagets eget netto är minst 0. Nettot räknar bara lagets egna byggnader, inte politik, dilemman, kriser eller öhändelser. Ett lag som stoppas av nettot kan få Gröna fonden vid ett senare bygge.</li>
+</ul>
+<table>
+<tr><th>Händelse</th><th>Villkor</th><th>Effekt</th></tr>
+<tr><td><b>GRÖNA FONDEN</b></td><td>Laget har byggt minst <b>5 gröna</b> byggnader totalt <b>och</b> har ett eget miljönetto på <b>minst 0</b> (summan av alla egna byggen sedan start: grön +3, standard −2, smutsig −6), tidigast <b>år 2</b></td><td class="pos">+5 pengar</td></tr>
+<tr><td><b>EXPANSION</b></td><td>Laget bygger sin <b>3:e byggnad samma år</b>, tidigast <b>år 3</b></td><td class="pos">+5 huvudresurs</td></tr>
+<tr><td><b>GRÖN OMSTÄLLNING</b></td><td><b>3 gröna byggen i obruten följd</b>, och laget har tidigare byggt minst <b>2 smutsiga</b> (bara nivån smutsig −6; standardbyggnader räknas inte och får ligga emellan), tidigast <b>år 3</b></td><td class="pos">+5 pengar</td></tr>
+<tr><td><b>FRAMTIDSVISIONÄR</b></td><td><b>3 gröna byggen i obruten följd fördelade över minst 2 spelår</b> <b>och</b> laget har lägst total årlig produktionskapacitet (pengar + material, mätt efter bygget; delad lägsta räknas), tidigast <b>år 4</b></td><td class="pos">+5 pengar, +5 material. Går före Grön omställning om båda passar.</td></tr>
+<tr><td><b>GEMENSAM SATSNING</b></td><td><b>Alla fyra</b> lag har byggt minst en grön byggnad under det aktuella spelåret, tidigast <b>år 2</b></td><td class="pos">Alla fyra: +5 huvudresurs</td></tr>
+<tr><td><b>UPPROR</b></td><td>Rikaste lagets kapital är minst <b>30 mer</b> än näst rikaste, tidigast <b>år 2</b></td><td class="neg">Rikaste laget: −15 pengar, −10 material. <b>Ingen påverkan på öns hälsa</b> (var −3).</td></tr>
+</table>
+<p class="d">Byggnadernas öhälsopåverkan (alla tre versioner): smutsig −6, <b>standard −2</b> (var −3), grön +3. <b>Flash</b> har inga företagskriser eller prestationshändelser och behåller Miljölyft +15.</p>
+
+<h2>8 · Spelledarens händelser (Mellan och Skola)</h2>
+<p><b>Hur de utlöses:</b> bara när spelledaren trycker (två tryck), under byggfasen och med spelledarläge på. Aldrig av slump eller ekonomi. Varje händelse en gång per spel. Går via samma popup-kö som ovan.</p>
+<table>
+<tr><th>Händelse</th><th>Effekt</th></tr>
+<tr><td><b>MARKNADSKRASCH</b> – Börsen rasar</td><td class="neg">Räven och Örnen: −10 pengar var</td></tr>
+<tr><td><b>LEVERANSSTOPP</b> – Leveranserna har fastnat</td><td class="neg">Alla fyra: −5 material</td></tr>
+<tr><td><b>BRA SKÖRD</b> – Oxens skördar slår rekord</td><td class="pos">Alla fyra: +8 material</td></tr>
+<tr><td><b>EKONOMISKT STÖD</b> – Centralmakten hjälper den mest utsatta</td><td class="pos">Laget med minst kapital: +10 pengar och +10 material</td></tr>
+<tr><td><b>PENGASLÄPP</b> (livlina)</td><td class="pos">Alla fyra: +10 pengar och +10 material. Går att använda flera gånger.</td></tr>
+</table>
+<h3>Spelledarens dilemman och omröstningar</h3>
+<p>Spelledaren kan också starta ett dilemma (lagen väljer A eller B) eller en ja/nej-omröstning mitt i bygget. Byggtimern fryser, alla röstar (30 s), effekten verkställs och bygget fortsätter. <b>Ett beslut i taget, och varje beslut en gång per spel.</b> Algblomningen går bara när öhälsan är under 45.</p>
+
+<h2>9 · Ö-rådets dilemman och erbjudanden (Flash)</h2>
+<p><b>Hur de utlöses:</b> efter varje års prisutdelning dras <b>ett</b> beslut ur en pool på 8. Oanvända beslut går före, så fyra olika beslut under ett Flash-parti när det finns nog. Beslut vars villkor inte uppfylls hoppas över. Alla röstar på sin skärm i 30 sekunder.</p>
+<p><b>Röstregler i Flash:</b> A/B-dilemman avgörs av flest röster. <b>Uteblivna röster räknas inte, och lika (även 0–0) = inget beslut</b>, inga effekter. Erbjudandet (ja/nej) avgörs av varje lag för sig; uteblivet = nej.</p>
+<table>
+<tr><th>Beslut</th><th>Villkor för att dras</th><th>A / JA</th><th>B / NEJ</th></tr>
+<tr><td><b>Algblomningen sprider sig</b></td><td>Öhälsa under 45</td><td>Sanera gemensamt: alla −6 pengar, <span class="pos">ön +12</span></td><td>Avvakta: <span class="neg">ön −10</span></td></tr>
+<tr><td><b>Olja under tundran</b></td><td>–</td><td>Börja borra: pengalagen +12 pengar, <span class="neg">ön −8</span></td><td>Låt oljan ligga: <span class="pos">ön +4</span></td></tr>
+<tr><td><b>Den sista urskogen</b></td><td>–</td><td>Avverka: materiallagen +12 material, <span class="neg">ön −8</span></td><td>Bevara: <span class="pos">ön +4</span></td></tr>
+<tr><td><b>Striden om den sista marken</b></td><td>–</td><td>Ge den rikaste: rikaste +10 pengar, <span class="neg">ön −5</span></td><td>Ge det grönaste laget: +8 pengar, <span class="pos">ön +3</span></td></tr>
+<tr><td><b>Naturreservat</b></td><td>Inte sista året</td><td><span class="pos">Ön +12</span>, inga smutsiga byggen nästa år</td><td>Fortsätt som vanligt: ingen effekt</td></tr>
+<tr><td><b>Leveransstopp</b></td><td>–</td><td>Prioritera material: materiallagen +10 material, <span class="neg">ön −5</span></td><td>Prioritera ekonomin: pengalagen +10 pengar, <span class="neg">ön −5</span></td></tr>
+<tr><td><b>Bra skörd</b></td><td>–</td><td>Ta vara på skörden: alla +8 pengar, <span class="neg">ön −4</span></td><td>Låt naturen återhämta sig: <span class="pos">ön +10</span></td></tr>
+<tr><td><b>Ett erbjudande ni knappast kan tacka nej till</b> (ja/nej)</td><td>–</td><td>JA: varje ja-röstare +15 pengar. Om minst ett lag säger ja: <span class="neg">ön −6</span></td><td>NEJ: ingen effekt</td></tr>
+</table>
+<p class="d">Mellan och Skola har fler dilemman i banken som bara spelledaren kan starta: <i>Ett erbjudande ni knappast kan tacka nej till</i> (som dilemma: ta pengarna alla +15 pengar, ön −6 / tacka nej ön +2), Algblomningen, Olja under tundran och Striden om den sista marken. De fyra Flash-specifika (urskog, naturreservat, leveransstopp, bra skörd) syns inte i Mellan/Skola.</p>
+
+<h2>10 · Ö-rådets politik (Mellan och Skola)</h2>
+<p><b>Hur det går till:</b> efter prisutdelningen får ett lag <b>ordet</b> (ordföranden roterar varje år). Det laget väljer ett av <b>5 förslag</b> eller ger inget. Sedan röstar alla ja/nej i 30 sekunder, och förslaget går igenom vid minst 3 av 4 röster. Urvalet är 1 framåtblickande, 1 sektor, 2 samarbete och 1 mot förorenare. Belopp ligger i configen.</p>
+<table>
+<tr><th>Kategori</th><th>Förslag</th></tr>
+<tr><td>Framtid</td><td>Förbjud smutsig · Naturreservat</td></tr>
+<tr><td>Samarbete</td><td>Grön satsning · SOS Krispaket (bara när öhälsan är under 20) · Marknadsavtal · Riktat grönt stöd · Allians</td></tr>
+<tr><td>Mot förorenare</td><td>Miljöskatt på boven · Utsläppshandel · Solidaritetsskatt · Grannskatt</td></tr>
+<tr><td>Sektor</td><td>Industriskatt · Naturbruksskatt · Kustvakt · Skogsvård</td></tr>
+</table>
+
+<h2>11 · Under granskning (dolda i spelet)</h2>
+<p>Den andra chatten har lagt in nya dilemman och erbjudanden som är <b>dolda tills du godkänner dem</b>: Turistboomen, Stormfloden, Förorenaren betalar, Den nya järnvägen, Vattenbristen, Den övergivna industrin, samt erbjudandena Den gemensamma miljöfonden och Öns klimatavtal (hemlig röst). De är inte med i tabellerna ovan och inte pushade.</p>
+
+</main></body></html>

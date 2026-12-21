@@ -1,0 +1,19 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #undertext { position: absolute; inset: 0; overflow: hidden; }
+    .ut { position:absolute; left:0; right:0; bottom:64px; text-align:center; }
+    .ut span { display:inline-block; padding:8px 26px 10px; background:rgba(18,16,9,.82); color:#F2ECDD; font-family:"Oxanium"; font-weight:600; font-size:50px; line-height:1.2; }
+  </style>
+  <div id="undertext" data-composition-id="undertext" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div id="ut-fv1" class="clip ut" data-start="0.5" data-duration="1.79"><span>Ön klarade sig.</span></div>
+    <div id="ut-fv2" class="clip ut" data-start="2.16" data-duration="6.137"><span>Ni tjänade pengar, och tog hand om ön. Ni fick ut det mesta av båda.</span></div>
+    <div id="ut-fv3" class="clip ut" data-start="8.2" data-duration="3.257"><span>Ingen blir rik på en död ö.</span></div>
+    <div id="ut-fv4" class="clip ut" data-start="11.407" data-duration="5.15"><span>Men bara ett företag blev rikast. Vem?</span></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    window.__timelines["undertext"] = tl;
+  </script>
+</template>

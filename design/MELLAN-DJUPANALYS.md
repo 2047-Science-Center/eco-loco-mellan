@@ -1,5 +1,7 @@
 # Mellan — djupanalys: händelser, ekonomi och vinnare (förståelsefas)
 
+> **OBS (2026-12-16): historiskt analys-/förslagsunderlag.** Siffrorna gällde när dokumentet skrevs (standardbyggnad −3, kriser −4/−8, Uppror −3, Miljölyft +15, gamla prestationsvillkor). Senare balansändringar är gjorda och gäller nu: se `design/handelser-spec.html`, `design/BALANS.md` och `design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md`. Texten nedan är oförändrad.
+
 *Skriven 2026-11-18 av Claude. Endast MELLAN (8 år). Syfte: förstå hur de fyra företagen tjänar och
 förlorar resurser, vilka händelser som faktiskt inträffar och varför vissa företag vinner — INNAN
 balansering. Inga balansvärden, regler eller händelsetriggrar/effekter ändrade. Använder den

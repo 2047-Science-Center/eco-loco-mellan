@@ -1,0 +1,19 @@
+<template>
+  <style>
+    @font-face { font-family: "Oxanium"; src: url("assets/fonts/oxanium.woff2") format("woff2"); font-weight: 200 800; }
+    #undertext { position: absolute; inset: 0; overflow: hidden; }
+    .ut { position:absolute; left:0; right:0; bottom:64px; text-align:center; }
+    .ut span { display:inline-block; padding:8px 26px 10px; background:rgba(18,16,9,.82); color:#F2ECDD; font-family:"Oxanium"; font-weight:600; font-size:50px; line-height:1.2; }
+  </style>
+  <div id="undertext" data-composition-id="undertext" data-width="1920" data-height="1080" data-layout-allow-overlap>
+    <div id="ut-ff1" class="clip ut" data-start="0.5" data-duration="4.27"><span>Invånarna kastade ut politikerna och släppte in er.</span></div>
+    <div id="ut-ff2" class="clip ut" data-start="4.68" data-duration="3.73"><span>Men ni tänkte var och en på ert eget.</span></div>
+    <div id="ut-ff3" class="clip ut" data-start="8.5" data-duration="2.75"><span>Ön klarade det inte.</span></div>
+    <div id="ut-ff4" class="clip ut" data-start="11.12" data-duration="6.93"><span>Men ön ger er en chans till. Samarbeta, och försök igen.</span></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    window.__timelines["undertext"] = tl;
+  </script>
+</template>

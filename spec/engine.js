@@ -59,7 +59,14 @@ export const DEFAULT_CONFIG = {
   // Mellan/Skola (features.companyCrises); Flash saknar företagskriser och påverkas inte.
   companyCrisisThreshold: { minor: -15, major: -25 },   // ackumulerad impactNeg (negativ) som måste nås
   companyCrisisMinRound:  { minor: 2,  major: 4 },       // tidigast spelår (round) krisen får inträffa
-  gronCost: 8,       // OMBALANSERING: billigare grön satsning (var 10)
+  // ─── VARIANTSTYRDA BALANSÖVERSTYRNINGAR (2026-12-16; standardvärden = dagens värden, ändrar inget) ───
+  // Bara spec/config/variants/<version>.js sätter dessa. Se design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md.
+  buildingImpact: {},        // öhälsoeffekt per byggnadsnivå som ersätter byggnadsbankens, t.ex. { standard: -2 }
+  crisisOhalsa: null,        // öhälsoeffekt per kris-grad som ersätter company-crises.js, t.ex. { minor: -3, major: -6 }
+  companyEventOverride: {},  // per prestations-id: { uppror: { ohalsa: 0 } }
+  miljolyftNetto: 15,        // årets nettoförbättring av öhälsan som krävs för MILJÖLYFT
+  prestation: null,          // null = gamla prestationsreglerna (Flash/Skola). Objekt = nya motorn med tak 1/företag/år (Mellan), se variants/mellan.js
+  gronCost: 8,       // i lagets huvudråvara (Grön satsning), i pengar (Riktat grönt stöd) · OMBALANSERING: billigare grön satsning (var 10)
   gronGain: 14,      // OMBALANSERING: kollektiv satsning kan VÄNDA en kris (var 8)
   taxAmount: 20,     // OMBALANSERING: vassare maktmedel mot boven (var 15)
 
@@ -91,9 +98,9 @@ export const DEFAULT_CONFIG = {
   // Belopp för de NYA extra-förslagen. Konservativt satta — Klara/Josef får tuna.
   // (Grund-3-siffrorna ovan rörs INTE; nya förslag återanvänder dem där det går.)
   krispaketGain: 28,        // 🆘 Krispaket: öhälso-lyft (≈2×gronGain) vid lyckad kris-satsning
-  krispaketCost: 15,        // 🆘 Krispaket: ja-röstarnas insats var (dyrare än vanlig grön satsning → ett verkligt val; har man mindre betalar man allt man har)
+  krispaketCost: 15,        // 🆘 Krispaket: ja-röstarnas insats var, i lagets huvudråvara (dyrare än vanlig grön satsning → ett verkligt val; har man mindre betalar man allt man har)
   sektorskattAmount: 12,    // 🏭 Industriskatt (id sektorskatt): 🪙 som VARJE pengar-lag (Räven+Örnen) betalar; delas lika till materiallagen (Oxen+Björnen)
-  naturbruksskattAmount: 12, // 🌾 Naturbruksskatt: SPEGEL av Industriskatt — 🪙 som VARJE material-lag (Oxen+Björnen) betalar; delas lika till pengarlagen (Räven+Örnen)
+  naturbruksskattAmount: 12, // 🌾 Naturbruksskatt: SPEGEL av Industriskatt — 🧱 som VARJE material-lag (Oxen+Björnen) betalar; delas lika till pengarlagen (Räven+Örnen)
   solidaritetPengar: 15,    // 👑 Solidaritetsskatt: 🪙 som rikaste laget betalar (delas på de tre andra)
   solidaritetMaterial: 10,  // 👑 Solidaritetsskatt: 🧱 som rikaste laget betalar (delas på de tre andra)
   marknadsavtalBonus: 8,    // 📈 Marknadsavtal: 🪙 till ALLA fyra lag — men bara om EXAKT 3 röstade ja
@@ -102,11 +109,12 @@ export const DEFAULT_CONFIG = {
 
   // ─── NYA testförslag (Klara 2026-10-27) ───
   grannskattAmount: 12,     // 💰 Grannskatt: 🪙 som vardera av de TVÅ rikaste betalar → delas på de två fattigaste
-  alliansBonus: 8,          // 🤝 Allians: 🪙 till varje JA-lag
+  gronstodOh: 2,            // 🌱 Riktat grönt stöd: öhälso-lyft (2026-12-16)
+  alliansBonus: 8,          // 🤝 Allians: 🪙 till varje JA-lag — men bara om EXAKT 3 röstade ja (2026-12-16)
   alliansBoter: 8,          // 🤝 Allians: 🪙 som varje NEJ-lag betalar
   kustvaktAmount: 8,        // 🌊 Kustvakt: 🪙 som Räven + Örnen betalar var
   kustvaktOh: 10,           // 🌊 Kustvakt: öhälso-lyft
-  skogsvardAmount: 8,       // 🪵 Skogsvård: 🪙 som Oxen + Björnen betalar var (speglar kustvakt för material-laget)
+  skogsvardAmount: 8,       // 🪵 Skogsvård: 🧱 som Oxen + Björnen betalar var (speglar kustvakt för material-laget)
   skogsvardOh: 10,          // 🪵 Skogsvård: öhälso-lyft (återställd skog & mark)
   utslappAmount: 15,        // 🏭 Utsläppshandel: 🪙 som värsta boven betalar till grönaste laget
   utslappOh: -6,            // 🏭 Utsläppshandel: öhälso-smäll (köper rätten att smutsa)
@@ -139,8 +147,12 @@ export const timerSecFor = (cfg, round) =>
 // Byggnadsbanken ligger i spec/content/buildings.js (migrerings-Etapp 1, 2026-11-11). Samma
 // balansvärden som tidigare — handFor är kvar som motorns/klientens oförändrade gränssnitt och
 // läser banken i stället för de tidigare hårdkodade MATERIAL_HAND/PENGAR_HAND/NAMES-listorna.
-export function handFor(areaId) {
-  return buildingsForRegion(areaId);
+// cfg (valfri): variantspecifik överstyrning av öhälsoeffekt per nivå, cfg.buildingImpact = { standard: -2 }.
+// Utan cfg eller med tom buildingImpact är resultatet exakt byggnadsbankens värden (Flash/Skola oförändrade).
+export function handFor(areaId, cfg) {
+  const ov = cfg && cfg.buildingImpact;
+  const hand = buildingsForRegion(areaId);
+  return ov ? hand.map(c => (ov[c.tier] != null ? { ...c, oh: ov[c.tier] } : c)) : hand;
 }
 
 export function ohMode(oh) {
@@ -199,6 +211,7 @@ export class EcoLoco {
         // Prestationsräknare (company-events): gröna/skadliga byggen totalt, grön-svit (bryts av neutral/
         // skadlig) och byggen i år (Expansion; nollställs vid endRound).
         gronBuilt: 0, dirtyBuilt: 0, _gronStreak: 0, _builtThisYear: 0, _gronThisYear: 0,
+        smutsigBuilt: 0, _gronStreakYears: [], _prestThisYear: false,   // prestationsmotorn (cfg.prestation, Mellan 2026-12-16): nivån smutsig, spelår i gröna sviten, tak 1/år
         choice: null, _roundCards: [], log: [], slots: [], // slots: index-ordning för placerade byggnader
         _roundStartWealth: 0, _roundOh: 0, _roundGain: 0,
       })),
@@ -225,7 +238,7 @@ export class EcoLoco {
   // ACTION: välj kort. Emitterar 'build' (rita på slot + kontoanimation + bygg-ljud).
   selectCard(teamId, tier) {
     const t = this.team(teamId);
-    const card = handFor(teamId).find(c => c.tier === tier);
+    const card = handFor(teamId, this.cfg).find(c => c.tier === tier);
     if (!card) return { ok: false, reason: 'okänt kort' };
     if (this.S.finalOrad) return { ok: false, reason: 'sista året är slut' };
     if (this.S.banAllThisRound) return { ok: false, reason: 'byggstopp denna runda (naturreservat)' };
@@ -250,8 +263,8 @@ export class EcoLoco {
     // Prestationsräknare: grön (impact>0) / miljöskadlig (impact<0) / neutral (=0). Neutral bryter
     // grön-sviten men räknas varken som grön eller skadlig.
     t._builtThisYear++;
-    if (card.oh > 0) { t.gronBuilt++; t._gronStreak++; t._gronThisYear++; }
-    else { if (card.oh < 0) t.dirtyBuilt++; t._gronStreak = 0; }
+    if (card.oh > 0) { t.gronBuilt++; t._gronStreak++; t._gronThisYear++; t._gronStreakYears.push(this.S.round); }
+    else { if (card.oh < 0) t.dirtyBuilt++; if (card.tier === 'smutsig') t.smutsigBuilt++; t._gronStreak = 0; t._gronStreakYears = []; }
     this._emit('build', { teamId, area: teamId, card, slotIndex, cost: { pengar: card.kp, material: card.km } });
     this._checkCompanyCrises(teamId);
     this._checkCompanyAchievements(teamId, card);
@@ -281,11 +294,12 @@ export class EcoLoco {
   // Kombinerad BESLUTSPOOL för Flashs Ö-råd (Slice 4b): A/B-dilemman (dilemmas.js) + ALLA
   // 'rost'-erbjudandehändelser (events.js) — framtida rost-händelser ingår automatiskt (inga manuella
   // id:n). Varje innehållsobjekt stannar i sin bank; vi bygger bara en urvals-vy med `_kind`.
-  // cfg.dilemma.pool (variant) FILTRERAR poolen till en EXPLICIT id-lista (Flash = exakt 8 beslut);
+  // cfg.dilemma.pool (variant) FILTRERAR poolen till en EXPLICIT id-lista (Flash = 16 beslut);
   // utelämnad → hela banken. Urvalet respekterar eligibility/taggar (cfg.dilemma.selection). Lagras {id, kind}.
   // GRANSKNING (Klara 2026-12-07): poster med `granskning: true` är DOLDA i aktivt spel (varken pool eller
-  // GM) tills de godkänts. cfg.granskningTest (servern: env ECO_GRANSKNING) slår på dem för lokalt test:
-  //   true   → läggs TILL i poolen (Flash: de 8 aktiva + granskningsposterna)
+  // GM) tills de godkänts. En variant som listar posten i sin egen pool har godkänt den för SITT Ö-råd (Flash 2026-12-16);
+  // spelledarens pult och slump i Mellan/Skola är fortfarande spärrade. cfg.granskningTest (servern: env ECO_GRANSKNING) slår på dem för lokalt test:
+  //   true   → läggs TILL i poolen (Flash har redan alla 16 i sin pool)
   //   'only' → poolen = BARA granskningsposterna (snabbt att testa dem i tur och ordning)
   _decisionPool() {
     const poolIds = this.cfg.dilemma && Array.isArray(this.cfg.dilemma.pool) ? this.cfg.dilemma.pool : null;
@@ -293,7 +307,7 @@ export class EcoLoco {
     const all = [
       ...DILEMMAS.map(d => ({ id: d.id, category: d.category, tags: d.tags, eligibility: d.eligibility, granskning: !!d.granskning, _kind: 'dilemma' })),
       ...EVENTS.filter(e => e.typ === 'rost').map(e => ({ id: e.id, category: e.category, tags: e.tags, eligibility: e.eligibility, granskning: !!e.granskning, _kind: 'event' })),
-    ].filter(p => !p.granskning || test);
+    ].filter(p => !p.granskning || test || poolIds?.includes(p.id));
     if (test === 'only') return all.filter(p => p.granskning);
     return poolIds ? all.filter(p => poolIds.includes(p.id) || p.granskning) : all;
   }
@@ -348,9 +362,13 @@ export class EcoLoco {
   _rollProposalChoices() {
     if (!this.S) return;
     const pol = this.cfg.politics || {};
-    const selection = { proposalCount: pol.proposalCount, ...(pol.selection || {}) };
-    const rng = this.cfg.seed != null ? makeRng((this.cfg.seed >>> 0) + this.S.round) : Math.random;
-    const isEligible = p => proposalEligible(p, { oh: this.S.oh, cfg: this.cfg });
+    // Sista Ö-rådet kan ha egen fördelning (politics.finalSelection). S.finalOrad avgör, INTE årtalet: rådet före
+    // och rådet efter sista året har samma S.round.
+    const sista = !!this.S.finalOrad;
+    const selection = { proposalCount: pol.proposalCount, ...((sista && pol.finalSelection) || pol.selection || {}) };
+    const rng = this.cfg.seed != null ? makeRng((this.cfg.seed >>> 0) + this.S.round + (sista ? 1 : 0)) : Math.random;
+    const karens = this.S.proposalKarens || [];      // lades fram i förra rådet → erbjuds inte nu
+    const isEligible = p => !karens.includes(p.id) && proposalEligible(p, { oh: this.S.oh, cfg: this.cfg });
     const { chosen, warnings } = selectProposals(PROPOSALS, selection, { isEligible, rng });
     this.S.proposalChoices = chosen;
     this.S._proposalWarnings = warnings.length ? warnings : undefined;   // för validering/logg
@@ -475,16 +493,34 @@ export class EcoLoco {
       this._emit('proposalResolved', { type: 'event', event: { id: ev.id, rubrik: ev.rubrik }, votes: { ...p.votes }, passed: p.passed, yesCount });
       return;
     }
-    p.passed = yesCount >= 3;
+    // 3/4-grinden, plus förslagets eget villkor (Marknadsavtal och Allians: EXAKT 3 JA). Grinden passerad men villkoret
+    // brutet → misslyckat: inga effekter, och inte antaget.
+    const def = proposalById(p.type), ctx = { votes: p.votes, yesCount, by: p.by };
+    const misslyckat = yesCount >= 3 && !conditionsMet(this, def || {}, ctx);
+    p.passed = yesCount >= 3 && !misslyckat;
+    if (misslyckat) p.misslyckat = true;
+    const fore = this.S.teams.map(t => ({ pengar: t.pengar, material: t.material })), ohFore = this.S.oh;
+    if (this.cfg.politics?.fyllBetalning) ctx.betalningar = [];
     if (p.passed) {
       // Effekterna ligger som DATA i spec/content/proposals.js och verkställs av spec/effects.js
       // (ersätter den tidigare if/else-kedjan). Resolvern muterar S + S.gronQueued men emitterar
       // inget — öhälso-svansen nedan applicerar gronQueued och emitterar 'ohalsa' oförändrat.
-      applyProposalEffects(this, proposalById(p.type), { votes: p.votes, yesCount, by: p.by });
+      applyProposalEffects(this, def, ctx);
     }
     // ÖRÅD: beslutet hör till örådet (före nästa år) → applicera öhälso-konsekvensen DIREKT (svansen).
     this._applyQueuedOhalsa();
-    this._emit('proposalResolved', { type: p.type, votes: { ...p.votes }, passed: p.passed, yesCount });
+    // UPPGÖRELSEN (Mellan + Skola): vad varje lag begärts på, betalat och fått. Eget event, INTE i S eller
+    // proposalResolved, eftersom betalningen bara ska visas för det lag den gäller.
+    if (ctx.betalningar) {
+      const noll = { pengar: 0, material: 0 };
+      this._emit('proposalSettled', { type: p.type, passed: p.passed, misslyckat, yesCount, ohDelta: this.S.oh - ohFore,
+        teams: this.S.teams.map((t, i) => {
+          const b = ctx.betalningar.find(x => x.teamId === t.id), betalt = b?.betalt || noll;
+          return { teamId: t.id, begart: b?.begart || noll, betalt: { ...betalt },
+            fatt: { pengar: t.pengar - fore[i].pengar + betalt.pengar, material: t.material - fore[i].material + betalt.material } };
+        }) });
+    }
+    this._emit('proposalResolved', { type: p.type, votes: { ...p.votes }, passed: p.passed, yesCount, ...(misslyckat && { misslyckat }) });
   }
   // GENERELLA ERBJUDANDEN (Klara 2026-12-07): individuell JA/NEJ som Sponsrat, men utfallet beskrivs
   // deklarativt i events.js med samma effektspråk som dilemman:
@@ -565,12 +601,14 @@ export class EcoLoco {
     this._emit('award', { round: this.S.round, ...this._computeAwards() });
 
     // nollställ rund-scope
+    // KARENS (politics.karens): spara det som lades fram i årets Ö-råd FÖRE nollställningen → spärrat i nästa råd.
+    if (c.politics?.karens) this.S.proposalKarens = [...this.S.usedProposals];
     this.S.gronQueued = 0; this.S.proposal = null; this.S.proposedBy = []; this.S.usedProposals = [];
     this.S.banDirtyThisRound = this.S.banDirtyNextRound; this.S.banDirtyNextRound = false;
     this.S.banAllThisRound = this.S.banAllNextRound; this.S.banAllNextRound = false;                               // 🌳 Naturreservat
     this.S.banDirtySektorThisRound = this.S.banDirtySektorNextRound; this.S.banDirtySektorNextRound = null;        // 🚫 Sektorblockad
     this.S.buildDiscountThisRound = this.S.buildDiscountNextRound; this.S.buildDiscountNextRound = 0;              // 🏗️ Byggboom
-    this.S.teams.forEach(t => { t.choice = null; t._roundOh = 0; t._roundCards = []; t._builtThisYear = 0; t._gronThisYear = 0; });   // Expansion + gemensam-räknare nollas vid årsskifte
+    this.S.teams.forEach(t => { t.choice = null; t._roundOh = 0; t._roundCards = []; t._builtThisYear = 0; t._gronThisYear = 0; t._prestThisYear = false; });   // Expansion + gemensam-räknare + prestationstaket nollas vid årsskifte
 
     this._emit('roundEnd', { round: this.S.round });
 
@@ -580,8 +618,9 @@ export class EcoLoco {
     // (2) sista rundan: vinstvillkoret (öh ≥ threshold → rikaste vinner) är ORÖRT. Kris-grinden gäller
     //     bara MITT i spelet (runda < rounds) → ingen omspelning av själva slutrundan.
     // KRÖNING (cfg.kroning, Klara 2026-11-27): sista året får också ett ÖRÅD. Domen faller först när det
-    // beslutet är verkställt → avslutaSistaOradet(). Utan flaggan (skola/test/lokalt) oförändrat.
-    if (this.S.round >= c.rounds && c.kroning) {
+    // beslutet är verkställt → avslutaSistaOradet(). Utan flaggan (test/lokalt) oförändrat.
+    // cfg.sistaOrad slår på rådet oberoende av kröningen (Skola); utelämnat → följer kroning (Flash, Mellan).
+    if (this.S.round >= c.rounds && (c.sistaOrad ?? c.kroning)) {
       this.S.finalOrad = true;
       this.S.powerTeam = this._powerTeamForRound(this.S.round + 1);   // turordningen fortsätter ett steg
       this._rollRoundProposals();
@@ -640,6 +679,7 @@ export class EcoLoco {
       // Ingen aktiv kris → starta om öh föll till/under krisZon vid detta bokslut.
       if (this.S.oh <= c.krisZon) {
         this.S.inCrisis = true;
+        this.S.krisAntal = (this.S.krisAntal || 0) + 1;   // skärmarna visar rutan bara för partiets första kris (överlever omladdning)
         this.S.krisReplaysLeft = c.krisMaxReplay;   // färskt omspels-tak per kris (en senare, separat kris får egna 2)
         this._emit('crisis', { on: true, oh: this.S.oh, replaysLeft: this.S.krisReplaysLeft });
       }
@@ -714,9 +754,25 @@ export class EcoLoco {
   // Varje händelse max 1 gång/spel (firedCompanyEvents). Köposter är färdigberäknade:
   //   { id, namn, text, teamId, warn, dPengar, dMaterial, ohalsa }.
   _queueCompanyEvent(post) {
+    if (this._handelseStopp) return;                // året tar slut → händelsen utlöses inte och är inte förbrukad
     this.S.firedCompanyEvents.push(post.id);
     this.S.companyEventQueue.push(post);
     if (!this.S.activeCompanyEvent) this._processNextCompanyEvent();
+  }
+  // HÄNDELSESTOPP (Klara 2026-12-17): servern slår på det när året tar slut (3 s kvar / alla klara) och av när nästa byggtid börjar.
+  // Kön NOLLSTÄLLS: det som inte hann visas har varken haft effekt eller förbrukats, och kan utlösas igen senare om villkoret
+  // stämmer då. Detsamma gäller väntande öhälsohändelser (kvalificeras på nytt vid bokslutet). Av som default (simulatorer, tester).
+  handelseStopp(on) {
+    this._handelseStopp = !!on;
+    const S = this.S; if (!S || S.over) return;
+    if (on) {
+      const bort = new Set(S.companyEventQueue.map(p => p.id));
+      S.firedCompanyEvents = S.firedCompanyEvents.filter(id => !bort.has(id));
+      S.companyEventQueue = []; S.pendingOhalsa = [];
+    } else if (S.resursbristAktiv) {                // pågående tillstånd som började i bokslutet → rutan visas nu i stället
+      const def = OHALSA_EVENTS.find(d => d.trigger.typ === 'resursbrist');
+      if (def && !S.firedCompanyEvents.includes(def.id)) this._queueOhalsa(def);
+    }
   }
   _processNextCompanyEvent() {
     if (!this.S.companyEventQueue.length) return;
@@ -770,7 +826,7 @@ export class EcoLoco {
     const d = { pengar: 0, material: 0 };
     d[c.resource] = -c.loss;
     this._queueCompanyEvent({ id: c.id, namn: c.namn, text: c.text, teamId: t.id, warn: true,
-      dPengar: d.pengar, dMaterial: d.material, ohalsa: c.ohalsa });
+      dPengar: d.pengar, dMaterial: d.material, ohalsa: this.cfg.crisisOhalsa?.[grad] ?? c.ohalsa });
     return true;
   }
   // ACTION (server/simulator): köa kriser vars villkor (skada + årskrav) redan är uppfyllda men som
@@ -796,6 +852,16 @@ export class EcoLoco {
     const t = this.team(teamId);
     const fired = id => this.S.firedCompanyEvents.includes(id);
 
+    // NYA PRESTATIONSMOTORN (cfg.prestation; Mellan, beslut 2026-12-16). Utan cfg.prestation (Flash/Skola) gäller de
+    // gamla reglerna nedan ORÖRDA. Gemensam satsning och Uppror ligger utanför prestationstaket och körs som förut.
+    if (this.cfg.prestation) {
+      this._checkPrestationer(t, card);
+      // Gemensam satsning/Uppror: tidigast år 2 (cfg.prestation.*.minYear). Före dess köas/förbrukas/reserveras inget; villkoren utvärderas på nytt vid varje bygge.
+      if (!fired('gemensamsatsning') && this.S.round >= (this.cfg.prestation.gemensamsatsning?.minYear ?? 1) && this.S.teams.every(x => x._gronThisYear >= 1)) this._queueGemensam('gemensamsatsning');
+      this._checkUppror();
+      return;
+    }
+
     // GRÖNA FONDEN: 3 gröna byggnader totalt.
     if (!fired('gronafonden') && t.gronBuilt >= 3) this._queuePrestation('gronafonden', t.id);
 
@@ -815,10 +881,44 @@ export class EcoLoco {
 
     this._checkUppror();
   }
+  // ── PRESTATIONSMOTORN (Mellan): fyra individuella prestationer, max EN per företag och spelår (modell C) ──
+  // Prioritet vid samtidig kvalificering. Bortprioriterade/blockerade händelser köas INTE, markeras INTE som förbrukade och
+  // reserveras inte: de förblir tillgängliga för alla företag och utvärderas på nytt vid nästa bygge (samma år av ett annat
+  // företag, eller ett senare år). Engångsregeln per parti (firedCompanyEvents) gäller oförändrad. Se design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md §3.
+  _produktion(t) {   // företagets TOTALA årliga produktionskapacitet (pengar + material) ur alla dess byggnader
+    const bank = buildingsForRegion(t.id);
+    return t.slots.reduce((s, sl) => { const b = bank.find(x => x.tier === sl.tier); return s + (b ? b.gp + b.gm : 0); }, 0);
+  }
+  _lagstProduktion(t) {   // delad lägsta räknas: lagets kapacitet <= alla andras (jämförs efter det aktuella bygget)
+    const mig = this._produktion(t);
+    return this.S.teams.every(o => o.id === t.id || mig <= this._produktion(o));
+  }
+  _checkPrestationer(t, card) {
+    const P = this.cfg.prestation, round = this.S.round, fired = id => this.S.firedCompanyEvents.includes(id);
+    if (t._prestThisYear) return;                                   // taket: max en individuell prestation/företag/spelår
+    const gron = card.oh > 0;
+    const krav = {
+      framtidsvisionar: () => { const c = P.framtidsvisionar;
+        if (!gron || round < c.minYear || t._gronStreak < c.svit) return false;
+        if (new Set(t._gronStreakYears.slice(-c.svit)).size < c.minSpelar) return false;     // obruten svit fördelad över minst 2 spelår
+        return !c.lagstProduktion || this._lagstProduktion(t); },
+      gronomstallning: () => { const c = P.gronomstallning;
+        return gron && round >= c.minYear && t._gronStreak >= c.svit && t.smutsigBuilt >= c.smutsiga; },   // bara nivån smutsig; standard räknas inte
+      gronafonden: () => round >= P.gronafonden.minYear && t.gronBuilt >= P.gronafonden.minGron
+        && t.totalImpact >= P.gronafonden.minNetto,                  // bara egna byggens värden, inkl. det nyss uppförda; inga gemensamma effekter
+      expansion: () => round >= P.expansion.minYear && t._builtThisYear >= P.expansion.minByggen,
+    };
+    for (const id of P.prioritet) {
+      if (fired(id) || !krav[id]()) continue;                       // redan slagit i partiet, eller villkoret ej uppfyllt
+      this._queuePrestation(id, t.id); t._prestThisYear = true;     // den högst prioriterade fyrar; övriga väntar (ej förbrukade)
+      return;
+    }
+  }
   // UPPROR: rikaste lagets kapital ≥ näst rikaste + margin. ⚠ margin är PRELIMINÄR (company-events.js).
   _checkUppror() {
     if (!this.cfg.features?.companyEvents) return;
     if (this.S.firedCompanyEvents.includes('uppror')) return;
+    if (this.S.round < (this.cfg.prestation?.uppror?.minYear ?? 1)) return;   // år 1: ingen automatisk popup (varken köad eller förbrukad)
     const kap = x => x.pengar + x.material;
     const sorted = [...this.S.teams].sort((a, b) => kap(b) - kap(a));
     const margin = companyEventById('uppror').trigger.margin;
@@ -839,7 +939,7 @@ export class EcoLoco {
       if (t.sektor === 'pengar') dP += def.reward.huvudresurs; else dM += def.reward.huvudresurs;
     }
     this._queueCompanyEvent({ id, namn: def.namn, text: def.text, teamId, warn: def.warn,
-      dPengar: dP, dMaterial: dM, ohalsa: def.ohalsa || 0 });
+      dPengar: dP, dMaterial: dM, ohalsa: this.cfg.companyEventOverride?.[id]?.ohalsa ?? (def.ohalsa || 0) });
   }
   // Köa en GEMENSAM händelse som träffar alla fyra lag (+5 huvudresurs var).
   _queueGemensam(id) {
@@ -861,7 +961,7 @@ export class EcoLoco {
   _qualifyPendingOhalsa() {
     if (!this.cfg.features?.ohalsaEvents) return;
     for (const def of OHALSA_EVENTS) if (def.trigger.typ === 'resursbrist') this._updateResursbrist(def);   // omedelbar, oförändrad
-    this._pendIf('miljolyft', (this.S.oh - this.S.ohAtYearStart) >= 15);
+    this._pendIf('miljolyft', (this.S.oh - this.S.ohAtYearStart) >= this.cfg.miljolyftNetto);
     for (const def of OHALSA_EVENTS) {
       if (def.trigger.typ !== 'troskel') continue;
       if (def.complex && !this.cfg.features?.complexEvents) continue;
@@ -904,7 +1004,7 @@ export class EcoLoco {
   _checkMiljolyft() {
     if (!this.cfg.features?.ohalsaEvents) return;
     if (this.S.firedCompanyEvents.includes('miljolyft')) return;
-    if ((this.S.oh - this.S.ohAtYearStart) >= 15) this._queueOhalsa(ohalsaEventById('miljolyft'));
+    if ((this.S.oh - this.S.ohAtYearStart) >= this.cfg.miljolyftNetto) this._queueOhalsa(ohalsaEventById('miljolyft'));
   }
   // RESURSBRIST (Skola): långvarigt tillstånd. Aktiveras ≤pa, upphör ≥av (hysteres). Visas en gång/spel.
   _updateResursbrist(def) {
@@ -933,6 +1033,7 @@ export class EcoLoco {
     if (!this.S || this.S.over) return { ok: false, reason: 'inget aktivt parti' };
     const def = gmEventById(id);
     if (!def) return { ok: false, reason: 'okänd GM-händelse' };
+    if (this._handelseStopp) return { ok: false, reason: 'året tar slut — går att köra igen nästa år' };
     if (this.S.firedCompanyEvents.includes(id)) return { ok: false, reason: 'redan använd denna spelomgång' };
     const teams = this._gmEventTeams(def);
     this._queueCompanyEvent({ id, namn: def.namn, text: def.text, warn: def.warn, teams, ohalsa: 0 });
@@ -965,7 +1066,9 @@ export class EcoLoco {
     if (_gr && _gr.granskning && !this.cfg.granskningTest) return { ok: false, reason: 'under granskning (ej aktiverad)' };
     const cur = this.S.proposal;
     if (cur && !cur.resolved) return { ok: false, reason: 'ett beslut i taget' };
-    const kind = choice.kind || (this._decisionPool().find(p => p.id === choice.id)?._kind) || 'dilemma';
+    const panel = this.cfg.gmPanel;       // spelledarpanelens urval (spec/config/gm-panel.js): utanför listan kan inget aktiveras från panelen
+    if (panel && !this.cfg.granskningTest && !panel.some(p => p.id === choice.id)) return { ok: false, reason: 'inte i spelledarpanelen' };   // (granskningTest = lokalt testläge, aldrig i drift)
+    const kind = choice.kind || panel?.find(p => p.id === choice.id)?.kind || (this._decisionPool().find(p => p.id === choice.id)?._kind) || 'dilemma';
     const res = this.openOradDecision({ id: choice.id, kind });
     if (res && res.ok) this.S.gmDecisionsUsed.push(choice.id);
     return res;
@@ -973,7 +1076,8 @@ export class EcoLoco {
   // Välj (utan att öppna) ett ej-använt beslut ur de befintliga bankerna. Servern använder detta för
   // att slumpa och sedan sätta upp sitt röst-/pausflöde. SLUMPEN SKER BARA på GM:s aktiva handling.
   gmPickRandomDecision(rng = Math.random) {
-    const pool = this._decisionPool().filter(p => !this.S.gmDecisionsUsed.includes(p.id));
+    const alla = this.cfg.gmPanel ? this.cfg.gmPanel.map(p => ({ id: p.id, _kind: p.kind })) : this._decisionPool();   // panelens urval styr även slumpen
+    const pool = alla.filter(p => !this.S.gmDecisionsUsed.includes(p.id));
     if (!pool.length) return null;
     const pick = pool[Math.floor(rng() * pool.length)];
     return { id: pick.id, kind: pick._kind };

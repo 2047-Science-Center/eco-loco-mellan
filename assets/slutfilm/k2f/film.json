@@ -1,0 +1,35 @@
+{
+ "film": "maktspelet-k2f-flash-vinst",
+ "duration_s": 18.01,
+ "sprak": [
+  "sv"
+ ],
+ "master": "film.mp3",
+ "rigg_cues": "rigg-cues.json",
+ "repliker": [
+  {
+   "rad": "fv1",
+   "text": "Ön klarade sig.",
+   "start": 0.6,
+   "slut": 2.04
+  },
+  {
+   "rad": "fv2",
+   "text": "Ni tjänade pengar, och tog hand om ön. Ni fick ut det mesta av båda.",
+   "start": 2.26,
+   "slut": 8.047
+  },
+  {
+   "rad": "fv3",
+   "text": "Ingen blir rik på en död ö.",
+   "start": 8.3,
+   "slut": 11.207
+  },
+  {
+   "rad": "fv4",
+   "text": "Men bara ett företag blev rikast. Vem?",
+   "start": 11.507,
+   "slut": 16.307
+  }
+ ]
+}

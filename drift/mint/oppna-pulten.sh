@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # oppna-pulten.sh — startar strateg-coachen (AI-strategicoach för coach-iPaden, port 8790) och öppnar
 # spelledar-pulten i webbläsaren (helskärm = tryck F11 själv).
-# Mål för skrivbordsknappen "Öppna spelledar-pulten" (installeras av installera-knappar.sh). Körs på navet.
+# Mål för skrivbordsknappen "Öppna spelledar-pulten" och för autostarten vid inloggning (båda läggs av installera-knappar.sh). Körs på navet.
 #
 # Coachen är INGEN alltid-på-tjänst (Klara 2026-11-30): den startas med pulten och får dö vid omstart/
 # uppdatering (uppdatera.sh stoppar den, så nästa pult-öppning kör ny kod). Redan igång → rörs inte.
@@ -16,6 +16,12 @@ if [ -d "$STRATEG" ] && ! (ss -ltn 2>/dev/null | grep -q ':8790 '); then
   fi
   # full sökväg i kommandoraden → uppdatera.sh kan stoppa den med pkill -f "strateg/server/index.js"
   (cd "$STRATEG" && setsid nohup node "$STRATEG/server/index.js" >>"$LOGG" 2>&1 </dev/null &)
+fi
+
+# --vid-start (autostart vid inloggning): vänta in servern och nätverket, annars öppnas en felsida eller iPaden får fel adress.
+if [ "${1:-}" = "--vid-start" ]; then
+  for _ in $(seq 1 90); do curl -fsS -m 2 http://localhost:8765/time >/dev/null 2>&1 && break; sleep 2; done
+  for _ in $(seq 1 30); do ip -4 route get 1.1.1.1 >/dev/null 2>&1 && break; sleep 2; done
 fi
 
 # Öppna pulten via en adress som iPadsen når → panelens COACH-iPad-ruta visar en länk som

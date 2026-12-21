@@ -15,7 +15,9 @@ let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
 
 function eng(opts = {}) {
-  return new EcoLoco({ seed: 7, ...VARIANTS.mellan, autoEventAtStart: false, ...opts });
+  // prestation: null = de GAMLA prestationsreglerna (som Skola fortfarande kör). Mellans nya villkor (år 2/3/4, taket m.m.)
+  // testas i tools/mellan-balans-test.js. Övriga Mellan-värden (Uppror 0 öhälsa m.m.) gäller som vanligt.
+  return new EcoLoco({ seed: 7, ...VARIANTS.mellan, prestation: null, autoEventAtStart: false, ...opts });
 }
 // Alla lag lika rika → ingen uppror-marginal (isolerar bygg-triggarna).
 function allEqual(e, n = 120) { e.getState().teams.forEach(t => { t.pengar = n; t.material = n; }); }
@@ -116,7 +118,7 @@ console.log('6) FRAMTIDSVISIONÄR: sist i resurser + 2 gröna i rad → +5/+5, p
   ok(!got(evs, 'gronomstallning'), 'grön omställning INTE förbrukad samtidigt (prioritet framtidsvisionär)');
 }
 
-console.log('7) UPPROR: rikaste betydligt rikare → −15 pengar, −10 material, −3 öhälsa');
+console.log('7) UPPROR: rikaste betydligt rikare → −15 pengar, −10 material, 0 öhälsa (Mellan, beslut 2026-12-16; var −3)');
 {
   const e = eng(); e.start();
   const evs = []; e.on('companyEvent', p => evs.push(p));
@@ -130,7 +132,7 @@ console.log('7) UPPROR: rikaste betydligt rikare → −15 pengar, −10 materia
   ok(up, 'uppror utlöst när ett lag är betydligt rikare');
   ok(up && up.teamId === 'aker', 'rikaste laget (aker) drabbas');
   ok(up && up.dPengar === -15 && up.dMaterial === -10, '−15 pengar, −10 material');
-  ok(up && up.ohalsa === -3, '−3 öhälsa');
+  ok(up && up.ohalsa === 0, '0 öhälsa (Mellan; Skola behåller −3, se mellan-balans-test)');
 }
 
 console.log('8) UPPROR triggas INTE vid liten resursskillnad');

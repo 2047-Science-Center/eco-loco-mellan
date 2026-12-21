@@ -1,3 +1,5 @@
+> **UPPDATERAD 2026-12-16:** standardbyggnadens öhälsopåverkan är nu **−2** (var −3) i alla tre versioner (smutsig −6 och grön +3 oförändrade). Mellan och Skola delar även nya händelsevärden (kriser −3/−6, Uppror 0, Miljölyft +18, nya prestationsvillkor och tak); se `Kontext/beslut.md` och `design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md`. Övriga siffror i dokumentet är historiska där de avviker.
+
 # BALANS — var alla centrala balansvärden ändras
 
 Kort karta över VAR i koden varje balanssiffra i Maktspelet / Eco Loco Mellan sitter.
@@ -85,7 +87,7 @@ Varje rad = ett kort-tier med fälten:
 | tier | kp | km | gp | gm | oh |
 |---|---|---|---|---|---|
 | smutsig | 8 | 0 | 0 | 9 | −6 |
-| standard | 8 | 6 | 0 | 7 | −3 |
+| standard | 8 | 6 | 0 | 7 | −2 |
 | gron | 14 | 10 | 0 | 5 | +3 |
 
 **PENGAR_HAND** (inkomst i `gp` = pengar; betalar `km` i material):
@@ -93,7 +95,7 @@ Varje rad = ett kort-tier med fälten:
 | tier | kp | km | gp | gm | oh |
 |---|---|---|---|---|---|
 | smutsig | 0 | 8 | 9 | 0 | −6 |
-| standard | 6 | 8 | 7 | 0 | −3 |
+| standard | 6 | 8 | 7 | 0 | −2 |
 | gron | 10 | 14 | 5 | 0 | +3 |
 
 Mönster: smutsigt = billigast + högst avkastning + värst för ön (oh −6); grönt = dyrast + lägst

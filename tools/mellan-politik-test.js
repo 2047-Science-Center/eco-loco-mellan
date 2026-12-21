@@ -1,6 +1,7 @@
 // tools/mellan-politik-test.js — RIKTAT test för den omarbetade politikbanken (2026-11-19).
 // Verifierar Klara/Josef-besluten: gemensam 15-förslagsbank, fyra kategorier, Mellans fasta
-// kategorikvoter, Industriskatt/Naturbruksskatt-symmetrin, borttagna förslag, Skolas slumpurval.
+// kategorikvoter (fyra förslag sedan 2026-12-16), Industriskatt/Naturbruksskatt-symmetrin, borttagna förslag och att
+// Skola delar Mellans regler. Karens och sista rådet testas i orad-urval-test.js.
 // Assertions → exit 1 vid fel.
 //
 //   node tools/mellan-politik-test.js
@@ -50,7 +51,7 @@ console.log('3) Industriskatt (id sektorskatt) behåller id, nytt namn; Naturbru
   ok(natPot.from === 'sectorMaterial' && natPot.to === 'sectorPengar', 'Naturbruksskatt: material→pengar (spegel)');
 }
 
-console.log('4) Mellans fasta fördelning: exakt 1 future + 1 sector + 2 cooperation + 1 polluter');
+console.log('4) Mellans fasta fördelning: exakt 1 av varje kategori');
 {
   const mellan = loadVariant('mellan');
   const sel = { proposalCount: mellan.politics.proposalCount, ...mellan.politics.selection };
@@ -60,12 +61,12 @@ console.log('4) Mellans fasta fördelning: exakt 1 future + 1 sector + 2 coopera
     for (let seed = 1; seed <= 60; seed++) {
       const { chosen, warnings } = selectProposals(PROPOSALS, sel, { isEligible, rng: makeRng(seed) });
       const c = catCount(chosen);
-      if (!(chosen.length === 5 && c.future === 1 && c.sector === 1 && c.cooperation === 2 && c.polluter === 1)) allOk = false;
+      if (!(chosen.length === 4 && c.future === 1 && c.sector === 1 && c.cooperation === 1 && c.polluter === 1)) allOk = false;
       if (!uniq(chosen)) noDupes = false;
       if (warnings.length) noWarn = false;
     }
   }
-  ok(allOk, '120 Ö-råd (öh 50 + 10, seed 1–60): alltid 1/1/2/1, totalt 5');
+  ok(allOk, '120 Ö-råd (öh 50 + 10, seed 1–60): alltid 1/1/1/1, totalt 4');
   ok(noDupes, 'aldrig dubbletter inom ett Ö-råd');
   ok(noWarn, 'aldrig varningar (alla kategorier har nog med giltiga förslag)');
 }
@@ -88,38 +89,34 @@ console.log('5) krispaket-eligibility inom cooperation-kvoten');
 console.log('6) Industriskatt + Naturbruksskatt: symmetriska och aldrig negativa');
 {
   // Stagea ett förslag direkt (förbi urvals-gaten) och kör _resolveProposal, som golden-testet gör.
-  function resolve(type, pengar) {
+  function resolve(type, saldo, cur = 'pengar') {
     const engine = new EcoLoco(); engine.start();
     const S = engine.getState();
-    for (const t of S.teams) t.pengar = pengar[t.id];
+    for (const t of S.teams) t[cur] = saldo[t.id];
     S.proposal = { type, by: 'aker', votes: {}, resolved: false, passed: false };
     S.teams.forEach((t, i) => { S.proposal.votes[t.id] = (i !== 3); });   // 3 ja → passerar grinden
     engine._resolveProposal();
-    return Object.fromEntries(engine.getState().teams.map(t => [t.id, t.pengar]));
+    return Object.fromEntries(engine.getState().teams.map(t => [t.id, t[cur]]));
   }
   // aker/skog = materialsektor (Oxen/Björnen); tundra/stad = pengarsektor (Räven/Örnen).
   const start = { aker: 100, skog: 100, tundra: 100, stad: 100 };
   const ind = resolve('sektorskatt', start);       // pengar→material: tundra/stad −12, aker/skog +12
-  const nat = resolve('naturbruksskatt', start);    // material→pengar: aker/skog −12, tundra/stad +12
+  const nat = resolve('naturbruksskatt', start, 'material');    // i material: aker/skog −12, tundra/stad +12
   ok(ind.tundra === 88 && ind.stad === 88 && ind.aker === 112 && ind.skog === 112, 'Industriskatt: Räven/Örnen 88, Oxen/Björnen 112');
-  ok(nat.aker === 88 && nat.skog === 88 && nat.tundra === 112 && nat.stad === 112, 'Naturbruksskatt: Oxen/Björnen 88, Räven/Örnen 112 (spegel)');
+  ok(nat.aker === 88 && nat.skog === 88 && nat.tundra === 112 && nat.stad === 112, 'Naturbruksskatt: Oxen/Björnen 88, Räven/Örnen 112 i material (spegel)');
   // Fattig betalare → golvas vid 0, blir aldrig negativ.
-  const poor = resolve('naturbruksskatt', { aker: 5, skog: 100, tundra: 100, stad: 100 });
+  const poor = resolve('naturbruksskatt', { aker: 5, skog: 100, tundra: 100, stad: 100 }, 'material');
   ok(poor.aker === 0, 'fattig betalare golvas vid 0 (betalar allt, aldrig negativt)');
 }
 
-console.log('7) Skola: samma bank, men oförändrat SLUMPURVAL (inga kategorikvoter)');
+console.log('7) Skola delar Mellans politikregler (2026-12-16)');
 {
-  const skola = loadVariant('skola');
-  ok(Object.keys(skola.politics.selection.quotas || {}).length === 0, 'Skola har inga kategorikvoter');
-  const sel = { proposalCount: skola.politics.proposalCount, ...skola.politics.selection };
-  const { chosen, warnings } = selectProposals(PROPOSALS, sel, { isEligible: p => proposalEligible(p, { oh: 50, cfg }), rng: makeRng(11) });
-  ok(chosen.length === 5 && uniq(chosen), 'Skola: 5 slumpade förslag utan dubbletter');
-  ok(chosen.every(id => proposalById(id)), 'alla ur den gemensamma 15-banken');
-  ok(warnings.length === 0, 'inga varningar');
+  const skola = loadVariant('skola'), mellan = loadVariant('mellan');
+  ok(skola.politics === mellan.politics, 'samma regelobjekt (spec/config/shared-politics.js)');
+  ok(skola.sistaOrad === true && !skola.kroning, 'Skola har sista rådet påslaget utan kröning');
 }
 
-console.log('8) Motor-integration: Mellan-varianten ger 1/1/2/1 i S.proposalChoices');
+console.log('8) Motor-integration: Mellan-varianten ger 1/1/1/1 i S.proposalChoices');
 {
   // Motorn använder cfg.seed + round för rng (se _rollProposalChoices). Kör några år.
   const mellan = loadVariant('mellan');
@@ -129,9 +126,9 @@ console.log('8) Motor-integration: Mellan-varianten ger 1/1/2/1 i S.proposalChoi
     engine.start();
     const picks = engine.getState().proposalChoices;
     const c = catCount(picks);
-    if (!(picks.length === 5 && c.future === 1 && c.sector === 1 && c.cooperation === 2 && c.polluter === 1)) allOk = false;
+    if (!(picks.length === 4 && c.future === 1 && c.sector === 1 && c.cooperation === 1 && c.polluter === 1)) allOk = false;
   }
-  ok(allOk, 'motorn (new EcoLoco(mellan)) ger 1/1/2/1 i proposalChoices');
+  ok(allOk, 'motorn (new EcoLoco(mellan)) ger 1/1/1/1 i proposalChoices');
 }
 
 console.log(fails === 0 ? '\n[mellan-politik] ALLA TESTER OK' : `\n[mellan-politik] ${fails} TEST MISSLYCKADES`);

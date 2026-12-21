@@ -1,0 +1,837 @@
+{
+ "dilemman": {
+  "algblomning": {
+   "A": {
+    "utfall": "A",
+    "oh": 52,
+    "pengar": [
+     18,
+     12,
+     14,
+     24
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 30,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "oljefynd": {
+   "A": {
+    "utfall": "A",
+    "oh": 32,
+    "pengar": [
+     24,
+     18,
+     32,
+     42
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 44,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "markkonflikt": {
+   "A": {
+    "utfall": "A",
+    "oh": 35,
+    "pengar": [
+     34,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 43,
+    "pengar": [
+     24,
+     18,
+     28,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "urskog": {
+   "A": {
+    "utfall": "A",
+    "oh": 32,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     38,
+     34,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 44,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "naturreservat_flash": {
+   "A": {
+    "utfall": "A",
+    "oh": 52,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 40,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "leveransstopp_flash": {
+   "A": {
+    "utfall": "A",
+    "oh": 40,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     36,
+     32,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 40,
+    "pengar": [
+     24,
+     18,
+     30,
+     40
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "bra_skord_flash": {
+   "A": {
+    "utfall": "A",
+    "oh": 36,
+    "pengar": [
+     32,
+     26,
+     28,
+     38
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 50,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "turistboom": {
+   "A": {
+    "utfall": "A",
+    "oh": 34,
+    "pengar": [
+     24,
+     18,
+     30,
+     40
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 42,
+    "pengar": [
+     28,
+     22,
+     24,
+     34
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "stormflod": {
+   "A": {
+    "utfall": "A",
+    "oh": 46,
+    "pengar": [
+     8,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 46,
+    "pengar": [
+     20,
+     14,
+     16,
+     26
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "fororenaren_betalar": {
+   "A": {
+    "utfall": "A",
+    "oh": 48,
+    "pengar": [
+     24,
+     6,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 48,
+    "pengar": [
+     21,
+     15,
+     17,
+     27
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "jarnvag": {
+   "A": {
+    "utfall": "A",
+    "oh": 34,
+    "pengar": [
+     32,
+     26,
+     28,
+     38
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 46,
+    "pengar": [
+     20,
+     14,
+     16,
+     26
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "vattenbrist": {
+   "A": {
+    "utfall": "A",
+    "oh": 36,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     36,
+     32,
+     18,
+     14
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 36,
+    "pengar": [
+     24,
+     18,
+     30,
+     40
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "overgiven_industri": {
+   "A": {
+    "utfall": "A",
+    "oh": 42,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     34,
+     30,
+     26,
+     22
+    ]
+   },
+   "B": {
+    "utfall": "B",
+    "oh": 52,
+    "pengar": [
+     20,
+     14,
+     16,
+     26
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  }
+ },
+ "rost": {
+  "sponsrat": {
+   "alla_ja": {
+    "oh": 34,
+    "pengar": [
+     39,
+     33,
+     35,
+     45
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "ingen_ja": {
+    "oh": 40,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "tva_ja": {
+    "oh": 34,
+    "pengar": [
+     39,
+     33,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "miljofond": {
+   "alla_ja": {
+    "oh": 56,
+    "pengar": [
+     19,
+     13,
+     15,
+     25
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "ingen_ja": {
+    "oh": 40,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "tva_ja": {
+    "oh": 48,
+    "pengar": [
+     19,
+     13,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  },
+  "klimatavtal": {
+   "alla_ja": {
+    "oh": 64,
+    "pengar": [
+     19,
+     13,
+     15,
+     25
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "ingen_ja": {
+    "oh": 40,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   },
+   "tva_ja": {
+    "oh": 40,
+    "pengar": [
+     24,
+     18,
+     20,
+     30
+    ],
+    "material": [
+     26,
+     22,
+     18,
+     14
+    ]
+   }
+  }
+ },
+ "parti": [
+  {
+   "seed": 11,
+   "rader": [
+    {
+     "ar": 1,
+     "beslut": "miljofond",
+     "utfall": "beslut",
+     "oh": 66,
+     "pengar": [
+      30,
+      30,
+      30,
+      30
+     ],
+     "material": [
+      35,
+      35,
+      35,
+      35
+     ]
+    },
+    {
+     "ar": 2,
+     "beslut": "klimatavtal",
+     "utfall": "beslut",
+     "oh": 58,
+     "pengar": [
+      22,
+      22,
+      31,
+      31
+     ],
+     "material": [
+      36,
+      36,
+      27,
+      27
+     ]
+    },
+    {
+     "ar": 3,
+     "beslut": "vattenbrist",
+     "utfall": "A",
+     "oh": 46,
+     "pengar": [
+      14,
+      14,
+      39,
+      39
+     ],
+     "material": [
+      54,
+      54,
+      19,
+      19
+     ]
+    },
+    {
+     "ar": 4,
+     "beslut": "bra_skord_flash",
+     "utfall": "B",
+     "oh": 48,
+     "pengar": [
+      6,
+      6,
+      54,
+      54
+     ],
+     "material": [
+      69,
+      69,
+      11,
+      11
+     ]
+    }
+   ],
+   "slut": {
+    "over": true,
+    "oh": 44,
+    "ar": 4
+   }
+  },
+  {
+   "seed": 23,
+   "rader": [
+    {
+     "ar": 1,
+     "beslut": "turistboom",
+     "utfall": "A",
+     "oh": 44,
+     "pengar": [
+      35,
+      35,
+      45,
+      45
+     ],
+     "material": [
+      35,
+      35,
+      35,
+      35
+     ]
+    },
+    {
+     "ar": 2,
+     "beslut": "jarnvag",
+     "utfall": "B",
+     "oh": 42,
+     "pengar": [
+      23,
+      23,
+      42,
+      42
+     ],
+     "material": [
+      36,
+      36,
+      27,
+      27
+     ]
+    },
+    {
+     "ar": 3,
+     "beslut": "naturreservat_flash",
+     "utfall": "A",
+     "oh": 46,
+     "pengar": [
+      15,
+      15,
+      50,
+      50
+     ],
+     "material": [
+      44,
+      44,
+      19,
+      19
+     ]
+    },
+    {
+     "ar": 4,
+     "beslut": "klimatavtal",
+     "utfall": "beslut",
+     "oh": 38,
+     "pengar": [
+      7,
+      7,
+      65,
+      65
+     ],
+     "material": [
+      59,
+      59,
+      11,
+      11
+     ]
+    }
+   ],
+   "slut": {
+    "over": true,
+    "oh": 34,
+    "ar": 4
+   }
+  },
+  {
+   "seed": 42,
+   "rader": [
+    {
+     "ar": 1,
+     "beslut": "markkonflikt",
+     "utfall": "A",
+     "oh": 45,
+     "pengar": [
+      45,
+      35,
+      35,
+      35
+     ],
+     "material": [
+      35,
+      35,
+      35,
+      35
+     ]
+    },
+    {
+     "ar": 2,
+     "beslut": "jarnvag",
+     "utfall": "B",
+     "oh": 43,
+     "pengar": [
+      33,
+      23,
+      32,
+      32
+     ],
+     "material": [
+      36,
+      36,
+      27,
+      27
+     ]
+    },
+    {
+     "ar": 3,
+     "beslut": "oljefynd",
+     "utfall": "A",
+     "oh": 27,
+     "pengar": [
+      25,
+      15,
+      52,
+      52
+     ],
+     "material": [
+      44,
+      44,
+      19,
+      19
+     ]
+    },
+    {
+     "ar": 4,
+     "beslut": "urskog",
+     "utfall": "B",
+     "oh": 23,
+     "pengar": [
+      17,
+      7,
+      67,
+      67
+     ],
+     "material": [
+      59,
+      59,
+      11,
+      11
+     ]
+    }
+   ],
+   "slut": {
+    "over": true,
+    "oh": 17,
+    "ar": 4
+   }
+  }
+ ]
+}

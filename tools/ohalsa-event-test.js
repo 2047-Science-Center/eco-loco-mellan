@@ -49,15 +49,22 @@ console.log('2) NATUREN BLOMSTRAR vid öhälsa ≥70 → alla +5 huvudresurs, 0 
   ok(by.aker.dMaterial === 5 && by.tundra.dPengar === 5, 'rätt huvudresurs per sektor');
 }
 
-console.log('3) MILJÖLYFT vid minst +15 netto under ett år (bokslut)');
+console.log('3) MILJÖLYFT vid minst +18 netto under ett år (bokslut) — Mellan, beslut 2026-12-16 (var +15)');
 {
   const e = ohEng(); e.start(); allRich(e);
   const evs = []; e.on('companyEvent', p => evs.push(p));
-  for (let i = 0; i < 5; i++) e.selectCard('aker', 'gron');   // +3 each = +15 impact
-  e.endRound();                                                // oh 50 → 65, netto +15
+  for (let i = 0; i < 6; i++) e.selectCard('aker', 'gron');   // +3 each = +18 impact
+  e.endRound();                                                // oh 50 → 68, netto +18
   drainQueue(e);
-  ok(got(evs, 'miljolyft'), 'miljölyft vid netto +15');
-  ok(e.getState().oh === 65, `bokslut-öhälsa 65 (${e.getState().oh})`);
+  ok(got(evs, 'miljolyft'), 'miljölyft vid netto +18');
+  ok(e.getState().oh === 68, `bokslut-öhälsa 68 (${e.getState().oh})`);
+}
+{
+  const e = ohEng(); e.start(); allRich(e);
+  const evs = []; e.on('companyEvent', p => evs.push(p));
+  for (let i = 0; i < 5; i++) e.selectCard('aker', 'gron');   // +15 impact
+  e.endRound(); drainQueue(e);
+  ok(!got(evs, 'miljolyft'), 'ingen miljölyft vid netto +15 (Mellan kräver +18)');
 }
 
 console.log('3b) MILJÖLYFT INTE vid netto +12');
@@ -217,7 +224,7 @@ console.log('14) Byggnadernas miljöpåverkan oförändrad');
   const t = e.team('aker');
   e.selectCard('aker', 'gron');     ok(t.impactPos === 3, 'grön +3');
   e.selectCard('aker', 'smutsig');  ok(t.impactNeg === -6, 'smutsig −6');
-  e.selectCard('aker', 'standard'); ok(t.impactNeg === -9, 'standard −3 (totalt −9)');
+  e.selectCard('aker', 'standard'); ok(t.impactNeg === -8, 'standard −2 i Mellan (totalt −8; beslut 2026-12-16)');
 }
 
 console.log('15) Bokslut + kö + paus utan dubbla effekter');
@@ -278,11 +285,11 @@ console.log('17) Öhälsotrigger via BYGGE vid bokslut (36→34 → VÄRMEBÖLJA
 {
   const e = ohEng(); e.start(); allRich(e);
   const evs = []; e.on('companyEvent', p => evs.push(p));
-  e.getState().oh = 37;
-  e.selectCard('aker', 'standard');     // −3 impact → 34 ≤35
+  e.getState().oh = 36;
+  e.selectCard('aker', 'standard');     // −2 impact (Mellan) → 34 ≤35
   e.endRound();
   drainQueue(e);
-  ok(e.getState().oh === 34, 'bygge sänkte öhälsan 37→34');
+  ok(e.getState().oh === 34, 'bygge sänkte öhälsan 36→34');
   ok(got(evs, 'varmebolja'), 'VÄRMEBÖLJA registrerad via bygge');
 }
 

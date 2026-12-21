@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Röstprov — Centralmaktens avslut</title>
+<style>
+  :root { --bg:#2a2a1e; --panel:#363626; --gold:#d8b25a; --green:#6fbf73; --red:#d1685f; --dim:#8a8770; --txt:#efe9d2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:var(--bg); color:var(--txt); padding:22px; max-width:860px; margin:0 auto; }
+  h1 { font-size:20px; color:var(--gold); margin:0 0 4px; }
+  p.sub { color:var(--dim); margin:0 0 18px; font-size:13px; line-height:1.5; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  button { font:inherit; font-size:14px; border:1px solid #55543c; background:var(--panel); color:var(--txt); padding:10px 14px; border-radius:9px; cursor:pointer; }
+  button:hover { border-color:var(--gold); }
+  button.big { font-size:16px; font-weight:600; padding:14px 20px; background:#423f28; border-color:var(--gold); color:var(--gold); }
+  button.stop { border-color:var(--red); color:var(--red); }
+  .seg { background:var(--panel); border:1px solid #4a4934; border-radius:12px; padding:14px 16px; margin-bottom:14px; }
+  .seg h2 { font-size:14px; margin:0 0 10px; color:var(--gold); letter-spacing:.5px; text-transform:uppercase; }
+  .clip { display:flex; align-items:center; gap:10px; padding:7px 8px; border-radius:7px; cursor:pointer; }
+  .clip:hover { background:#3f3e2b; }
+  .clip.playing { background:#4a4a2c; outline:1px solid var(--gold); }
+  .clip .id { color:var(--dim); font-size:11px; font-family:ui-monospace,monospace; min-width:130px; }
+  .clip .t { font-size:14px; }
+  .now { position:sticky; top:0; background:#1f1f16; border:1px solid var(--gold); border-radius:10px; padding:12px 16px; margin-bottom:16px; min-height:46px; display:flex; align-items:center; gap:12px; z-index:5; }
+  .now .lbl { color:var(--gold); font-weight:600; font-size:13px; }
+  .now .txt { font-size:15px; }
+  label.sw { display:inline-flex; align-items:center; gap:7px; color:var(--dim); font-size:13px; cursor:pointer; }
+  .pill { font-size:11px; color:var(--dim); border:1px solid #4a4934; border-radius:20px; padding:3px 9px; }
+</style>
+</head>
+<body>
+<h1>Röstprov — Centralmaktens avslut (Flash)</h1>
+<p class="sub">
+  Så här låter rösterna som servern skickar till centralhögtalaren. Timing och slumpade kommentarer
+  matchar spelet. <b>PA</b> = det slitna högtalarljudet riggen faktiskt spelar; <b>rå</b> = obehandlad röst.
+</p>
+
+<div class="row">
+  <button class="big" id="play-allt">▶ Spela hela Flash-avslutet</button>
+  <button class="stop" id="stoppa">■ Stoppa</button>
+  <label class="sw"><input type="checkbox" id="pa" checked> PA-ljud (som i riggen)</label>
+</div>
+
+<div class="now" id="now"><span class="lbl">—</span><span class="txt">tryck på en knapp för att höra</span></div>
+
+<div class="seg">
+  <h2>Hela sekvensen i delar</h2>
+  <div class="row">
+    <button data-seq="orad">① Örådet samlas</button>
+    <button data-seq="pris">② Prisutdelning (Flash)</button>
+    <button data-seq="kron-vinst">③ Kröning — vinst (Oxen)</button>
+    <button data-seq="kron-ingen">③ Kröning — ön föll</button>
+  </div>
+  <div class="row" style="margin-top:2px">
+    <span class="pill">kröning, annat lag:</span>
+    <button data-kron="bjornen">Björnen</button>
+    <button data-kron="raven">Räven</button>
+    <button data-kron="ornen">Örnen</button>
+  </div>
+</div>
+
+<div class="seg" id="ref"></div>
+
+<script>
+const PA = () => document.getElementById('pa').checked;
+const nowEl = document.getElementById('now');
+const src = id => `assets/audio/rost/${id}${PA() ? '_pa' : ''}.mp3`;
+
+// text per röst-id (ur tools/generera-rost.js)
+const T = {
+  ar_gatt_flash:'Fyra år har gått. Nu avgörs öns framtid.',
+  orad_samlas:'Örådet samlas. Hur har det gått i år?',
+  namn_oxen:'Oxen.', namn_bjornen:'Björnen.', namn_raven:'Räven.', namn_ornen:'(Örnen.)',
+  sab_intro:'Årets sabotör.', eld_intro:'Årets eldsjäl.', led_intro:'Årets ledande företag.',
+  sab_komm_1:'Inte er finaste insats.', sab_komm_2:'Det där kostade på.', sab_komm_3:'Ön minns det här.', sab_komm_4:'Mindre lyckat i år.', sab_komm_5:'Centralmakten noterar det.',
+  eld_komm_1:'Fint jobbat i år.', eld_komm_2:'Snyggt gjort.', eld_komm_3:'Ön tackar.', eld_komm_4:'Det märks.', eld_komm_5:'Oväntat ansvarsfullt.',
+  led_komm_1:'Rikast i år.', led_komm_2:'Mest kapital av alla.', led_komm_3:'I topp i år.', led_komm_4:'Går bra för er.', led_komm_5:'Pengarna talar.',
+  kroning_oxen:'Centralmakten utser härmed Oxen till borgmästare.',
+  kroning_bjornen:'Centralmakten utser härmed Björnen till borgmästare.',
+  kroning_raven:'Centralmakten utser härmed Räven till borgmästare.',
+  kroning_ornen:'(Centralmakten utser härmed Örnen till borgmästare.)',
+  kroning_ingen:'Ön föll. Centralmakten utser ingen borgmästare.',
+};
+const rnd = n => 1 + Math.floor(Math.random()*n);
+
+let audio = null, timers = [], playingEl = null;
+function stoppa() {
+  timers.forEach(clearTimeout); timers = [];
+  if (audio) { audio.pause(); audio = null; }
+  if (playingEl) { playingEl.classList.remove('playing'); playingEl = null; }
+  setNow('—', 'stoppat');
+}
+function setNow(lbl, txt) { nowEl.querySelector('.lbl').textContent = lbl; nowEl.querySelector('.txt').textContent = txt; }
+function highlight(id) {
+  if (playingEl) playingEl.classList.remove('playing');
+  playingEl = document.querySelector(`.clip[data-id="${id}"]`);
+  if (playingEl) playingEl.classList.add('playing');
+}
+// spela EN klipp nu (avbryter ev. föregående, precis som riggen: en röst i taget)
+function spela(id, lbl) {
+  if (audio) audio.pause();
+  audio = new Audio(src(id));
+  audio.play().catch(()=>{});
+  setNow(lbl || id, T[id] || '');
+  highlight(id);
+}
+// schemalägg en sekvens av {at, id, lbl}
+function sekvens(steg) {
+  stoppa();
+  const t0 = performance.now();
+  for (const s of steg) timers.push(setTimeout(() => spela(s.id, s.lbl), s.at));
+}
+
+// —— sekvenser ——
+function prisSteg(startAt) {   // ett pris: intro → namn (+1.8s) → kommentar (+3.4s)
+  const priser = [
+    { typ:'led', namn:'namn_oxen',    lbl:'Pris: Ledande företag' },
+    { typ:'eld', namn:'namn_bjornen', lbl:'Pris: Eldsjäl' },
+    { typ:'sab', namn:'namn_raven',   lbl:'Pris: Sabotör' },
+  ];
+  const steg = [];
+  priser.forEach((p, i) => {
+    const base = startAt + i*5000;
+    steg.push({ at:base,       id:`${p.typ}_intro`,              lbl:p.lbl });
+    steg.push({ at:base+1800,  id:p.namn,                        lbl:p.lbl });
+    steg.push({ at:base+3400,  id:`${p.typ}_komm_${rnd(5)}`,     lbl:p.lbl });
+  });
+  return { steg, slut: startAt + priser.length*5000 };
+}
+function kronSteg(startAt, lagId) {   // ar_gatt → (paus) → kröning
+  return [
+    { at:startAt,        id:'ar_gatt_flash', lbl:'Kröning: åren har gått' },
+    { at:startAt+4200,   id:lagId ? `kroning_${lagId}` : 'kroning_ingen', lbl:'Kröning: domen' },
+  ];
+}
+
+document.getElementById('play-allt').onclick = () => {
+  const p = prisSteg(3500);   // örådet (0) → 3,5 s skylt → priserna
+  const steg = [{ at:0, id:'orad_samlas', lbl:'Örådet samlas' }, ...p.steg, ...kronSteg(p.slut + 1500, 'oxen')];
+  sekvens(steg);
+  setNow('Flash-avslutet', 'spelar hela sekvensen …');
+};
+document.getElementById('stoppa').onclick = stoppa;
+
+document.querySelectorAll('[data-seq]').forEach(b => b.onclick = () => {
+  const k = b.dataset.seq;
+  if (k === 'orad') sekvens([{ at:0, id:'orad_samlas', lbl:'Örådet samlas' }]);
+  else if (k === 'pris') sekvens(prisSteg(0).steg);
+  else if (k === 'kron-vinst') sekvens(kronSteg(0, 'oxen'));
+  else if (k === 'kron-ingen') sekvens(kronSteg(0, null));
+});
+document.querySelectorAll('[data-kron]').forEach(b => b.onclick = () => sekvens(kronSteg(0, b.dataset.kron)));
+
+// referenslista: varje klipp klickbart
+const grupper = [
+  ['Åren / öråd', ['ar_gatt_flash','orad_samlas']],
+  ['Pris-intron', ['led_intro','eld_intro','sab_intro']],
+  ['Lagnamn', ['namn_oxen','namn_bjornen','namn_raven','namn_ornen']],
+  ['Kommentar — ledande', ['led_komm_1','led_komm_2','led_komm_3','led_komm_4','led_komm_5']],
+  ['Kommentar — eldsjäl', ['eld_komm_1','eld_komm_2','eld_komm_3','eld_komm_4','eld_komm_5']],
+  ['Kommentar — sabotör', ['sab_komm_1','sab_komm_2','sab_komm_3','sab_komm_4','sab_komm_5']],
+  ['Kröning', ['kroning_oxen','kroning_bjornen','kroning_raven','kroning_ornen','kroning_ingen']],
+];
+const ref = document.getElementById('ref');
+ref.innerHTML = '<h2>Alla klipp — klicka för att höra ett i taget</h2>' + grupper.map(([g, ids]) =>
+  `<div style="margin-bottom:10px"><div style="color:var(--dim);font-size:12px;margin:6px 0 2px">${g}</div>` +
+  ids.map(id => `<div class="clip" data-id="${id}"><span class="id">${id}</span><span class="t">${T[id]||''}</span></div>`).join('') + '</div>'
+).join('');
+ref.querySelectorAll('.clip').forEach(c => c.onclick = () => { stoppa(); spela(c.dataset.id); });
+</script>
+</body>
+</html>

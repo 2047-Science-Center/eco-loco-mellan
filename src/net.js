@@ -124,13 +124,14 @@ export class ServerNet {
   tradeKomponerar(p) { this._send({ type: 'tradeKomponerar', ...p }); }   // ÖVERVAKNING: vad avsändaren håller på att komponera (öppen/val/väntar/stängd) → speglas till observatörer
   tradeAnswer(offerId, accept) { this._send({ type: 'tradeAnswer', offerId, accept }); }
   openProposal(ptype) { this._send({ type: 'openProposal', ptype }); }
-  politicsSkip() { this._send({ type: 'politicsSkip' }); }   // ÖRÅD: ordföranden valde INGET FÖRSLAG
+  markeraForslag(ptype) { this._send({ type: 'markeraForslag', ptype }); }   // ÖRÅD: ordföranden markerade ett kort (bara serverns logg)
   vote(v) { this._send(typeof v === 'string' ? { type: 'vote', choice: v } : { type: 'vote', yes: v }); }   // ja/nej (bool) ELLER dilemma A/B (sträng)
   klar() { this._send({ type: 'klar' }); }
   awardsKlara() { this._send({ type: 'awardsKlara' }); }
   eventDismiss() { this._send({ type: 'eventDismiss' }); }   // valfri skärm klickar bort händelse-popupen → servern löser den
 
   intro(on) { this._send({ type: 'tutIntro', on: !!on }); }              // introt startar/slutar på den här skärmen → centralljud
+  introRost(id) { this._send({ type: 'introRost', id }); }                // Centralmakten-replik i introt → centralhögtalaren (servern spelar den en gång)
   tutBeat(beat) { this._send({ type: 'tutBeat', beat }); }
   podiumAnswer(questionId, option) { this._send({ type: 'podiumAnswer', questionId, option }); }   // slutdelen
   rigCue(phase) { this._send({ type: 'rigCue', phase }); }   // startceremonin → rigg (hjärnan)

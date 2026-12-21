@@ -9,17 +9,23 @@
 //   node tools/paus-test.js
 
 import { spawn } from 'node:child_process';
+import { testPort, serverEnv, kravPortLedig } from './testmiljo.js';
 import { WebSocket } from 'ws';
 import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PORT = 8791;
+const PORT = testPort('paus', 8791); await kravPortLedig(PORT);
 let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
+// Servern sparar spelledarläget (gmMode) i data/spelledare-lage.json. Återställ ursprungligt tillstånd vid ALLA utgångar (även fel/krasch).
+const LAGE = join(HERE, '..', 'data', 'spelledare-lage.json');
+const lageFore = existsSync(LAGE) ? readFileSync(LAGE) : null;
+process.on('exit', () => { try { if (lageFore) writeFileSync(LAGE, lageFore); else if (existsSync(LAGE)) unlinkSync(LAGE); } catch {} });
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
-const srv = spawn('node', [join(HERE, '..', 'server', 'server.js')], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', [join(HERE, '..', 'server', 'server.js')], { env: serverEnv(PORT), stdio: ['ignore', 'pipe', 'pipe'] });
 const log = [];
 srv.stdout.on('data', d => log.push(d.toString()));
 srv.stderr.on('data', d => log.push(d.toString()));
@@ -56,8 +62,10 @@ try {
   await waitFor(() => msgs.some(m => m.type === 'timer' && m.left > 0), 8000);
   await delay(400);
 
-  // bygg 3 gånger som Åker → EXPANSION (3 byggen/år) ger en företagshändelse (companyEvent) → auto-paus
-  for (let i = 0; i < 3; i++) { send({ type: 'selectCard', tier: 'standard', reqId: 'b' + i }); await delay(250); }
+  // en företagshändelse (companyEvent) → auto-paus. Förr: 3 byggen som Åker (Expansion), men Mellan kräver sedan 2026-12-16
+  // 3 byggen samma år FRÅN ÅR 3, så triggern är nu en direkt spelledarhändelse (samma kö, samma auto-paus).
+  send({ type: 'gmcmd', cmd: 'gm', on: true }); await delay(200);
+  send({ type: 'gmcmd', cmd: 'gmEvent', id: 'gm_braskord' }); await delay(250);
 
   // vänta på händelse-pausen
   const gotAutoPause = await waitFor(() => paused.some(p => p.auto === true), 4000);
@@ -88,7 +96,6 @@ try {
   ok(paused[paused.length - 1].paused === false, 'manuell fortsättning → paused=false (overlay stängs)');
 
   console.log('5) KÖ-COOLDOWN: dismiss första → cooldown → nästa köade händelse (staplas inte back-to-back)');
-  send({ type: 'gmcmd', cmd: 'gm', on: true }); await delay(200);
   const nc = cevents.length;
   send({ type: 'gmcmd', cmd: 'gmEvent', id: 'gm_marknadskrasch' }); await delay(150);
   send({ type: 'gmcmd', cmd: 'gmEvent', id: 'gm_ekonomisktstod' });

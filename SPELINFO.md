@@ -52,13 +52,34 @@ Konflikten mellan **eget vinstintresse** och **tvånget att samarbeta — annars
   inkomst och öhälso-effekt bor i `spec/content/buildings.js`** (källan till sanning — värdena är
   preliminära och underhålls inte i detta dokument). Varje byggnad anger själv i vilka varianter den finns.
 - **Byteshandel:** fritt mellan lag, valfri kurs. UI:t ramar det som "du ger din valuta, du får den andra". Mot datorlag svarar en enkel accept-logik; mot människor kommer en accept-dialog.
-- **Ö-rådet (efter prisutdelningen varje år):** Mellan kör **politik** — årets ordförande (roterar) väljer
-  ett av flera förslag (eller inget), alla röstar ja/nej, konsekvensen slår direkt på öhälsan. Flash kör
-  i stället **dilemman** (A/B-beslut). Förslags-/dilemmabanken: `spec/content/{proposals,dilemmas}.js`.
+- **Ö-rådet (efter prisutdelningen varje år):** Mellan och Skola kör **politik** med samma regler
+  (`spec/config/shared-politics.js`). Årets ordförande (roterar) får fyra förslag, ett ur varje kategori
+  (framtid, samarbete, boven, sektorkonflikt), markerar ett och lägger fram det inom 40 s. Sedan röstar alla
+  JA/NEJ i 20 s. Ordförandens röst är JA, en utebliven röst är NEJ, och minst tre JA krävs. Flash kör i stället
+  **dilemman** (A/B-beslut). Förslags-/dilemmabanken: `spec/content/{proposals,dilemmas}.js`.
+  - *Inget förslag i tid:* rådet avslutas utan beslut och utan effekt.
+  - *Exakt tre JA:* Marknadsavtal och Allians misslyckas om alla fyra röstar JA.
+  - *Karens:* ett framlagt förslag erbjuds inte i nästa råd, oavsett resultat.
+  - *Vad man betalar med:* Grön satsning och Krispaket betalas i lagets huvudråvara (Räven och Örnen pengar, Oxen
+    och Björnen material). Skogsvård och Naturbruksskatt betalas i material, övriga som förslaget anger.
+  - *Betalning:* räcker inte den angivna resursen tas resten 1:1 ur den andra, annars betalar laget allt det har.
+    Skatter delas ut helt; udda rest går till det fattigaste laget först. Bara betalaren får notis om sin betalning.
+  - *Sista året:* ett sista råd hålls efter prisutdelningen, utan framtidsförslag (två samarbetsförslag i stället).
+    Först därefter avgörs vinst eller förlust.
+  - *AVSLUTA ÅR* gäller byggtiden. Trycks den i pausen mellan rådet och byggtiden räknas den när byggtiden börjar.
 - **Händelser under byggfasen (inte vid bokslut):** tre kategorier ur motorn — företagskriser
   (`company-crises.js`), företagsprestationer (`company-events.js`, t.ex. GRÖN OMSTÄLLNING) och
   öhälsohändelser (`ohalsa-events.js`, visas fördröjt en bit in i året). Spelledaren kan dessutom kasta in
   direkta GM-händelser (`gm-events.js`). Varje händelse är en popup som kort fryser byggtimern.
+- **Balansregler för händelser och byggnader (beslut 2026-12-16):** byggnadernas öhälsopåverkan är **smutsig −6,
+  standard −2, grön +3** i alla tre versioner. **Mellan och Skola delar** resten (`spec/config/shared-balance.js`):
+  företagskriser −3 (liten) / −6 (stor), Uppror 0 öhälsa, Miljölyft vid årets netto +18 (Flash +15), och de fyra
+  individuella prestationerna med tidigaste år — Gröna fonden (5 gröna och ett eget
+  byggnadsnetto på minst 0, år 2), Expansion (3 byggen samma år, år 3),
+  Grön omställning (≥2 smutsiga tidigare + 3 gröna i obruten följd, år 3), Framtidsvisionär (3 gröna i följd över
+  ≥2 år + lägst produktionskapacitet, år 4). Tak: max **en** individuell prestation per företag och spelår, med
+  prioritet Framtidsvisionär > Grön omställning > Gröna fonden > Expansion; blockerade händelser köas/förbrukas
+  inte. Uppror och Gemensam satsning tidigast år 2 (ingen automatisk popup år 1). Detaljer: `design/handelser-spec.html`.
 - **Bokslut varje runda (ceremoni i sekvens):** allas byggen avslöjas ett i taget med ljud → inkomster
   betalas → ö-mätaren slår → tre awards som popup (tryck för att fortsätta): 🏆 Årets ledande företag,
   🌱 Årets eldsjäl, 💀 Årets sabotör (sociala, ingen mekanisk bonus). Sedan Ö-rådet (politik/dilemma).

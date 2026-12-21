@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""film-lokalt.py — introfilmen från bänkens EGEN disk (T3, Klara 2026-12-14).
+"""film-lokalt.py — introfilmen och slutfilmerna från bänkens EGEN disk (T3, Klara 2026-12-14, slutfilmerna 2026-12-17).
 
-Serverar BARA repots assets/trailer-film/ på http://127.0.0.1:8767/assets/trailer-film/… så att
-bänkskärmen spelar filmen utan att hämta 44 MB över wifi. Spelet (ui.js) jämför först den lokala
-filmen med serverns (spel-sv.html) och använder den lokala BARA om de är identiska — annars spelas
-serverns kopia som förut. Klockan (/time) hämtas fortfarande från servern, så alla skärmar är i synk.
+Serverar BARA repots assets/trailer-film/ och assets/slutfilm/ på http://127.0.0.1:8767/assets/… så att
+bänkskärmen spelar filmerna utan att hämta dem över wifi. Spelet (ui.js) jämför först varje lokal film
+med serverns och använder den lokala BARA om de är identiska — annars spelas serverns kopia som förut. Klockan (/time) hämtas fortfarande från servern, så alla skärmar är i synk.
 
 Bara python3-standardbibliotek (Node finns inte på alla bänkar). Range-stöd: filmspelaren spolar i
 klippen. Startas av systemd-user-tjänsten eco-loco-film (drift/mint/installera-film-lokalt.sh).
@@ -13,8 +12,8 @@ import http.server, os, re, socketserver, sys
 
 PORT = int(os.environ.get('ECO_FILM_PORT', '8767'))
 REPO = os.environ.get('ECO_REPO') or os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-PREFIX = '/assets/trailer-film/'
-ROT = os.path.join(REPO, 'assets', 'trailer-film')
+# Bara de här mapparna går att läsa — inget annat i repot.
+ROTTER = {f'/assets/{m}/': os.path.join(REPO, 'assets', m) for m in ('trailer-film', 'slutfilm')}
 TYPER = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json',
          '.css': 'text/css', '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png',
          '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg',
@@ -48,11 +47,12 @@ class Hanterare(http.server.BaseHTTPRequestHandler):
             self.send_header('Content-Length', str(len(data))); self.end_headers()
             if kropp: self.wfile.write(data)
             return
-        if not sokvag.startswith(PREFIX):
+        prefix = next((p for p in ROTTER if sokvag.startswith(p)), None)
+        if not prefix:
             return self._fel(404)
-        rel = sokvag[len(PREFIX):]
-        fil = os.path.realpath(os.path.join(ROT, *[d for d in rel.split('/') if d not in ('', '.', '..')]))
-        if not fil.startswith(os.path.realpath(ROT) + os.sep) or not os.path.isfile(fil):
+        rot = ROTTER[prefix]; rel = sokvag[len(prefix):]
+        fil = os.path.realpath(os.path.join(rot, *[d for d in rel.split('/') if d not in ('', '.', '..')]))
+        if not fil.startswith(os.path.realpath(rot) + os.sep) or not os.path.isfile(fil):
             return self._fel(404)
         storlek = os.path.getsize(fil)
         start, slut, status = 0, storlek - 1, 200
@@ -95,7 +95,7 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 if __name__ == '__main__':
-    if not os.path.isdir(ROT):
-        sys.exit(f'film-lokalt: hittar inte {ROT}')
-    print(f'film-lokalt: serverar {ROT} på http://127.0.0.1:{PORT}{PREFIX}', flush=True)
+    if not any(os.path.isdir(m) for m in ROTTER.values()):
+        sys.exit(f'film-lokalt: hittar inga filmer i {REPO}/assets')
+    print(f'film-lokalt: serverar {", ".join(ROTTER)} på http://127.0.0.1:{PORT}', flush=True)
     Server(('127.0.0.1', PORT), Hanterare).serve_forever()

@@ -11,17 +11,18 @@
 //   node tools/ceremoni-reload-test.js
 
 import { spawn } from 'node:child_process';
+import { testPort, serverEnv, kravPortLedig } from './testmiljo.js';
 import { WebSocket } from 'ws';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const PORT = 8792;
+const PORT = testPort('ceremoni-reload', 8792); await kravPortLedig(PORT);
 let fails = 0;
 const ok = (c, m) => { if (c) console.log(`  ✓ ${m}`); else { console.error(`  ✗ ${m}`); fails++; } };
 const delay = ms => new Promise(r => setTimeout(r, ms));
 
-const srv = spawn('node', [join(HERE, '..', 'server', 'server.js')], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', [join(HERE, '..', 'server', 'server.js')], { env: serverEnv(PORT), stdio: ['ignore', 'pipe', 'pipe'] });
 const srvlog = [];
 srv.stdout.on('data', d => srvlog.push(d.toString()));
 srv.stderr.on('data', d => srvlog.push(d.toString()));
@@ -66,6 +67,7 @@ try {
   ok(!!cer, 'prisceremoni startad (awardCeremony broadcastad)');
   if (!cer) { console.error('  (runda 1 gav ingen prisförändring — oväntat; kan ej testa resume)'); cleanup(1); }
 
+  a.send({ type: 'gmcmd', cmd: 'award_next' });   // Mellan körs alltid med spelledare → priserna stegas för hand
   // vänta tills minst ett pris stegats fram (cer.i >= 0) så vi laddar om MITT i
   const step = await a.wait(isEv('awardStep'), 6000);
   ok(!!step, 'minst ett pris framstegat (awardStep)');

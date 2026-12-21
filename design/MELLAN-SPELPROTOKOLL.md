@@ -1,5 +1,7 @@
 # Mellan — två spelprotokoll, bygge för bygge
 
+> **OBS (2026-12-16): historiskt analys-/förslagsunderlag.** Siffrorna gällde när dokumentet skrevs (standardbyggnad −3, kriser −4/−8, Uppror −3, Miljölyft +15, gamla prestationsvillkor). Senare balansändringar är gjorda och gäller nu: se `design/handelser-spec.html`, `design/BALANS.md` och `design/MELLAN-BALANS-IMPLEMENTERINGSPLAN.md`. Texten nedan är oförändrad.
+
 *Skriven 2026-11-19 av Claude. Två reproducerbara partier att läsa igenom som om man satt bredvid barnen
 under en spelomgång. Ett **byggtätt** och ett **lugnt**, alla fyra lag, de tre första åren, med VARJE enskilt
 bygge (inte bara händelserna). Kör `spec/engine.js` orörd i nuvarande läge (`ohalsaDelayed=true`) — inga

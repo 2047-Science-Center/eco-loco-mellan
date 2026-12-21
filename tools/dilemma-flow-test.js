@@ -55,7 +55,7 @@ console.log('2) Flash Ö-råd: auto-draget dilemma → bot-A/B-röstning → ver
 console.log('3) Botar klarar BÅDE A/B (dilemma) och ja/nej (politik) via samma väg');
 {
   const flash = new EcoLoco({ seed: 2, ...VARIANTS.flash, autoEventAtStart: false }); flash.start(); playYear(flash);
-  const dc = flash.getState().decisionChoices.find(c => c.kind === 'dilemma') || { id: 'koncernerbjudande', kind: 'dilemma' };
+  const dc = flash.getState().decisionChoices.find(c => c.kind === 'dilemma') || { id: 'turistboom', kind: 'dilemma' };
   flash.openOradDecision(dc);
   mockOpponentsVote(flash, []);
   ok(['A', 'B'].includes(flash.getState().proposal.outcome), 'dilemma: botar gav A/B');

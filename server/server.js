@@ -14,7 +14,7 @@ import http from 'node:http';
 import { readFileSync, existsSync, statSync, createReadStream, readdirSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { execSync } from 'node:child_process';
-import { join, extname, normalize } from 'node:path';
+import { join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { EcoLoco, AREAS, timerSecFor, EVENTS } from '../spec/engine.js';
@@ -23,10 +23,11 @@ import { botPickProposal } from '../spec/bot-policy.js';
 import { attachMqtt, setPublisher as setBenchPublisher, clearBenchResults } from '../src/mqtt.js';
 import { attachRigg } from '../src/rigg.js';
 import { newSession } from './persist.js';
+import { lasSokvag, publikFil } from './publika-filer.js';
 import { buildSlutdel } from '../spec/slutdel.js';
 import { kroningData, kroningSteg, kroningLangd } from '../spec/kroning.js';
-import { buildEngineConfig, isValidVariant, VARIANT_IDS, phaseTimers } from './variant-config.js';
-import { DILEMMAS } from '../spec/content/dilemmas.js';
+import { buildEngineConfig, isValidVariant, VARIANT_IDS, phaseTimers, medSpelledare } from './variant-config.js';
+import { DILEMMAS, dilemmaById } from '../spec/content/dilemmas.js';
 import { GM_EVENTS } from '../spec/content/gm-events.js';
 import { execFile, spawn } from 'node:child_process';
 
@@ -36,9 +37,8 @@ const PORT = parseInt(process.env.PORT) || 8765;
 const RIGG_BROKER = process.env.RIGG_BROKER || 'localhost';
 const RIGG_PORT   = process.env.RIGG_PORT   || '1883';
 let riggWarned = false;
-let riggSilent = false;   // "med spelledare": spelet skickar INGA rigg-cues (spelledaren driver riggen manuellt)
-// riggSend = lågnivå (alltid). riggPublish = spel-cues (gatade av riggSilent i spelledarläge).
-// Systemsignaler som paus använder riggSend direkt → de når riggen även i spelledarläge.
+// Spelets cues når ALLTID riggen, även med spelledare (Klara 2026-12-16). Förr tystades händelser, dilemman, kris och
+// startceremonin när spelledaren var på. Spelledaren kan fortfarande ta över riggen i pulten (RIGG → master).
 const riggSend = (t, m) => {
   console.log(`[rigg→] ${t} ${m}`);
   execFile('mosquitto_pub', ['-h', RIGG_BROKER, '-p', RIGG_PORT, '-t', t, '-m', String(m)], (err) => {
@@ -48,13 +48,7 @@ const riggSend = (t, m) => {
     }
   });
 };
-// Ambient kopplat till öns mående (öhälsa-soundscape + grundljus via scen) ska ALLTID nå riggen,
-// även "med spelledare" — spelledaren regisserar bara show-momenten (award m.m.), inte ambienten.
-// AMBIENT/alltid-på: öhälso-looken, scen-växlingar OCH award-ceremonin. Award-ceremonin dirigeras av
-// SERVERN i BÅDA lägen (skärm + rigg i exakt takt) → den MÅSTE nå riggen även i spelledarläge, annars
-// tänds award-scenen men pilen + award-ljudet kommer aldrig (buggen i spelledarläge).
-const AMBIENT_TOPICS = new Set(['ecoloco/rigg/ohalsa', 'ecoloco/rigg/scen', 'ecoloco/rigg/award']);
-const riggPublish = (t, m) => { if (riggSilent && !AMBIENT_TOPICS.has(t)) return; riggSend(t, m); };
+const riggPublish = riggSend;
 
 const R_ = 'ecoloco/rigg/';
 // Händelsernas ljud + ljus: tabellen "handelser" i spec/assets.json (se rigghandelse nedan). Spelet sänder
@@ -65,9 +59,17 @@ function rigghandelse(p) {
   const lag = (p.teams?.length ? p.teams.map(r => r.teamId) : [p.teamId]).filter(Boolean);
   // områdeskriser bär ingen teamId om effekten är tom → regionen står i id:t (aker_/skog_/tundra_/stad_)
   const region = TEAMS.find(t => String(p.id).startsWith(t + '_'));
-  riggPublish(R_ + 'handelse', JSON.stringify({ id: p.id, ljus: h.ljus, lag: region ? [region] : lag }));
-  riggPublish(R_ + 'ljud', h.ljud + '.mp3');   // alla händelseljud centralt
+  // 1) HAPPENING FÖRST (Klara 2026-12-16): ljud + wave (svepet runt hela riggen) i 3 s, precis som spelledarpanelens HAPPENING-knapp, innan rutan öppnas.
+  // 2) När rutan öppnas: händelsens eget ljus; en kort paus senare händelsens eget ljud.
+  riggEvTimers.forEach(clearTimeout); riggEvTimers = [];
+  riggPublish(R_ + 'ljud', 'happening.mp3');
+  riggPublish(R_ + 'wave', '1');   // samma som spelledarpanelens HAPPENING-knapp: ljudet + wave (svepet runt hela riggen) i 3 s
+  const spec = JSON.stringify({ id: p.id, ljus: h.ljus, lag: region ? [region] : lag });
+  riggEvTimers.push(setTimeout(() => { riggPublish(R_ + 'wave', '0'); riggPublish(R_ + 'handelse', spec); }, RIGG_CUE_S * 1000));
+  riggEvTimers.push(setTimeout(() => riggPublish(R_ + 'ljud', h.ljud + '.mp3'), RIGG_CUE_S * 1000 + RIGG_PAUS_MS));   // alla händelseljud centralt
 }
+let riggEvTimers = [];
+const RIGG_PAUS_MS = 200;   // liten paus mellan rutans öppnande och händelsens eget ljud
 // Bänkarnas kontrollbord: src/mqtt.js (attachMqtt) bygger topics/innehåll per bänk
 // (ecoloco/<benchId>/money|resources|winner|looser). Här kopplar vi den mot SAMMA broker,
 // RETAINED (-r) så en bänk som startar om / ansluter sent direkt får senaste värdet.
@@ -84,7 +86,7 @@ function gitInfo() {
   try {
     const g = c => execSync(c, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
     return { commit: g('git rev-parse --short HEAD'), branch: g('git rev-parse --abbrev-ref HEAD'),
-             remote: g('git remote get-url origin').replace(/\.git$/, '') };
+             remote: g('git remote get-url origin').replace(/\.git$/, '').replace(/\/\/[^/@]*@/, '//') };   // ev. inloggning i adressen får inte visas på /version
   } catch { return { commit: 'okänd', branch: '?', remote: '?' }; }
 }
 // sha av klientbunten (det klienten FAKTISKT laddar) → ändras när någon klientfil ändras.
@@ -118,7 +120,8 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.css': 'text/css',
   '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.woff2': 'font/woff2' };
 const httpServer = http.createServer((req, res) => {
-  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  let p = lasSokvag(req.url);
+  if (p === null) { res.writeHead(400); res.end('400'); return; }   // trasig adress (t.ex. "/%") får inte fälla servern
   if (p === '/time') {   // serverklockan: trailer-skärmarna (assets/trailer-film/skarm.html) synkar mot den
     // CORS (T3, 2026-12-14): filmen kan spelas från bänkens egen disk (http://127.0.0.1:8767) och frågar ändå efter klockan här
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
@@ -133,6 +136,8 @@ const httpServer = http.createServer((req, res) => {
     // serveras 'immutable' och sparas permanent i bänkens webbläsare → filmen spelas sedan utan nedladdning.
     // Tills filmen spelas från bänkens egen disk (T3).
     ta('assets/trailer-film/assets/video/skott', /-[0-9a-f]{10}\.(mp4|webm)$/);
+    // SLUTFILMERNA (2026-12-17): samma sak, så filmen före kröningen inte laddas ner när den ska spelas.
+    for (const id of ['k1', 'k2', 'k1f', 'k2f']) ta(`assets/slutfilm/${id}/assets/video`, /-[0-9a-f]{10}\.(mp4|webm)$/);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(lista)); return;
   }
@@ -147,10 +152,8 @@ const httpServer = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('reload skickat'); return;
   }
   if (p === '/') p = '/spel.html';
-  const file = join(ROOT, normalize(p).replace(/^([.][.][/\\])+/, ''));
-  if (!file.startsWith(ROOT) || !existsSync(file) || !statSync(file).isFile()) {
-    res.writeHead(404); res.end('404'); return;
-  }
+  const file = publikFil(ROOT, p);   // BARA filer på tillåtelselistan (server/publika-filer.js)
+  if (!file) { res.writeHead(404); res.end('404'); return; }
   if (p === '/spel.html' || p === '/src/ui.js') {   // injicera build-stämpeln i HTML OCH huvudmodulen → klientens diagnostik följer FAKTISKT laddad JS (ny HTML + gammal cachad JS avslöjas)
     const body = readFileSync(file, 'utf8').replace('__ECOBUILD__', clientHash());
     res.writeHead(200, { 'Content-Type': MIME[extname(file)], 'Cache-Control': 'no-store, no-cache, must-revalidate' });
@@ -161,7 +164,7 @@ const httpServer = http.createServer((req, res) => {
   // Introfilmens klipp (44 MB) har innehållsavtryck i filnamnet (…-8c5d28ff1c.mp4) → ett nytt klipp får alltid
   // nytt namn. De får därför sparas PERMANENT i bänkarnas webbläsare: annars laddas hela filmen ner på nytt
   // vid varje visning, vilket över wifi inte hinner innan filmen ska spelas (filmen syntes inte på alla bänkar).
-  const immutable = /^\/assets\/trailer-film\/assets\/video\/.+-[0-9a-f]{10}\.(mp4|webm)$/.test(p);
+  const immutable = /^\/assets\/(trailer-film|slutfilm\/k[12]f?)\/assets\/video\/.+-[0-9a-f]{10}\.(mp4|webm)$/.test(p);
   const IMM = 'public, max-age=31536000, immutable';
   // Range-stöd (206 Partial Content) → introfilm/bakgrundsvideo spelar på Safari/iPad,
   // som skickar byte-range-förfrågningar och annars vägrar spela <video>.
@@ -208,24 +211,36 @@ let finaleSent = false;        // KRÖNING: final-cuen (win/lose) skickas EN gå
 // triggas via spelledarens ja/nej (GM PÅ) eller slumpas automatiskt med chansPerRunda (GM AV),
 // och om award-ceremonin stegas för hand eller av 10 s-klockan. Motorn får bara veta av/på via setGm().
 let gmMode = false;
-// SPELLEDARLÄGET ÖVERLEVER OMSTART (Klara 2026-12-01): förr nollades "med spelledare" när servern startades om
-// (uppdatering/krasch) medan panelen fortfarande visade PÅ → STARTA dök upp på bänkarna och riggen körde filmen.
-// Läget sparas i data/ (git-ignorerad, maskinspecifik) vid varje växling och läses in här vid start.
+// RÖST-TOGGEL (Klara 2026-12-17): reglaget gatar örådsrösten + prisceremonins röster. I Mellan/Skola är de
+// AV som default, men spelledarpanelen kan slå PÅ dem ("centralmeddelanden") via gmcmd {cmd:'rostAuto', on:bool}.
+// Kröning/kris kör ALLTID oavsett detta. null = följ variantens default (Flash på, Mellan/Skola av);
+// true/false = spelledaren har tvingat ett läge. Överlever nytt parti + omstart (sparas i lägesfilen).
+// Själva panelknappen byggs i en annan session; här ligger logiken + reglaget.
+let rostAutoOverride = null;
+// RÖSTREGLAGET (rostAutoOverride) SPARAS i data/spelledare-lage.json (git-ignorerad, maskinspecifik) och överlever omstart.
+// Spelledarläget i övrigt följer versionen och sparas inte (foljVersion nedan) — filen bär bara reglaget.
 const LAGE_FIL = join(fileURLToPath(import.meta.url), '..', '..', 'data', 'spelledare-lage.json');
 function sparaLage() {
-  try { mkdirSync(join(LAGE_FIL, '..'), { recursive: true }); writeFileSync(LAGE_FIL, JSON.stringify({ riggSilent, gmMode })); }
-  catch (e) { console.warn('[spel] kunde inte spara spelledarläget:', e.message); }
+  try { mkdirSync(join(LAGE_FIL, '..'), { recursive: true }); writeFileSync(LAGE_FIL, JSON.stringify({ rostAutoOverride })); }
+  catch (e) { console.warn('[spel] kunde inte spara röstreglaget:', e.message); }
 }
 try {
   const l = JSON.parse(readFileSync(LAGE_FIL, 'utf8'));
-  riggSilent = !!l.riggSilent; gmMode = !!l.gmMode;
-  console.log(`[spel] återställt läge från förra körningen: ${riggSilent ? 'MED' : 'UTAN'} spelledare (GM ${gmMode ? 'PÅ' : 'AV'})`);
-} catch { /* ingen sparad fil → standard: utan spelledare */ }
+  if (l.rostAutoOverride === true || l.rostAutoOverride === false) rostAutoOverride = l.rostAutoOverride;   // null = följ variant
+  console.log(`[spel] återställt röstreglage från förra körningen: centralröster ${rostAutoOverride === null ? 'default' : (rostAutoOverride ? 'PÅ' : 'AV')}`);
+} catch { /* ingen sparad fil → följ variantens default */ }
+// SPELLEDARLÄGET FÖLJER VERSIONEN (Klara 2026-12-16): Mellan/Skola = med, Flash = utan. Ingen knapp att glömma eller råka
+// trycka på. Räknas om vid versionsval, nytt parti och omstart till lobbyn.
+function foljVersion() { gmMode = medSpelledare(aktivVariant()); engine?.setGm(gmMode); rigg?.setGm(gmMode); }
+// Versionen som gäller just nu: pågående partiets, annars den som är vald för nästa.
+function aktivVariant() { return started ? runningVariant : selectedVariant; }
+
 const claims ={ aker: null, skog: null, tundra: null, stad: null };  // teamId → ws | 'bot' | null
 let klar = new Set();          // mänskliga lag som tryckt AVSLUTA
 let timerLeft = 0, timerInt = null;
 let paused = false;       // MANUELL paus (spelledare/knapp) → frys spelmotorn. Riggen/ambiencen rörs ej.
 let autoPaused = false;   // AUTO-paus: ett spelledarstyrt dilemma pågår under byggfasen → frys timer + blockera
+let nollT = null, nollRunda = 0;   // SISTA CHANSEN: rutan "Ön är på 0" visas nu / året den senast visades
 let eventDismissed = new Set();   // lag som klickat bort NUVARANDE händelse-popup (resume när alla levande människor gjort det, annars 15 s-taket)
                           // bygge/handel. Skild från manuell paus: när dilemmat avgörs återupptas spelet BARA
                           // om spelledaren inte också pausat manuellt.
@@ -239,8 +254,8 @@ const CEREMONY_STEP_MS = 5000; // selfplay: tid per pris (skärm + rigg kliver i
 let resolvingNow = false;
 const PROPOSAL_COOLDOWN_MS = 2500;   // kort paus efter att ett förslag avgjorts innan nästa får läggas (hinner visa resultatet)
 // ÖRÅD-politik: efter prisutdelningen varje år får ordföranden (powerTeam, roterar) en stund att
-// lägga ETT av 5 förslag — eller 'inget förslag'. Läggs ett → röstning → konsekvenser → nästa år.
-let politics = null;                 // { stage:'propose'|'vote'|'done', left, power } eller null (ingen politikfas)
+// lägga ETT av fyra förslag. Läggs ett → röstning → konsekvenser → nästa år. Inget i tid → meddelande → nästa år.
+let politics = null;                 // rådets serverläge, se startPolitics. null = ingen politikfas
 let politicsTimer = null, botOrdforandeTimer = null;
 // DILEMMA-Ö-råd (Slice 4): när versionens decisionSystem='dilemma' (Flash) körs ett auto-draget
 // dilemma i stället för politik. { stage:'vote'|'done', left } eller null.
@@ -254,6 +269,7 @@ let crisisDueRound = 0;        // ÅRSGATADE lokala kriser: senaste runda vi red
 // stund (skärmen oklickbar), sen rullar spelet vidare — INTE hela kön på en gång. Ligger flera händelser i
 // kö får de en COOLDOWN av normalt spel emellan så popups inte staplas. Rör inga regler/effekter/trösklar.
 const EVENT_PAUSE_MS = 15000;    // händelse-popupen ligger kvar (och spelet fryst) UPP TILL 15 s — ett klick (eventDismiss) löser den tidigare (Klara 2026-11-23)
+const HANDELSE_STOPP_S = 3;        // så här nära årets slut nollställs händelsekön; det som inte visats kan utlösas igen senare (Klara 2026-12-17)
 const EVENT_COOLDOWN_MS = 4000;  // normalt (ofryst) spel mellan två köade händelser
 const PROPOSE_SECS = 30, VOTE_SECS = 30;
 const POLITICS_OUTRO_MS = 5400;   // tills resultat-popupen (src/ui.js: 0,9 s + 4,2 s) har spelats; politicsDone → ÅR-banderoll (DILEMMA_YEAR_MS)
@@ -296,6 +312,7 @@ let phase = 'lobby';                 // 'lobby' | 'intro' | 'tutorial' | 'spel' 
 // det pågående/senaste partiet faktiskt byggdes med.
 let selectedVariant = 'mellan';
 let runningVariant = null;
+foljVersion();
 const START_WINDOW_SEC = 15;
 let startWindowInt = null, startWindowLeft = null;
 
@@ -306,10 +323,67 @@ let startWindowInt = null, startWindowLeft = null;
 // (eller spelledarens TVINGA START, eller en lång failsafe mot en död bänk), kör EN nedräkning
 // åt alla, och startar sedan runda 1 EN gång. Ingen skärm startar spelet själv längre.
 let tutReady = new Set();            // lag som rapporterat "tutorial klar / redo" (Gate 3)
-// Introts centralljud (ecoloco/rigg/intro): '1' när första skärmen börjar introt, '0' när sista är klar,
+// Introts centralljud (ecoloco/rigg/intro): '1' när första skärmen börjar introt, 'ovning' när sista är klar ('0' vid avbrott),
 // 'vanta' när någon är redo och väntar på de andra. Systemceremoni (riggSend, ej gatad).
 let introSkarmar = new Set(), introSpelat = false;
-function introRensa() { if (introSkarmar.size) riggSend('ecoloco/rigg/intro', '0'); introSkarmar = new Set(); introSpelat = false; }
+// Centralmaktens repliker i introt (skärmarna äger tidslinjen → de ber om varje replik). Vitlista + "sagd"-spärr
+// så repliken går EN gång till riggen fast flera bänkar ber om den; spärren nollas när introt rensas/nytt parti.
+const INTRO_ROSTER = new Set(['intro_meddelande', 'uppdrag_mellan', 'uppdrag_flash', 'roller_intro', 'roller_strateg', 'roller_operator', 'roller_forhandlare', 'roller_slut']);
+let introRosterSagda = new Set();
+function introRensa() { if (introSkarmar.size) riggSend('ecoloco/rigg/intro', '0'); introSkarmar = new Set(); introSpelat = false; introRosterSagda = new Set(); }
+
+// ——— Centralmaktens röster EFTER spelstart (kröning, pris, öråd, kris) ———
+// Servern äger dessa händelser (kröningens filmklocka, prisstegningen, örådet) → den skickar repliken
+// EN gång per tillfälle till riggens centralhögtalare, så en omladdad skärm eller flera bänkar aldrig
+// kan ge dubbletter. Går på intro-kanalen (rost:<id>, ovanpå ev. bädd) via riggSend — ej gatad av riggSilent.
+//   ETT reglage (rostAuto) gatar prisceremonins röster (led/eld/sab: intro → lagnamn → kommentar) OCH
+//   örådsrösten ("hur har det gått i år"). Kröningen och krisvarningen kör ALLTID, oavsett reglage
+//   (Klara 2026-12-17: intro + kröning + kris alltid; öråd + prisuppläsning tysta som default i Mellan/Skola).
+//   rostAuto: öråd/prisröster PÅ i Flash, AV i Mellan/Skola (spelledaren slår på dem vid behov).
+//   Nyckeln är TILLFÄLLET (pris:1:led, orad:3 …), inte bara id:t, så en replik som ska höras igen ett
+//   senare år inte tystas av dubblettspärren.
+// Introrösterna går en EGEN väg (case 'introRost', skärmdrivet) och spelas alltid — inte via detta reglage.
+const ROST_SLUT = new Set([
+  'ar_gatt_mellan', 'ar_gatt_flash', 'orad_samlas',
+  'namn_oxen', 'namn_bjornen', 'namn_raven', 'namn_ornen',
+  'sab_intro', 'eld_intro', 'led_intro',
+  'sab_komm_1', 'sab_komm_2', 'sab_komm_3', 'sab_komm_4', 'sab_komm_5',
+  'eld_komm_1', 'eld_komm_2', 'eld_komm_3', 'eld_komm_4', 'eld_komm_5',
+  'led_komm_1', 'led_komm_2', 'led_komm_3', 'led_komm_4', 'led_komm_5',
+  'kroning_oxen', 'kroning_bjornen', 'kroning_raven', 'kroning_ornen', 'kroning_ingen', 'kris',
+]);
+const ROST_LAGKEY = { aker: 'oxen', skog: 'bjornen', tundra: 'raven', stad: 'ornen' };   // lag-id → djurnyckel i ljudfilerna
+let rostAuto = false;          // live-flaggan: ska öråd + prisceremonins röster spelas automatiskt? (kröning/kris kör alltid)
+const rostAutoDefault = v => v === 'flash';                         // variantens default när ingen override satts
+const rostAutoFor = v => v === 'flash' ? true : (rostAutoOverride !== null ? rostAutoOverride : rostAutoDefault(v));   // Flash körs obemannat → ALLTID på; reglaget gäller bara Mellan/Skola (Klara 2026-12-17)
+let rostSagda = new Set();     // tillfällen som redan spelats detta parti (nollas vid nytt parti/lobby)
+let rostTimers = [];           // schemalagda delrepliker (pris-sekvens, kröningssteg) — rensas vid paus/omstart/lobby
+function centralRost(id, tillfalle, alltid = false) {
+  if (!alltid && !rostAuto) return;                 // öråd + prisröster gatas av reglaget; kröning/kris (alltid=true) kör ändå
+  if (!ROST_SLUT.has(id)) return;                   // bara vitlistade slutnycklar
+  if (rostSagda.has(tillfalle)) return;             // en gång per tillfälle
+  rostSagda.add(tillfalle);
+  riggSend('ecoloco/rigg/intro', 'rost:' + id);     // centralhögtalaren, ovanpå ev. bädd (hjärnan stoppar INTE musiken)
+}
+// "Örådet samlas. Hur har det gått i år?" — gatas av reglaget. Måste skickas EFTER award-scenen: hjärnan tystar
+// pågående röst vid varje scenbyte, så när den skickades före hördes den aldrig (Klara 2026-12-17). En halv sekunds
+// marginal, för varje riggmeddelande är ett eget mosquitto_pub och två samtidiga kan komma fram i fel ordning.
+function rostOradSamlas() {
+  const tillfalle = 'orad:' + engine.getState().round;
+  rostTimers.push(setTimeout(() => centralRost('orad_samlas', tillfalle), 500));
+}
+function rostTystna() { rostTimers.forEach(clearTimeout); rostTimers = []; }   // avbryt schemalagda delrepliker
+// Priset talas som en sekvens: "Årets X" → lagets namn → en slumpad kommentar, med paus emellan så de inte
+// överlappar. Hjärnan stoppar ändå en pågående röst när nästa börjar → aldrig dubbelt vid snabb stegning.
+function rostPris(typ, w, i) {
+  const S = engine.getState(), bas = `pris:${S.round}${S.over ? 'slut' : ''}:${i}:${typ}`;   // året ingår → priserna läses upp VARJE år, inte bara första
+  centralRost(`${typ}_intro`, `${bas}:intro`);                               // "Årets ledande företag/eldsjäl/sabotör"
+  const harLag = !!(w && w.teamId);
+  if (harLag) rostTimers.push(setTimeout(() => centralRost(`namn_${ROST_LAGKEY[w.teamId] || w.teamId}`, `${bas}:namn`), 1800));
+  const k = 1 + Math.floor(Math.random() * 5);                              // kommentarerna passar alla företag → fritt slumpval
+  rostTimers.push(setTimeout(() => centralRost(`${typ}_komm_${k}`, `${bas}:komm`), harLag ? 3400 : 1800));
+}
+
 let tutReadyFailsafe = null;         // lång failsafe: en död/seg bänk ska aldrig låsa rummet
 const TUT_READY_FAILSAFE_MS = 60000; // 60 s från första "redo" → tvinga gemensam countdown
 let startCountdownInt = null, startCountdownLeft = null;   // Gate 4: gemensam 10→0 (synkad på alla skärmar)
@@ -318,7 +392,7 @@ const START_COUNTDOWN_SEC = 10;
 const humanIds = () => TEAMS.filter(id => claims[id] && claims[id] !== 'bot');
 const liveHumanIds = () => humanIds().filter(id => claims[id].readyState === 1);
 
-// State bär även serverns driftflaggor (gmMode/riggSilent) så spelledarpanelen kan spegla dem auktoritativt.
+// State bär även serverns driftflagga gmMode så spelledarpanelen kan spegla dem auktoritativt.
 // claims (lag → 'human'|'bot'|null) rider med i VARJE meddelande så spelledarpanelens stations-lista
 // alltid är färsk (ett lag som tappar sin skärm blir 'bot' → syns direkt på pulten).
 function claimKinds() { return Object.fromEntries(TEAMS.map(id => [id, claims[id] === 'bot' ? 'bot' : claims[id] ? 'human' : null])); }
@@ -331,9 +405,18 @@ function claimKinds() { return Object.fromEntries(TEAMS.map(id => [id, claims[id
 const GRANSKNING_TEST = process.env.ECO_GRANSKNING ? (process.env.ECO_GRANSKNING === 'only' ? 'only' : true) : false;
 if (GRANSKNING_TEST) console.log(`⚠ GRANSKNINGSLÄGE (${GRANSKNING_TEST}): dolda dilemman/erbjudanden är PÅ — endast för lokalt test`);
 const synlig = x => !x.granskning || GRANSKNING_TEST;
-const DILEMMA_KATALOG = DILEMMAS.filter(d => !d.flashOnly && synlig(d)).map(d => ({ id: d.id, namn: d.namn }));
+const LEGACY_DILEMMA_KATALOG = DILEMMAS.filter(d => !d.flashOnly && synlig(d)).map(d => ({ id: d.id, namn: d.namn }));
 const GM_KATALOG = GM_EVENTS.map(e => ({ id: e.id, namn: e.namn }));                              // 4 direkta GM-händelser
-const ROST_KATALOG = EVENTS.filter(e => e.typ === 'rost' && synlig(e)).map(e => ({ id: e.id, namn: e.rubrik })); // ja/nej-omröstningar (sponsrat m.fl.)
+const LEGACY_ROST_KATALOG = EVENTS.filter(e => e.typ === 'rost' && synlig(e)).map(e => ({ id: e.id, namn: e.rubrik })); // ja/nej-omröstningar (sponsrat m.fl.)
+// SPELLEDARPANELENS KATALOGER (Klara 2026-12-16): har varianten cfg.gmPanel (spec/config/gm-panel.js) byggs BÅDA katalogerna ur den listan
+// (exakt åtta, i listans ordning) — annars (Flash) gäller de gamla filtren ovan. Beräknas per meddelande: följer vald/pågående variant.
+function panelKataloger(cfg) {
+  const p = cfg && cfg.gmPanel;
+  if (!p) return { dilemma: LEGACY_DILEMMA_KATALOG, rost: LEGACY_ROST_KATALOG };
+  const namn = (kind, id) => kind === 'event' ? EVENTS.find(e => e.id === id)?.rubrik : dilemmaById(id)?.namn;
+  const lista = kind => p.filter(x => x.kind === kind && namn(kind, x.id)).map(x => ({ id: x.id, namn: namn(kind, x.id) }));
+  return { dilemma: lista('dilemma'), rost: lista('event') };
+}
 // Motor-config + granskningsflaggan (bara när servern startats i testläge).
 const engineCfg = () => ({ ...buildEngineConfig(manifest.config || {}, selectedVariant), ...(GRANSKNING_TEST ? { granskningTest: GRANSKNING_TEST } : {}) });
 // DOLD omröstning (erbjudande med dold:true): skicka bara ATT ett lag röstat (null), inte VAD, tills
@@ -351,13 +434,13 @@ function variantInfo() { return { selected: selectedVariant, running: runningVar
 // Lobby-config: även utan igångsatt parti ska varje send() bära en GILTIG config (vald variants),
 // annars blir reader.cfg = undefined i klienten och init-koden (E().cfg.rounds) kastar → döda knappar.
 function lobbyCfg() { return engineCfg(); }
-function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, riggSilent, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: DILEMMA_KATALOG, gmKatalog: GM_KATALOG, rostKatalog: ROST_KATALOG } : null })); }
+function send(ws, obj) { if (ws && ws !== 'bot' && ws.readyState === 1) ws.send(JSON.stringify({ ...obj, phase, claims: claimKinds(), variant: variantInfo(), config: engine ? engine.cfg : lobbyCfg(), state: engine ? { ...maskeraRoster(engine.getState()), gmMode, rostAuto, rostAutoOverride, started, orad: !!(politics || (dilemma && !dilemma.buildPhase)), dilemmaKatalog: panelKataloger(engine.cfg).dilemma, gmKatalog: GM_KATALOG, rostKatalog: panelKataloger(engine.cfg).rost } : null })); }
 function broadcast(obj) { for (const ws of wss.clients) send(ws, obj); }
 // ÖVERVAKNING: spegla ett RIKTAT meddelande (t.ex. en bytesförfrågan) till observatörsskärmar som
 // tittar på just det laget (ws._observe === lag). Rör inte den vanliga spelartrafiken (additivt).
 function tillObservatorer(lag, obj) { if (!lag) return; for (const ws of wss.clients) if (ws.readyState === 1 && ws._observe === lag) send(ws, obj); }
 function lobbyMsg() {
-  return { type: 'lobby', started, spelledare: riggSilent, gm: gmMode,   // spelledare på → klienterna gömmer STARTA (spelledaren styr starten) · gm → pultens reglage i lobbyn
+  return { type: 'lobby', started, spelledare: gmMode, rostAuto: rostAutoFor(selectedVariant), rostAutoOverride,   // rostAuto = så panelen kan spegla röst-reglaget redan i lobbyn (variantens default, eller spelledarens override) · rostAutoOverride = null/true/false så panelen vet om det är tvingat · spelledare på → klienterna gömmer STARTA · gm → pultens reglage
     claims: claimKinds() };
 }
 
@@ -459,7 +542,7 @@ function maybeAutoTrailer() {
 const START_OVERGIVEN_SEK = parseFloat(process.env.START_OVERGIVEN_SEK) || 120;
 let startRedo = null;   // Set med lag som tryckt STARTA, eller null = vanligt 15 s-fönster
 function openStartWindow(byLag) {
-  if (riggSilent) { console.log(`[spel] STARTA från ${byLag || 'bänk utan lag'} ignorerad — MED spelledare (spelledaren startar)`); broadcast(lobbyMsg()); return; }
+  if (gmMode) { console.log(`[spel] STARTA från ${byLag || 'bänk utan lag'} ignorerad — MED spelledare (spelledaren startar)`); broadcast(lobbyMsg()); return; }
   if (startWindowInt) {                                         // redan öppet: räkna in laget (eller ignorera dubbeltryck)
     if (startRedo && byLag && !startRedo.has(byLag)) { startRedo.add(byLag); startWindowLeft = startWindowTotal; startWindowSteg(0); }
     return;
@@ -531,14 +614,14 @@ function cancelStartCountdown(silent) {
 }
 
 // Starta själva partiet (EN gång). Rums-flödet når hit via den gemensamma nedräkningen; replay/direkt-
-// start (playAgain, lokalt) når hit via 'startGame'-meddelandet. riggSilent/gmMode rörs INTE här —
+// start (playAgain, lokalt) når hit via 'startGame'-meddelandet. gmMode följer versionen (newEngine) —
 // de ägs av spelledarpanelens läges-toggle (annars nollades "MED spelledare" vid varje start).
 function beginGame() {
   if (started && engine && !engine.getState().over) return;
   cancelStartWindow(true);
   cancelStartCountdown(true);
   clearTimeout(tutReadyFailsafe); tutReadyFailsafe = null;
-  introSkarmar = new Set(); introSpelat = false;
+  introSkarmar = new Set(); introSpelat = false; introRosterSagda = new Set();
   stoppaKroning();
   stopTrailer(); trailerPlayedAuto = false;
   for (const id of TEAMS) if (!claims[id] || claims[id] === 'bot' || claims[id].readyState !== 1) claims[id] = claims[id] && claims[id] !== 'bot' && claims[id].readyState === 1 ? claims[id] : 'bot';
@@ -564,13 +647,14 @@ function resetToLobby(orsak = 'spelledare') {
   clearTimeout(tutReadyFailsafe); tutReadyFailsafe = null;
   introRensa();
   stoppaKroning();
+  riggSend('ecoloco/rigg/intro', '0'); rostSagda = new Set();   // tysta ev. kvarvarande Centralmakt-röst + nollställ tillfällen vid återgång till lobbyn
   stopTrailer();
   broadcast({ type: 'event', event: 'trailerDone' });   // stäng ev. trailer-overlay på skärmarna
   stopTimer();
-  clearTimeout(cerTimer);
+  gmCueAv(); clearTimeout(cerTimer);
   slutdel = null; cer = null; lastAwards = null; resolvingNow = false;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null; clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;   // ÖRÅD-politik avbryts vid omstart
-  started = false; paused = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  started = false; paused = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; stangNoll(); nollRunda = 0; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   klar = new Set(); tutBeats = {}; awardsVantar = new Set(); trailerPlayedAuto = false;
   for (const id of TEAMS) if (claims[id] === 'bot') claims[id] = null;   // släpp botarna, behåll människornas platser
   // En bänk vars lag en bot tagit över är fortfarande ansluten och tror att den har laget → ge tillbaka det.
@@ -579,6 +663,7 @@ function resetToLobby(orsak = 'spelledare') {
   igenRedo = null; igenMs = 0; slutMs = 0; overgivetMs = 0; hadeManniska = false;
   engine = null; rigg = null; session = null;
   phase = 'lobby';
+  foljVersion();                                      // lobbyn visar versionen som är vald för nästa parti
   riggSend('ecoloco/rigg/scen', 'attract');   // tillbaka till viloläge → attract-MUSIK på centralhögtalaren igen (ungated)
   console.log(`[spel] OMSTART → lobbyn (allt nollställt, orsak: ${orsak})`);
   broadcast({ type: 'event', event: 'tilllobby', payload: { orsak } });
@@ -591,7 +676,7 @@ function atertaLag() { for (const ws of wss.clients) if (ws.readyState === 1 && 
 // utan film och uppdrag (Klara 2026-12-16). Övriga varianter: direkt till år 1.
 let igenRedo = null, igenMs = 0;
 function spelaIgen(ws) {
-  if (riggSilent || gmMode || phase === 'slutdel' || startCountdownInt || !engine?.getState().over) return;
+  if (gmMode || phase === 'slutdel' || startCountdownInt || !engine?.getState().over) return;
   if (!engine.cfg.startVantaAlla || !ws._lag) { beginGame(); return; }
   if (!igenRedo) { igenRedo = new Set(); atertaLag(); broadcast(lobbyMsg()); console.log(`[spel] SPELA IGEN från ${ws._lag} — väntar på alla lag`); }
   igenRedo.add(ws._lag); igenMs = 0;
@@ -615,7 +700,7 @@ function tillAttract(orsak) {
 //  2) gruppen gick mitt i (intro, övningsår eller parti) och bara botar har spelat i OVERGIVET_MS.
 // Gör ingenting så länge en spelledare är på.
 function sjalvspelTick(ms) {
-  if (riggSilent || gmMode || phase === 'lobby' || phase === 'slutdel') { slutMs = 0; overgivetMs = 0; return; }
+  if (gmMode || phase === 'lobby' || phase === 'slutdel') { slutMs = 0; overgivetMs = 0; return; }
   if (engine?.getState().over) {
     overgivetMs = 0;
     if (startCountdownInt) return;                       // alla har tryckt SPELA IGEN → nedräkningen rullar
@@ -625,7 +710,7 @@ function sjalvspelTick(ms) {
       return;
     }
     slutMs += ms;
-    const ceremoni = kron ? kroningLangd(kron.data) * 1000 : finaleSent ? 0 : 180000;   // 180 s = skyddsnät om finalen aldrig kom
+    const ceremoni = kron ? kroningLangd(kron.data, kron.filmPaus || 0) * 1000 : finaleSent ? 0 : 180000;   // 180 s = skyddsnät om finalen aldrig kom
     if (slutMs >= ceremoni + SLUT_ATERGANG_MS) { console.log('[spel] självspel: ingen tryckte på slutrutan → attract'); tillAttract('auto'); }
     return;
   }
@@ -644,23 +729,25 @@ setInterval(() => sjalvspelTick(1000), 1000);
 
 function newEngine() {
   runningVariant = selectedVariant;   // lås partiets version NU → senare variantbyte rör inte detta parti
+  rostAuto = rostAutoFor(runningVariant);    // automatiska Centralmakt-röster: Flash på / Mellan-Skola av som default, men spelledarens override vinner
   engine = new EcoLoco(engineCfg());
-  engine.setGm(gmMode);   // spegla serverns GM-läge in i den nya motorn
+  foljVersion();                      // med/utan spelledare följer partiets version (+ speglas in i motorn)
   engine.cfg.autoEventAtStart = false;   // händelsen körs INTE vid årsstart (i örådet) → servern kör den ~30 s in i året
-  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  lastAwards = null; cer = null; slutdel = null; lastGameEnd = null; finaleSent = false; autoPaused = false; stangNoll(); nollRunda = 0; clearTimeout(crisisTimer); crisisTimer = null; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  rostSagda = new Set(); rostTystna();   // nytt parti → nollställ röst-tillfällen och avbryt ev. schemalagda delrepliker
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null;
   clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;
   // Persistens: ny session (sessionId = tidsstämpel) med metadata-startrad. Fire-and-forget, data/ gitignorerad.
   session = newSession(ROOT, { config: engine.cfg, gmMode, version, claims });
   attachMqtt(engine);  // MQTT-sömmen: console-mock tills broker kopplas (byt publish i src/mqtt.js)
-  rigg = attachRigg(engine, { publish: riggPublish, gm: gmMode, isPaused: () => paused });  // förstärkningsriggen: semantiska cues (paus fryser award-takten)
+  gmCueAv();
+  rigg = attachRigg(engine, { publish: beslutPublish, gm: gmMode, isPaused: () => paused });  // förstärkningsriggen: semantiska cues (paus fryser award-takten)
   const relay = ev => payload => broadcast({ type: 'event', event: ev, payload });
   for (const ev of ['start', 'build', 'trade', 'proposalOpened', 'proposalResolved', 'dilemmaOpened', 'dilemmaResolved', 'income', 'ohalsa', 'event', 'companyEvent', 'crisis', 'roundReplay', 'roundEnd', 'gameEnd'])
     engine.on(ev, relay(ev));
   // KRIS → riggen via EN semantisk cue. Dirigenten (hjarna-stubb.py) översätter: blandare + röd puls + 15s-timer.
-  // Gatas automatiskt av riggPublish i spelledarläge (ecoloco/rigg/kris är ej en AMBIENT_TOPIC) → spelledaren
-  // äger då blandaren manuellt. 15s-timern och LED-looken ligger i DIRIGENTEN, inte här.
-  engine.on('crisis', p => riggPublish('ecoloco/rigg/kris', p.on ? '1' : '0'));
+  // 15s-timern och LED-looken ligger i DIRIGENTEN, inte här.
+  engine.on('crisis', p => { riggPublish('ecoloco/rigg/kris', p.on ? '1' : '0'); if (p.on) centralRost('kris', 'kris:' + engine.getState().round, true); });   // öhälsokris → Centralmakten varnar ALLTID (en gång per runda, ej gatad av reglaget)
   // Företagshändelser (kriser + prestationer): pausa byggfasen ~10 s, visa händelsen, sedan resolve
   // (motorns kö processar nästa om fler ligger och väntar).
   // Företagshändelse (kris/prestation/öhälsohändelse): FRYS spelet kort (EVENT_PAUSE_MS), visa rutan, sen
@@ -675,10 +762,11 @@ function newEngine() {
       if (engine.getState().activeCompanyEvent) engine.companyEventResolved();
       return;
     }
+    stangNoll();   // spelledaren körde en händelse medan "Ön är på 0" visades → händelsen tar över
     autoPaused = true;
     eventDismissed = new Set();   // ny händelse → nollställ vilka skärmar som klickat bort den
     broadcastPause();   // auto=true → klienten fryser/blockerar men visar INGEN paus-overlay (bara händelserutan)
-    rigghandelse(p);   // ljud + ljus (gatas av riggPublish i spelledarläge)
+    rigghandelse(p);   // ljud + ljus
     clearTimeout(crisisTimer);
     crisisTimer = setTimeout(afterEventShow, RIGG_CUE_S * 1000 + EVENT_PAUSE_MS);   // riggens händelsesekvens (3 s) går FÖRE rutan — som spelledarens beslut (Klara 2026-12-16)
   });
@@ -695,9 +783,10 @@ function newEngine() {
   // (startAutoCeremony). 'award' broadcastas INTE rått längre; ceremonin bär vinnarna.
   engine.on('award', p => { lastAwards = p; });
   // ÖRÅD-politik: ordföranden lade → gå till röstning; förslag avgjort → visa resultat ~2,5 s, sedan nästa år.
-  engine.on('proposalOpened', () => politicsToVote());
-  engine.on('proposalResolved', () => {
-    if (politics) { politics.stage = 'done'; clearTimeout(politicsTimer); setTimeout(endPolitics, POLITICS_OUTRO_MS); }   // resultat-popup (~4 s) + ÅR-banderoll (~5 s) hinner spelas innan byggtimern startar
+  engine.on('proposalOpened', p => { if (p.type !== 'event') politicsToVote(p); });
+  engine.on('proposalSettled', p => oradUppgorelse(p));   // FÖRE proposalResolved. Relä-broadcastas ALDRIG (privat per lag)
+  engine.on('proposalResolved', p => {
+    if (politics && p.type !== 'event') { politics.stage = 'done'; politics.resultat = p; clearTimeout(politicsTimer); politicsTimer = politikVanta(POLITICS_OUTRO_MS, endPolitics); }   // resultat-popup (~4 s) + ÅR-banderoll (~5 s) hinner spelas innan byggtimern startar
     else if (dilemma) { dilemma.stage = 'done'; clearTimeout(dilemmaTimer); setTimeout(dilemma.buildPhase ? endBuildDilemma : endDilemma, dilemma.buildPhase ? 5000 : 2500); }   // rost avgjord: GM byggfas → återuppta EFTER skärmens resultat (5 s, Klara 2026-12-09) · Flash Ö-råd → året
   });
   // Dilemma avgjort → visa resultatet, sedan: Ö-råd (Flash) → året · byggfas (GM) → återuppta.
@@ -718,6 +807,7 @@ function newEngine() {
     cer = { steps, i: -1 };
     if (gmMode) {
       rigg.beginAwards();                                               // riggen går till award-scenen, väntar
+      rostOradSamlas();
       broadcast({ type: 'event', event: 'awardCeremony', payload: { total: cer.steps.length } });
     } else {
       startAutoCeremony();   // selfplay: stegaren öppnar scenen + broadcastar awardCeremony på sitt FÖRSTA tick
@@ -741,6 +831,7 @@ function newEngine() {
     stopTimer();
     // Kröningen: pågår ingen prisceremoni (t.ex. efter sista örådet) startar den nu; annars via fireFinale.
     if (engine.cfg.kroning && !cer) { clearTimeout(yearT); yearT = setTimeout(startKroning, 1500); }
+    else if (!engine.cfg.kroning && !cer) avslutaUtanKroning();   // Skola: domen föll efter sista örådet, inte under prisutdelningen
   });
   // Sista året: ingen ny runda — prisutdelningen följs av ett sista öråd (utan pris → örådet direkt).
   engine.on('finalOrad', p => {
@@ -787,22 +878,21 @@ function startTimer() {
   const delaySec = (engine?.cfg?.ohalsaDelaySeconds) || 30;
   let ohalsaNextMark = delaySec;              // aktiv-tids-märke (sekunder förflutna) för nästa väntande händelse
   broadcast({ type: 'timer', left: timerLeft, full });
+  // (körs sist i startTimer, när klockan går: annars fryses spelet inte och rutorna radas upp på skärmarna)
   // ÅRSGATADE LOKALA KRISER: vid BÖRJAN av byggfasen (efter Ö-råd), köa kriser vars villkor (ackumulerad
   // skada + årskrav) redan är uppfyllda men som väntat på sitt tillåtna spelår. En gång/runda (startTimer
   // kallas även vid återupptagning efter paus/dilemma → guard mot upprepning; motorn är ändå idempotent).
   // Köade kriser presenteras via companyEvent-kön (10 s-paus), aldrig under bokslut/Ö-råd.
-  if (engine && engine.getState()?.round !== crisisDueRound) {
-    crisisDueRound = engine.getState().round;
-    engine.fireDueCrises?.();
-  }
   timerInt = setInterval(() => {
     if (paused || autoPaused) return;   // manuell ELLER dilemma-auto-paus → frys nedräkningen (ambiencen loopar vidare).
+    if (visaNoll()) return;
     timerLeft--;
     broadcast({ type: 'timer', left: timerLeft, full });
     // aktiv byggtid som förflutit = full − timerLeft. Vid varje N-sekundersmärke: visa nästa väntande
     // öhälsohändelse (om någon finns och ingen annan händelse visas just nu). Motorn applicerar effekten då.
     const elapsedActive = full - timerLeft;
-    if (engine?.cfg?.ohalsaDelayed && elapsedActive >= ohalsaNextMark
+    if (timerLeft <= HANDELSE_STOPP_S) engine.handelseStopp(true);   // året tar slut: nollställ kön
+    else if (engine?.cfg?.ohalsaDelayed && elapsedActive >= ohalsaNextMark
         && !engine.getState().activeCompanyEvent && engine.getState().pendingOhalsa?.length) {
       const r = engine.fireNextPendingOhalsa();   // emit 'companyEvent' → companyEvent-handlern sätter autoPaused + 10 s
       if (r.ok) ohalsaNextMark += delaySec;       // nästa väntande efter ytterligare N aktiva sekunder
@@ -814,6 +904,11 @@ function startTimer() {
     if (timerLeft <= 10 && timerLeft > 0 && !countdownFired) { countdownFired = true; riggSend('ecoloco/rigg/countdown', 1); }
     if (timerLeft <= 0) { riggSend('ecoloco/rigg/countdown', 0); stopTimer(); forceResolve(); }
   }, 1000);
+  // Nytt byggår: händelser får utlösas igen, och kriser vars villkor är uppfyllda köas (motorns kö: en i taget, med normalt spel emellan).
+  const nyttAr = engine && engine.getState()?.round !== crisisDueRound;
+  engine?.handelseStopp(false);
+  if (nyttAr) { crisisDueRound = engine.getState().round; engine.fireDueCrises?.(); }
+  if (nagonMansklighetKlar()) maybeResolve();   // KLAR-tryck som gjordes i glappet efter Ö-rådet (före byggtimern) räknas nu. Bara om någon tryckt: utan skärmar skulle en omspelad runda annars lösas om och om igen i samma anrop
 }
 function stopTimer() {
   for (const id of [...offers.keys()]) stangOffer(id, 'tiden är slut', 'tid');
@@ -835,7 +930,7 @@ function broadcastPause() {
 // Varför bygge/handel är blockerat vid auto-paus — RÄTT text beroende på orsak. En företagshändelse
 // (kris ELLER prestation som EXPANSION) visas i popup-kön → "en händelse visas"; annars ett Ö-råds-/
 // dilemmabeslut → "ett beslut pågår". (Tidigare visades alltid "dilemma pågår", även för händelser.)
-function autoPauseReason() { return engine?.getState()?.activeCompanyEvent ? 'en händelse visas' : 'ett beslut pågår'; }
+function autoPauseReason() { return nollT || engine?.getState()?.activeCompanyEvent ? 'en händelse visas' : 'ett beslut pågår'; }
 
 // Händelsens korta frystid är slut → RESUME spelet (skärmen klickbar, timern tickar igen). Ligger fler
 // händelser i motorns kö: LÖS dem INTE direkt — vänta EVENT_COOLDOWN_MS av normalt spel, lös sedan den
@@ -854,13 +949,37 @@ function afterEventShow() {
   }
 }
 
+// SISTA CHANSEN (Klara 2026-12-16): står ön på 0 under byggtiden får alla skärmar rutan "Ön är på 0", en gång per år.
+// Regeln är oförändrad (motorn avgör vid bokslutet), men spelarna får veta den. Kollas i byggtimern → kommer alltid EFTER
+// händelse-, dilemma- och politikrutor. Klockan står still tills alla tryckt bort rutan, högst EVENT_PAUSE_MS.
+function visaNoll() {
+  const S = engine?.getState();
+  if (!S || S.oh > 0 || S.over || nollRunda === S.round || S.activeCompanyEvent) return false;
+  nollRunda = S.round; autoPaused = true; eventDismissed = new Set();
+  broadcastPause();
+  broadcast({ type: 'event', event: 'sistaChansen', payload: {} });
+  riggPublish(R_ + 'handelse', JSON.stringify({ id: 'on_pa_noll', ljus: 'rod', lag: [] }));   // riggen pulserar rött medan rutan visas
+  nollT = setTimeout(stangNoll, EVENT_PAUSE_MS);
+  return true;
+}
+function stangNoll() {
+  if (!nollT) return;
+  clearTimeout(nollT); nollT = null; autoPaused = false;
+  riggPublish(R_ + 'handelse', JSON.stringify({ id: 'on_pa_noll', ljus: 'av', lag: [] }));
+  broadcast({ type: 'event', event: 'eventClosed' });
+  broadcastPause();
+}
+
 function setPaused(on) {
   on = !!on;
   if (on === paused || !started) return;
   paused = on;
+  if (paused) rostTystna();   // frys schemalagda delrepliker (pris/kröning) under paus → ingen röst mitt i en frys
   broadcastPause();
   riggSend('ecoloco/rigg/paus', paused ? 1 : 0);
   console.log(`[spel] paus = ${paused}`);
+  if (!paused && politics?.stage === 'vote') checkBotVotes();   // en skärm kan ha tappats under pausen
+  if (!paused && nagonMansklighetKlar() && engine?._decisionSystem === 'politics') maybeResolve();   // alla hann trycka AVSLUTA ÅR före eller under pausen
 }
 
 // Prisutdelning: visa full rundtid men låt den stå stilla tills alla levande människor
@@ -895,11 +1014,13 @@ function pauseForAwards() {
 // är slut. Delas av GM (award_next, ett klick per pris) och selfplay (auto-stegaren nedan).
 function advanceCeremony() {
   if (!cer) return true;
+  rostTystna();                                                        // nästa pris → avbryt förra prisets ev. kvarvarande delrepliker (snabb GM-stegning)
   cer.i++;
   if (cer.i < cer.steps.length) {
     const s = cer.steps[cer.i];
     rigg?.showAward(s.typ, s.w);                                        // riggen tänder priset
     broadcast({ type: 'event', event: 'awardStep', payload: { typ: s.typ, w: s.w, i: cer.i, total: cer.steps.length } });
+    rostPris(s.typ, s.w, cer.i);                                        // Centralmakten talar priset (intro → namn → slumpad kommentar)
     return false;
   }
   const over = engine.getState().over;
@@ -916,21 +1037,104 @@ function advanceCeremony() {
 // ljus + fanfar (vinnarsidan tänds för VINST, dystert rött för FÖRLUST). Final är SYSTEMCEREMONI (ungated).
 // KRÖNINGSCEREMONIN: skärmarna får datan (tidslinjen ligger i spec/kroning.js) och riggen får samma steg
 // på samma klocka (ecoloco/rigg/kroning). Systemceremoni (riggSend, ej gatad). Körs en gång per parti.
-function stoppaKroning() { kronTimers.forEach(clearTimeout); kronTimers = []; kron = null; }
+function stoppaKroning() { kronTimers.forEach(clearTimeout); kronTimers = []; kron = null; rostTystna(); stoppaSlutfilm(); }
+// SLUTFILMEN (2026-12-17) spelas FÖRST, sedan kröningen. K1/K2 = Mellan förlust/vinst, K1F/K2F = Flash förlust/vinst.
+// Samma mönster som introfilmen: HTML-paket i assets/slutfilm/<id>/ spelas tyst och synkat (skarm.html?start_at=),
+// ljudet centralt av hjärnan (ecoloco/rigg/slutfilm = "<id>" → assets/audio/rigg/slutfilm-<id>.mp3), ljus-cues ur
+// paketets rigg-cues.json. Saknas paketet för versionen (t.ex. Skola) går spelet direkt till kröningen.
+const SLUTFILM_ID = { mellan: ['k1', 'k2'], flash: ['k1f', 'k2f'] };
+function lasSlutfilm(id) {
+  const dir = join(ROOT, 'assets', 'slutfilm', id);
+  if (!existsSync(join(dir, 'skarm.html'))) return null;
+  try {
+    const film = JSON.parse(readFileSync(join(dir, 'film.json')));
+    const fil = JSON.parse(readFileSync(join(dir, 'rigg-cues.json')));
+    let bort = 0;
+    const cues = (fil.cues || []).map(c => ({ t: Math.max(0, Number(c.t) || 0), id: c.id, label: c.vad || c.id,
+      cmds: (c.cmds || []).filter(m => trailerCmdOk(m.topic, m.payload) || (bort++, false)) })).sort((a, b) => a.t - b.t);
+    if (bort) console.warn(`[slutfilm] ${id}: ${bort} kommandon i rigg-cues.json avvisade`);
+    return { id, src: `assets/slutfilm/${id}/skarm.html`, dur: Number(film.duration_s) || 30, cues };
+  } catch (e) { console.warn(`[slutfilm] ${id}: kunde inte läsas (${e.message}) — kröningen kommer direkt`); return null; }
+}
+const SLUTFILM = Object.fromEntries(['k1', 'k2', 'k1f', 'k2f'].map(id => [id, lasSlutfilm(id)]));
+let slutfilm = null;   // { id, src, dur, start_at, timers } medan slutfilmen spelas
+function stoppaSlutfilm() {
+  if (!slutfilm) return;
+  slutfilm.timers.forEach(clearTimeout); slutfilm = null;
+  riggSend('ecoloco/rigg/slutfilm', '0');
+  fireTrailerCue(TRAILER_SLACK);
+  broadcast({ type: 'event', event: 'slutfilmDone' });
+}
+function slutfilmPayload() { return { src: slutfilm.src, dur: slutfilm.dur, start_at: slutfilm.start_at }; }
+// Spelar EN slutfilm: tyst HTML-paket synkat på skärmarna + ljudet centralt (hjärnan) + ljus-cues.
+// startAt = wall clock då filmen börjar. Körs både fristående (via korKroning) och som paus mitt i kröningen.
+function spelaSlutfilm(f, id, startAt) {
+  const vid = t => Math.max(0, startAt + Math.round(t * 1000) - Date.now());
+  slutfilm = { ...f, start_at: startAt, timers: [] };
+  console.log(`[slutfilm] ${id} (${runningVariant}, ${lastGameEnd?.won ? 'vinst' : 'förlust'}) om ${Math.round(startAt - Date.now())} ms — ${f.dur} s, ${f.cues.length} ljus-cues`);
+  riggSend('ecoloco/rigg/scen', 'slut');                 // släck ambiens + sidor innan filmen
+  broadcast({ type: 'event', event: 'slutfilm', payload: slutfilmPayload() });
+  slutfilm.timers.push(setTimeout(() => riggSend('ecoloco/rigg/slutfilm', id), vid(0)));
+  for (const cue of f.cues) slutfilm.timers.push(setTimeout(() => fireTrailerCue(cue.cmds), vid(cue.t)));
+  slutfilm.timers.push(setTimeout(() => {
+    slutfilm = null;
+    riggSend('ecoloco/rigg/slutfilm', '0');
+    broadcast({ type: 'event', event: 'slutfilmDone' });
+    console.log(`[slutfilm] ${id} klar → borgmästardelen`);
+  }, vid(f.dur + 0.3)));
+}
 function startKroning() {
+  if (kron || finaleSent || slutfilm || !lastGameEnd || !engine) return;
+  const id = (SLUTFILM_ID[runningVariant] || [])[lastGameEnd.won ? 1 : 0];
+  korKroning(id && SLUTFILM[id] ? id : null);            // filmId = null (Skola/saknat paket) → ceremonin rakt igenom
+}
+// KRÖNINGEN med slutfilmen INLAGD mitt i (Klara 2026-12-17): ö-domen (mätaren räknas upp → överlevde/föll)
+// → SLUTFILM → tillbaka till kontrollrummet, borgmästaren. En enda tidslinje: kroningSteg(data, filmPaus)
+// skjuter borgmästardelen filmPaus sekunder framåt och lägger in ett 'film'-steg som triggar filmen.
+// Utan filmId → filmPaus = 0 och allt spelas som förr (Skolas separata avslut rörs inte).
+function korKroning(filmId = null) {
   if (kron || finaleSent || !lastGameEnd || !engine) return;
   finaleSent = true;
+  slutMs = 0;                                            // slutrutans återgångsklocka räknas från kröningen, inte från filmen
   stopTimer();
   const data = kroningData(engine.getState(), lastGameEnd);
-  kron = { data, start: Date.now() };
+  const f = filmId && SLUTFILM[filmId];
+  const filmPaus = f ? (TRAILER_LEDTID_MS / 1000 + f.dur + 1) : 0;   // borgmästardelen väntar in filmens längd + liten buffert (justerbar)
+  const steg = kroningSteg(data, filmPaus);
+  kron = { data, start: Date.now(), filmPaus };
   riggSend('ecoloco/rigg/scen', 'slut');                 // släck ambiens + sidor innan ceremonin
-  kronTimers = kroningSteg(data).map(x => setTimeout(() => riggSend('ecoloco/rigg/kroning', JSON.stringify({ steg: x.steg, lag: x.lag ?? null, vunnet: data.vunnet })), 300 + x.t * 1000));
-  broadcast({ type: 'event', event: 'kroning', payload: { data, forbi: 0 } });
+  // Centralmaktens kröningsröster på SAMMA klocka (serverdrivet → en gång, aldrig från bänkarna):
+  //   meddelande = "X år har gått" · krona = "Centralmakten utser <lag>" · ingen = ingen borgmästare.
+  const argatt = runningVariant === 'flash' ? 'ar_gatt_flash' : 'ar_gatt_mellan';
+  kronTimers = [];
+  for (const x of steg) {
+    const nar = 300 + x.t * 1000;
+    if (x.steg === 'film') {                             // ö-domen klar → spela slutfilmen (borgmästardelen är redan framskjuten)
+      kronTimers.push(setTimeout(() => spelaSlutfilm(f, filmId, Date.now() + TRAILER_LEDTID_MS), nar));
+      continue;
+    }
+    kronTimers.push(setTimeout(() => riggSend('ecoloco/rigg/kroning', JSON.stringify({ steg: x.steg, lag: x.lag ?? null, vunnet: data.vunnet })), nar));
+    let rid = null;
+    if (x.steg === 'meddelande') rid = argatt;
+    else if (x.steg === 'krona') { const lg = Array.isArray(x.lag) ? x.lag[0] : x.lag; rid = 'kroning_' + (ROST_LAGKEY[lg] || lg); }
+    else if (x.steg === 'ingen') rid = 'kroning_ingen';
+    if (rid) rostTimers.push(setTimeout(() => centralRost(rid, 'kroning:' + x.steg, true), nar));   // kröningsrösterna ALLTID (outro, ej gatade av reglaget)
+  }
+  broadcast({ type: 'event', event: 'kroning', payload: { data, forbi: 0, filmPaus } });
 }
 // Sista årets öråd är klart (förslag/dilemma avgjort eller inget att besluta) → motorn fäller domen.
 function avslutaSistaOradet(vantan = 1200) {
   clearTimeout(yearT);
   yearT = setTimeout(() => { if (engine?.getState()?.finalOrad) engine.avslutaSistaOradet(); }, vantan);
+}
+// SKOLA (inget kroning): sista örådet är klart och ingen prisutdelning pågår → samma avslut som efter en sista prisutdelning
+// (advanceCeremony): riggen mörk, skärmarna visar slutskärmen på awardDone{over}, sedan riggens slutsignal.
+function avslutaUtanKroning() {
+  if (finaleSent) return;
+  stopTimer();
+  rigg?.endAwards(true);
+  broadcast({ type: 'event', event: 'awardDone', payload: { over: true } });
+  fireFinale();
 }
 function fireFinale() {
   if (engine?.cfg?.kroning) { startKroning(); return; }
@@ -950,6 +1154,7 @@ function startAutoCeremony() {
   cerTimer = setTimeout(function open() {
     if (!cer) return;
     rigg?.beginAwards();
+    rostOradSamlas();
     broadcast({ type: 'event', event: 'awardCeremony', payload: { total } });
     cerTimer = setTimeout(step, 3500);                                 // paus medan skärmens ÖRÅD-popup visas (3,5 s → hinner läsas som ceremoni) → sedan första priset med full tid
   }, 300);
@@ -983,25 +1188,29 @@ function checkBotVotes() {
   if (!started || !engine) return;   // efter omstart-till-lobby finns ingen motor
   const p = engine.getState().proposal;
   if (!p || p.resolved) return;
+  if (politics && paused) return;            // rådet står still under paus (setPaused kör igen när pausen släpps)
   const waiting = liveHumanIds().filter(id => p.votes[id] === undefined);
   if (waiting.length === 0) mockOpponentsVote(engine, humanIds());
 }
 function forceOpenVotes() {
   const p = engine.getState().proposal;
   if (!p || p.resolved) return;
-  humanIds().forEach(id => { if (p.votes[id] === undefined) engine.vote(id, false); });
+  const uteblivna = humanIds().filter(id => p.votes[id] === undefined);
+  if (politics) uteblivna.forEach(id => { politics.kalla[id] = 'tid'; });   // loggen: NEJ för att tiden gick ut (sätts före rösten, den sista avgör direkt)
+  uteblivna.forEach(id => engine.vote(id, false));
   mockOpponentsVote(engine, humanIds());
 }
 
 // Stäng en ev. pågående företagshändelse-popup innan rundan löses → den ska aldrig ligga kvar
 // in i prisutdelning/Ö-råd. Belöningen är redan applicerad; vi nollar paus/timer, säger åt skärmarna
-// att stänga rutan och dränerar motorns kö tyst (vakten i companyEvent-hanteraren tystar emits).
+// att stänga rutan. Resten av kön nollställs (handelseStopp).
 function cancelCompanyEventPopup() {
+  stangNoll();
   clearTimeout(crisisTimer); crisisTimer = null;
   clearTimeout(eventCooldownTimer); eventCooldownTimer = null;
-  if (autoPaused && engine?.getState()?.activeCompanyEvent) {
-    autoPaused = false;
-    broadcast({ type: 'event', event: 'eventClosed' });
+  engine?.handelseStopp(true);
+  if (engine?.getState()?.activeCompanyEvent) {   // även i pausen mellan två händelser, annars står den kvar som "aktiv" och låser kön resten av partiet
+    if (autoPaused) { autoPaused = false; broadcast({ type: 'event', event: 'eventClosed' }); }
     try { engine.companyEventResolved(); } catch {}
   }
 }
@@ -1014,8 +1223,23 @@ function forceResolve() {
   mockOpponentsAct(engine, humanIds());
   engine.endRound();
 }
+// UTANFÖR BYGGTIDEN (2026-12-16): prisutdelning, Ö-råd/dilemma och tiden mellan år har ingen byggtimer. Där får varken KLAR-tryck
+// eller anslutningsbyten utlösa ett årsslut — annars körs engine.endRound() mitt i ett pågående Ö-råd och ett helt spelår hoppas över
+// (Flash: dilemma; Mellan/Skola: politik). Samma namn/syfte som hjälpfunktionen på politik/orad (bea276b) — denna version täcker BÅDA
+// beslutssystemen; vid integration väljs den här (den innehåller politik-villkoret oförändrat).
+function utanforByggtiden() {
+  if (!engine) return false;
+  const sys = engine._decisionSystem;
+  if (sys === 'dilemma') return !!((dilemma && !dilemma.buildPhase) || cer || !timerInt);
+  if (sys === 'politics') return !timerInt;
+  return false;
+}
+// Har någon MÄNSKLIG spelare tryckt KLAR? (botar sätts också i klar-mängden; utan människor är every() sant och skulle avsluta året direkt.)
+function nagonMansklighetKlar() { return liveHumanIds().some(id => klar.has(id)); }
 function maybeResolve() {
   if (paused || resolvingNow || !started || !engine) return;
+  if (utanforByggtiden()) return;                          // prisutdelning/Ö-råd/mellan år: inget årsslut
+  if (dilemma) return;                                     // spelledarens dilemma pågår/visar resultat → endBuildDilemma kör maybeResolve när det är klart
   const p = engine.getState().proposal;
   if (p && !p.resolved) return;                            // röstning pågår
   if (liveHumanIds().every(id => klar.has(id))) { stopTimer(); forceResolve(); }
@@ -1048,8 +1272,8 @@ function maybeBotProposal() {
 
 // ═══════════ ÖRÅD-politik (server-auktoritativ fas efter prisutdelningen) ═══════════
 // Motorn står på det NYA året (roundStart har redan fyrat under ceremonin), så powerTeam +
-// S.extraProposals (5 förslag) är satta. Ordföranden får PROPOSE_SECS att lägga ETT förslag
-// eller 'inget förslag'; läggs ett → VOTE_SECS röstning → konsekvenser → året startar.
+// S.proposalChoices (fyra förslag) är satta. Ordföranden får proposeSec() att lägga ETT förslag;
+// läggs ett → VOTE_SECS röstning → konsekvenser → året startar.
 // Ö-råds-dispatcher: versionens beslutssystem avgör. Inga versions-specialfall utanför detta val.
 function startOrad() {
   if (engine && engine._decisionSystem === 'dilemma') startDilemma();
@@ -1111,17 +1335,42 @@ function endDilemma() {                               // dilemmat avgjort → å
 // (frys timer + blockera bygge/handel), omröstning (delat flöde), verkställ, återuppta — men INTE om
 // spelledaren också pausat manuellt (paus-distinktion). Använder motorns gmOpenDecision → en-gång/spel-
 // gating (gmDecisionsUsed). choice = { id, kind:'dilemma'|'event' }.
+// RIGGENS START när spelledaren öppnar ett beslut — samma som övriga händelser (Klara 2026-12-17):
+// 1) happening-ljudet + wave (svepet runt riggen) i RIGG_CUE_S, 2) när rutan öppnas: wave av + beslutets guldpuls, 3) strax efter: ev. eget ljud (Sponsrat).
+// rigg.js sänder pulsen/ljudet direkt när motorn öppnar beslutet → de hålls här tills svepet är klart, i samma ordning.
+let gmCueKo = null, gmCueTimers = [];
+const GM_LJUD_PAUS_MS = 200;
+function beslutPublish(t, m) { if (gmCueKo && (t === R_ + 'handelse' || t === R_ + 'ljud')) gmCueKo.push([t, m]); else riggPublish(t, m); }
+function gmCueStart() {
+  riggPublish(R_ + 'ljud', 'happening.mp3');
+  riggPublish(R_ + 'wave', '1');
+  gmCueTimers = [setTimeout(() => {
+    const ko = gmCueKo || []; gmCueKo = null;
+    riggPublish(R_ + 'wave', '0');
+    ko.filter(([t]) => t !== R_ + 'ljud').forEach(([t, m]) => riggPublish(t, m));
+    const ljud = ko.filter(([t]) => t === R_ + 'ljud');
+    if (ljud.length) gmCueTimers.push(setTimeout(() => ljud.forEach(([t, m]) => riggPublish(t, m)), GM_LJUD_PAUS_MS));
+  }, RIGG_CUE_S * 1000)];
+}
+function gmCueAv() {                                  // omstart/nytt parti mitt i svepet → släck det och glöm det som väntar
+  gmCueTimers.forEach(clearTimeout); gmCueTimers = [];
+  if (gmCueKo) { gmCueKo = null; riggPublish(R_ + 'wave', '0'); }
+}
 function startGmDecision(choice) {
-  if (!engine || phase !== 'spel' || resolvingNow || engine.getState().over || engine.getState().finalOrad) return false;
+  if (!engine || nollT || phase !== 'spel' || resolvingNow || engine.getState().over || engine.getState().finalOrad) return false;
+  // FASVALIDERING (2026-12-16): ett spelledardilemma får bara starta i byggfasen — inte under pågående Ö-råd (politik/dilemma),
+  // prisutdelning eller mellan år (ingen byggtimer). Avvisas HÄR, före motorn → dilemmat förbrukas inte och inget tillstånd ändras.
+  if (!started || politics || dilemma || cer || !timerInt) { console.warn(`[spel] beslut '${choice?.id}' avvisat: fel spelfas (${politics ? 'Ö-råd' : dilemma ? 'dilemma pågår' : cer ? 'prisutdelning' : !timerInt ? 'ingen byggfas' : 'ej startat'})`); return false; }
   const cur = engine.getState().proposal;
   if (cur && !cur.resolved) return false;            // ett beslut i taget
+  gmCueAv(); gmCueKo = [];                           // håll beslutets ljus/ljud tills svepet är klart (gmCueStart)
   const res = engine.gmOpenDecision(choice);         // dilemma → 'dilemmaOpened' (A/B) · event → 'proposalOpened' (ja/nej)
-  if (!res || !res.ok) return false;
+  if (!res || !res.ok) { gmCueKo = null; return false; }
   // +RIGG_CUE_S: skärmarna visar beslutet först när riggens händelseljud spelat klart (ui.js) → röst-tiden förlängs lika mycket.
   dilemma = { stage: 'vote', left: dilemmaSec() + RIGG_CUE_S, kind: res.kind || choice.kind || 'dilemma', buildPhase: true };
   autoPaused = true;                                 // frys byggtimern + blockera bygge/handel
   broadcastPause();                                  // auto=true → dilemmarutan syns, ingen paus-overlay
-  riggPublish(R_ + 'ljud', 'happening.mp3');         // samma händelseljud som företags-/öhälsohändelser (Klara 2026-12-09); ljuset = rigg.js 'val'-puls
+  gmCueStart();                                      // samma start som övriga händelser: händelseljud + svep i 3 s, sedan ruta + ljus
   clearTimeout(botDilemmaTimer);
   botDilemmaTimer = setTimeout(() => { if (dilemma) { checkBotVotes(); broadcast({ type: 'voteUpdate' }); } }, 8000);
   tickDilemma();                                     // röst-nedräkning (VOTE_SECS) → forceDilemmaVotes vid 0
@@ -1133,47 +1382,82 @@ function endBuildDilemma() {                          // dilemmat avgjort → å
   // Återuppta BARA om spelledaren inte också pausat manuellt — annars stannar spelet pausat.
   broadcastPause();
   // Byggtimern (timerInt) tickar vidare av sig själv när autoPaused släppts (den stoppades aldrig).
+  if (nagonMansklighetKlar()) maybeResolve();   // KLAR-tryck som gjordes under dilemmat (och väntade) får nu avsluta året
 }
 
+// `politics` = rådets hela serverläge (null = inget politiskt råd). Skickas aldrig som helhet till någon skärm.
+//   stage     'propose' → 'vote' → 'done' (avgjort), eller 'propose' → 'timeout' (inget förslag)
+//   markerat  ordförandens markerade kort (bara logg + ordförandens egen omladdning)
+//   kalla     lag → 'manniska' | 'tid' (saknas = bot) · uppgorelse = motorns proposalSettled (PRIVAT per lag)
 function startPolitics() {
   const S = engine?.getState();
   if (!S || S.over) { startTimer(); return; }
   const power = S.powerTeam || TEAMS[0];
-  politics = { stage: 'propose', left: proposeSec(), power };
+  const sista = !!S.finalOrad, nr = sista ? S.round : S.round - 1;   // rådet efter år N = råd N
+  politics = { stage: 'propose', left: proposeSec(), power, nr, sista, intro: true, markerat: null, kalla: {}, resultat: null, uppgorelse: null, utanForslag: null };
+  session?.logEvent('oradStart', { nr, sista, ordforande: power, ordforandeTyp: claims[power] === 'bot' ? 'bot' : 'manniska',
+    erbjudna: engine.allowedProposals(), karens: [...(S.proposalKarens || [])], oh: S.oh, varningar: S._proposalWarnings || [] });
   broadcast({ type: 'event', event: 'politicsStart', payload: { power, stage: 'propose', left: proposeSec() } });
-  if (claims[power] === 'bot') { clearTimeout(botOrdforandeTimer); botOrdforandeTimer = setTimeout(() => botOrdforandeLay(power), 12000); }
+  if (claims[power] === 'bot') { clearTimeout(botOrdforandeTimer); botOrdforandeTimer = politikVanta(12000, () => botOrdforandeLay(power)); }
   // Skärmarna spelar "X HAR ORDET"-intron (~5 s) innan förslagsväljaren öppnas → nedräkningen (PROPOSE_SECS) startar FÖRST
   // efter introt, så ordföranden får hela tiden. (Klara 2026-11-23). politicsTimer rensas av endPolitics/reset som vanligt.
   clearTimeout(politicsTimer);
-  politicsTimer = setTimeout(tickPolitics, POLITICS_INTRO_MS);
+  politicsTimer = politikVanta(POLITICS_INTRO_MS, () => { politics.intro = false; tickPolitics(); });
+}
+// Väntan inom ETT råd: står still under paus och dör med rådet (omstart/nytt parti byter ut `politics`) → kan aldrig
+// träffa ett senare råd. Returnerar ett id som clearTimeout tar.
+function politikVanta(ms, fn) {
+  const mitt = politics; let kvar = ms, forra = Date.now();
+  const id = setInterval(() => {
+    const nu = Date.now(), gick = nu - forra; forra = nu;
+    if (politics !== mitt) { clearInterval(id); return; }
+    if (paused || (kvar -= gick) > 0) return;
+    clearInterval(id); fn();
+  }, 100);
+  return id;
 }
 function tickPolitics() {
   clearTimeout(politicsTimer);
+  const mitt = politics;
   politicsTimer = setTimeout(() => {
-    if (!politics) return;
+    if (!politics || politics !== mitt) return;
     if (paused) { tickPolitics(); return; }                 // paus fryser nedräkningen
     politics.left--;
     broadcast({ type: 'politicsTimer', stage: politics.stage, left: politics.left });
     if (politics.left <= 0) {
-      if (politics.stage === 'propose') endPolitics();       // tiden ute utan förslag → inget förslag → nästa år
+      if (politics.stage === 'propose') oradUtanForslag('tid');   // tiden ute utan förslag → meddelande till alla → nästa år
       else forceOpenVotes();                                 // röst-tiden ute → tvinga → proposalResolved → endPolitics
       return;
     }
     tickPolitics();
   }, 1000);
 }
-function politicsToVote() {                                   // ordföranden lade ett förslag (proposalOpened)
+function politicsToVote(p) {                                  // ordföranden lade ett förslag (proposalOpened)
   if (!politics || politics.stage !== 'propose') return;
   clearTimeout(botOrdforandeTimer);
-  politics.stage = 'vote'; politics.left = voteSec();
+  session?.logEvent('forslagFramlagt', { nr: politics.nr, lag: p.by, forslag: p.type, avBot: claims[p.by] === 'bot', sek: proposeSec() - politics.left });
+  politics.stage = 'vote'; politics.intro = false; politics.left = voteSec();
   broadcast({ type: 'politicsTimer', stage: 'vote', left: voteSec() });
+  tickPolitics();                                             // röst-tiden räknas från nu (en full första sekund)
 }
-function endPolitics() {                                      // inget förslag / skip / förslag avgjort → året börjar
+// INGET FÖRSLAG I TID (Klara 2026-12-16): ingen omröstning, effekt eller karens. Alla skärmar får samma meddelande.
+// Sätter stage direkt → ett klick som kommer i samma ögonblick nekas.
+const UTAN_FORSLAG = { rubrik: 'INGET FÖRSLAG ANTOGS', text: 'Ordföranden lade inte fram något förslag i tid. Ö-rådet avslutas utan beslut.' };
+function oradUtanForslag(orsak) {
+  if (!politics || politics.stage !== 'propose') return;
+  clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer);
+  politics.stage = 'timeout'; politics.intro = false; politics.left = 0;
+  politics.utanForslag = { ...UTAN_FORSLAG, power: politics.power };
+  session?.logEvent('oradUtanForslag', { nr: politics.nr, orsak, ordforande: politics.power, markerat: politics.markerat });
+  broadcast({ type: 'event', event: 'oradUtanForslag', payload: politics.utanForslag });
+  politicsTimer = politikVanta(POLITICS_OUTRO_MS, endPolitics);
+}
+function endPolitics() {                                      // inget förslag / förslag avgjort → året börjar
   if (!politics) return;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null;
   const sista = !!engine?.getState()?.finalOrad;
   broadcast({ type: 'event', event: 'politicsDone', payload: { slut: sista } });
-  if (sista) return avslutaSistaOradet();           // sista året → direkt till kröningen
+  if (sista) return avslutaSistaOradet();           // sista året → direkt till kröningen (Skola: till slutskärmen)
   // Skärmarna visar "ÅR N"-banderollen i kontrollrummet (~5 s) → byggtimern startar efter den (som i Flash/dilemma).
   clearTimeout(yearT);
   if (engine && !engine.getState().over) yearT = setTimeout(() => { if (engine && !engine.getState().over) startTimer(); }, DILEMMA_YEAR_MS);
@@ -1182,13 +1466,56 @@ function botOrdforandeLay(power) {                            // bot-ordförande
   if (!politics || politics.stage !== 'propose' || claims[power] !== 'bot') return;
   const S = engine.getState();
   const type = botPickProposal(engine.allowedProposals(), S.oh);   // ur de faktiskt tillåtna — inga hårdkodade id:n
-  if (!type) { endPolitics(); return; }                            // inget att lägga → inget förslag i år
+  if (!type) { oradUtanForslag('bot'); return; }                   // inget att lägga → samma meddelande som när tiden går ut
   const before = engine.getState().proposal;
   engine.openProposal(type, power);
-  if (engine.getState().proposal === before) { endPolitics(); return; }   // nekades → inget förslag
+  if (engine.getState().proposal === before) { oradUtanForslag('bot'); return; }   // nekades → inget förslag
   engine.vote(power, true);
   broadcast({ type: 'voteUpdate' });
   checkBotVotes();
+}
+// Varför en handling i rådet inte gäller just nu (null = den gäller). Servern är ensam domare: rätt fas, ingen paus,
+// och skärmen måste fortfarande äga laget (en bot kan ha tagit över).
+function oradHinder(ws, lag, stage) {
+  if (!engine || !lag || claims[lag] !== ws) return 'lag';
+  if (!politics || politics.stage !== stage || resolvingNow) return 'fas';
+  if (paused) return 'paus';
+  if (stage === 'propose' && lag !== politics.power) return 'ordforande';
+  return null;
+}
+function nekaOrad(ws, vad, orsak, lag) {                      // svar BARA till skärmen som tryckte + en rad i loggen
+  send(ws, { type: 'event', event: 'oradNekad', payload: { vad, orsak } });
+  session?.logEvent('oradNekad', { nr: politics?.nr ?? null, lag: lag ?? null, vad, orsak });
+}
+// UPPGÖRELSEN är privat: varje lag får bara sin EGEN rad, på sin egen anslutning. Får aldrig läggas i motorns state,
+// broadcastas eller skickas till åskådare/spelledarpult.
+function sendBetalning(lag) {
+  const u = politics?.uppgorelse, t = u?.teams.find(x => x.teamId === lag), ws = claims[lag];
+  if (!t || !ws || ws === 'bot') return;
+  const sum = r => r.pengar + r.material;
+  if (!sum(t.begart) && !sum(t.fatt)) return;                 // laget varken betalade eller fick något
+  // saknades: vilken angiven resurs som inte räckte ('allt' = laget betalade allt det hade) → notisens text
+  const saknades = sum(t.betalt) < sum(t.begart) ? 'allt' : t.betalt.pengar < t.begart.pengar ? 'pengar' : t.betalt.material < t.begart.material ? 'material' : null;
+  send(ws, { type: 'event', event: 'oradBetalning', payload: { type: u.type, begart: t.begart, betalt: t.betalt, fatt: t.fatt, saknades } });
+}
+function oradUppgorelse(u) {
+  if (!politics) return;
+  politics.uppgorelse = u;
+  const S = engine.getState(), votes = S.proposal?.votes || {};
+  session?.logEvent('oradAvgjort', { nr: politics.nr, forslag: u.type, utfall: u.passed ? 'antaget' : u.misslyckat ? 'misslyckat' : 'foll', ja: u.yesCount,
+    roster: Object.fromEntries(TEAMS.map(id => [id, { ja: !!votes[id], kalla: politics.kalla[id] || 'bot' }])),
+    lag: u.teams, ohDelta: u.ohDelta, oh: S.oh, karensNasta: politics.sista ? [] : [...(S.usedProposals || [])] });
+  TEAMS.forEach(sendBetalning);
+}
+// OMLADDAD / ÅTERANSLUTEN SKÄRM MITT I RÅDET: skickar var rådet är NU. Läser bara — startar inga timers och rör inte motorn.
+// Det privata (markerat kort, egen betalning) går bara till laget det gäller.
+function resumeOrad(ws) {
+  if (!started || !politics || !engine) return;
+  const p = politics, lag = ws._lag && claims[ws._lag] === ws ? ws._lag : null, pv = engine.getState().proposal;
+  send(ws, { type: 'event', event: 'oradLage', payload: { stage: p.stage, intro: p.intro, left: p.left, power: p.power, nr: p.nr, sista: p.sista,
+    rostat: !!(lag && (p.stage === 'vote' || p.stage === 'done') && pv?.votes[lag] !== undefined),
+    markerat: lag === p.power && p.stage === 'propose' ? p.markerat : null, resultat: p.resultat, utanForslag: p.utanForslag } });
+  if (lag) sendBetalning(lag);
 }
 
 // Bot-svar på byteserbjudande (samma logik som mock-läget i ui.js)
@@ -1316,7 +1643,11 @@ wss.on('connection', ws => {
         if (phase === 'slutdel' && slutdel && slutdel.i >= 0 && slutdel.i < slutdel.steps.length) sendSlutdelStep(ws);
         // Sent ansluten / omladdad sida mitt i prisutdelningen → landa på det pris rummet visar nu.
         if (started && cer) resumeAwards(ws);
+        resumeOrad(ws);   // mitt i örådet → rådets läge nu (ingen timer startas om)
+        // Skolas slutskärm (inget kroning): omladdad skärm får slutet igen.
+        if (finaleSent && !kron && phase === 'spel' && lastGameEnd) { send(ws, { type: 'event', event: 'gameEnd', payload: lastGameEnd }); send(ws, { type: 'event', event: 'awardDone', payload: { over: true } }); }
         // Sent ansluten under/efter kröningen → samma ceremoni (efter några sekunder direkt till slutrutan).
+        if (slutfilm && phase !== 'slutdel') send(ws, { type: 'event', event: 'slutfilm', payload: slutfilmPayload() });   // mitt i slutfilmen → samma ställe i filmen
         if (kron && phase !== 'slutdel') send(ws, { type: 'event', event: 'kroning', payload: { data: kron.data, forbi: (Date.now() - kron.start) / 1000 } });
         // (trailern triggas nu av STARTA-knappen/fönstret, inte av anslutning — se playTrailer + klientens startEfterTrailer)
         break;
@@ -1332,6 +1663,7 @@ wss.on('connection', ws => {
         }
         send(ws, { type: 'claimAck', lag: ws._lag ?? null });
         broadcast(lobbyMsg());
+        if (free) resumeOrad(ws);   // tog (tillbaka) laget mitt i örådet
         // (trailern triggas nu av STARTA-knappen, inte av anslutning)
         break;
       }
@@ -1344,8 +1676,7 @@ wss.on('connection', ws => {
       }
       case 'startGame': {
         // DIREKT-start: replay (playAgain) och lokalt/dev. RUMS-FLÖDET går numera via tutReady →
-        // gemensam nedräkning → beginGame (ingen skärm startar partiet själv längre). riggSilent/gmMode
-        // sätts INTE om här — de ägs av spelledarpanelens läges-toggle.
+        // gemensam nedräkning → beginGame (ingen skärm startar partiet själv längre).
         console.log(`[spel] startGame (direkt) från ${lag || 'bänk utan lag'}${started && engine && !engine.getState().over ? ' — ignorerad (pågår)' : ''}`);
         if (started && engine && !engine.getState().over) break;
         beginGame();
@@ -1356,7 +1687,15 @@ wss.on('connection', ws => {
         if (m.on) {
           introSkarmar.add(lag);
           if (!introSpelat) { introSpelat = true; riggSend('ecoloco/rigg/intro', '1'); }
-        } else if (introSkarmar.delete(lag) && !introSkarmar.size) riggSend('ecoloco/rigg/intro', '0');
+        } else if (introSkarmar.delete(lag) && !introSkarmar.size) riggSend('ecoloco/rigg/intro', 'ovning');   // introt klart på alla skärmar → lugn bädd + ljus under övningen
+        break;
+      }
+      case 'introRost': {
+        // Centralmakten-replik i introt. Bara en skärm som kör introt får be om den, bara ett vitlistat id,
+        // bara före spelstart, och EN gång per replik (flera bänkar ber → servern skickar ändå bara en gång).
+        if (!lag || started || !introSkarmar.has(lag) || !INTRO_ROSTER.has(m.id) || introRosterSagda.has(m.id)) break;
+        introRosterSagda.add(m.id);
+        riggSend('ecoloco/rigg/intro', `rost:${m.id}`);
         break;
       }
       case 'tutReady': {
@@ -1392,6 +1731,7 @@ wss.on('connection', ws => {
         break;
       }
       case 'klar': {
+        if (cer || politics || (dilemma && !dilemma.buildPhase) || resolvingNow) break;   // KLAR nekas under prisutdelning, Ö-råd och bokslut — men sparas i glappet efter Ö-rådet (före byggtimern); räknas när startTimer() kör maybeResolve()
         if (lag && !klar.has(lag)) {
           klar.add(lag);
           broadcast({ type: 'klarUpdate', klar: [...klar], senast: lag, humans: liveHumanIds().length });
@@ -1404,34 +1744,40 @@ wss.on('connection', ws => {
         break;
       }
       case 'eventDismiss': {   // en skärm klickade bort SIN händelse-popup (de andra ser den kvar). Resume FÖRST
-        if (!lag || !autoPaused || !engine?.getState()?.activeCompanyEvent) break;   // när ALLA levande människo-skärmar klickat (annars 15 s-taket).
+        if (!lag || !autoPaused || !(nollT || engine?.getState()?.activeCompanyEvent)) break;   // när ALLA levande människo-skärmar klickat (annars 15 s-taket).
         eventDismissed.add(lag);
         const humans = liveHumanIds();
-        if (humans.length && humans.every(id => eventDismissed.has(id))) { clearTimeout(crisisTimer); afterEventShow(); }
+        if (humans.length && humans.every(id => eventDismissed.has(id))) { if (nollT) stangNoll(); else { clearTimeout(crisisTimer); afterEventShow(); } }
         break;
       }
       case 'openProposal': {
-        // ETT FÖRSLAG PER LAG/RUNDA: blockera bara om ett förslag är OAVGJORT just nu (inte om det
-        // senaste redan avgjorts). Motorn nekar lag som redan lagt sitt förslag denna runda.
-        if (!engine || !lag || resolvingNow) break;   // ingen motor → ignorera
-        const pp = engine.getState().proposal;
-        if ((pp && !pp.resolved) || Date.now() < proposalCooldownUntil) break;
+        // Bara ordföranden, bara under förslagstiden. Andra trycket på samma knapp och klick efter tiden nekas här.
+        const hinder = oradHinder(ws, lag, 'propose');
+        if (hinder) { nekaOrad(ws, 'forslag', hinder, lag); break; }
         const before = engine.getState().proposal;
+        politics.kalla[lag] = 'manniska';
         engine.openProposal(m.ptype, lag);
-        if (engine.getState().proposal === before) break;   // motorn nekade (redan lagt / ej tillåtet)
+        if (engine.getState().proposal === before) { nekaOrad(ws, 'forslag', 'ogiltigt', lag); break; }   // motorn nekade (ej erbjudet)
         engine.vote(lag, true);
         broadcast({ type: 'voteUpdate' });
         checkBotVotes();
         break;
       }
-      case 'politicsSkip': {   // ÖRÅD: ordföranden valde INGET FÖRSLAG → hoppa direkt till nästa år
-        if (politics && politics.stage === 'propose' && lag === politics.power) endPolitics();
+      case 'markeraForslag': {   // ordföranden markerar ett kort: bara till loggen (och egen omladdning), aldrig till de andra
+        if (oradHinder(ws, lag, 'propose') || !engine.allowedProposals().includes(m.ptype) || politics.markerat === m.ptype) break;
+        politics.markerat = m.ptype;
+        session?.logEvent('forslagMarkerat', { nr: politics.nr, lag, forslag: m.ptype, sek: proposeSec() - politics.left });
         break;
       }
       case 'vote': {
         if (!engine || !lag) break;
         const pv = engine.getState().proposal;
         const isDil = pv && pv.kind === 'dilemma';
+        if (pv ? !isDil && pv.type !== 'event' : politics) {   // politiskt förslag: en röst per lag, under rösttiden. Dilemman/erbjudanden oförändrade.
+          const hinder = oradHinder(ws, lag, 'vote') || (pv?.votes[lag] !== undefined ? 'rostat' : typeof m.yes !== 'boolean' ? 'ogiltigt' : null);
+          if (hinder) { nekaOrad(ws, 'rost', hinder, lag); break; }
+          politics.kalla[lag] = 'manniska';
+        }
         engine.vote(lag, isDil ? (m.choice === 'B' ? 'B' : 'A') : !!m.yes);   // dilemma: A/B · politik/event: ja/nej
         broadcast({ type: 'voteUpdate' });
         checkBotVotes();
@@ -1536,33 +1882,29 @@ wss.on('connection', ws => {
 function handleGmCmd(m) {
   if (!m || typeof m.cmd !== 'string') return;
   switch (m.cmd) {
-    case 'gm':   // {on:true/false} → serverns GM-flagga (styr händelse-flöde + award-takt)
-      gmMode = !!m.on;
-      engine?.setGm(gmMode);
-      rigg?.setGm(gmMode);
-      console.log(`[gm] GM-läge = ${gmMode}`);
-      sparaLage();
-      broadcast(lobbyMsg());   // spegla läget till klienterna (STARTA-knappens synlighet)
-      break;
     case 'variant': {    // {val:'flash'|'mellan'|'skola'|null} → välj version för NÄSTA parti.
       const v = m.val == null ? null : String(m.val);          // null = legacy/standard
       if (!isValidVariant(v)) { console.warn(`[variant] ogiltig variant: ${v} (giltiga: ${VARIANT_IDS.join(', ')})`); break; }
       selectedVariant = v;                                     // appliceras vid nästa newEngine() → pågående parti orört
+      foljVersion();                                           // Mellan/Skola = med spelledare, Flash = utan
       console.log(`[variant] nästa parti: ${v || 'legacy (standard)'}${started ? ` (pågående parti kör ${runningVariant || 'legacy'} vidare)` : ''}`);
       broadcast(lobbyMsg());                                   // spegla valet till spelledarpanelen
       break;
     }
+    case 'rostAuto': {   // {on:bool} → spelledarpanelens "CENTRALMEDDELANDEN PÅ/AV" (gatar öråd + prisrösterna;
+      // kröning/kris kör alltid). Flash kör dem automatiskt; i Mellan/Skola slår spelledaren på
+      // dem här. Verkar direkt på pågående parti OCH sätter default för nästa (överlever omstart).
+      // {on:null} → släpp tillbaka till variantens default. Ingen rostTystna behövs: porten i centralRost
+      // stoppar redan kvarvarande prisdelrepliker, och att rensa timerkön skulle avbryta alltid-på-rösterna.
+      rostAutoOverride = (m.on === null) ? null : !!m.on;
+      rostAuto = rostAutoFor(runningVariant || selectedVariant);
+      console.log(`[spel] centralmeddelanden (prisröster) = ${rostAutoOverride === null ? 'default (' + (rostAuto ? 'på' : 'av') + ')' : (rostAutoOverride ? 'PÅ' : 'AV')}`);
+      sparaLage();
+      broadcast(lobbyMsg());                           // spegla reglaget till panelen
+      break;
+    }
     case 'pause':        // {on?:bool} eller toggla — frys bara spelmotorn (paus-knapp / arkadknapp / Blocks)
       setPaused(m.on !== undefined ? !!m.on : !paused);
-      break;
-    case 'spelledare':   // {on:bool} → med/utan spelledare. MED = spelet tyst mot riggen OCH GM-läge:
-      riggSilent = !!m.on;                 //   100 % valbart event varje runda + manuell award-stegning.
-      gmMode = riggSilent;                 //   "spelledare" och GM är samma koncept — en ledare styr allt.
-      engine?.setGm(gmMode);
-      rigg?.setGm(gmMode);
-      console.log(`[spel] läge: ${riggSilent ? 'MED' : 'UTAN'} spelledare (GM ${gmMode ? 'PÅ' : 'AV'}, rigg-cues ${riggSilent ? 'AV' : 'PÅ'})`);
-      sparaLage();
-      broadcast(lobbyMsg());   // spegla läget till klienterna (STARTA-knappens synlighet)
       break;
     case 'trailer':      // KOPPLING 2 (huvudväg): spela intro-trailern (video på skärmar + ljussekvens från servern)
       playTrailer();

@@ -33,7 +33,7 @@ console.log('2) Ordförande väljer bara ur allowedProposals — NYTT URVAL (Mel
   const e = new EcoLoco({ seed: 3, ...VARIANTS.mellan }); e.start();
   const choices = e.getState().proposalChoices;
   const allowed = e.allowedProposals();
-  ok(Array.isArray(choices) && choices.length === 5, 'proposalChoices satt (5)');
+  ok(Array.isArray(choices) && choices.length === 4, 'proposalChoices satt (4)');
   ok(JSON.stringify(allowed.slice().sort()) === JSON.stringify(choices.slice().sort()), 'allowedProposals == proposalChoices (ingen grund-3-special)');
   let allIn = true, sawNonGrund = false;
   for (let i = 0; i < 200; i++) { const pick = botPickProposal(allowed, e.getState().oh); if (!choices.includes(pick)) allIn = false; if (!['gron', 'skatt', 'forbud'].includes(pick)) sawNonGrund = true; }
