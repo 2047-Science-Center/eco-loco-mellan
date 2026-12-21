@@ -917,6 +917,12 @@
   .modeseg .seg { background: var(--panel3); color: var(--dim); border: none; padding: 11px 22px; font-size: 16px; font-weight: 800; cursor: pointer; }
   .modeseg .seg.sel { background: var(--gold); color: #1a1710; }
   #ov-paus { z-index: 17; }
+  #ov-paus .utrop-ruta { display: none; }
+  #ov-paus.utrop .ej-utrop { display: none; }
+  #ov-paus.utrop .utrop-ruta { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  #ov-paus.utrop .modal { border-color: #C9A94F; box-shadow: 0 0 60px rgba(201,169,79,.35); }
+  #ov-paus .utrop-m1 { font-size: 54px; font-weight: 800; letter-spacing: 4px; color: #C9A94F; line-height: 1.1; }
+  #ov-paus .utrop-m2 { font-size: 26px; color: #F2ECDD; }
 
   /* Start-ceremoni: redo → nedräkning → vitt ljus → RUNDA 1 */
   #ov-ready .ready-q { font-size: 84px; font-weight: 800; letter-spacing: 4px; text-shadow: 0 4px 30px #000; }
@@ -1201,8 +1207,16 @@
 
   <!-- Paus (spelledare): fryser bara spelmotorn, ambiencen fortsätter -->
   <div class="overlay" id="ov-paus"><div class="modal" style="text-align:center">
-    <div style="font-size:72px;font-weight:800;letter-spacing:6px">PAUSAD</div>
-    <div class="tag" style="margin-top:14px">Spelledaren startar snart igen.</div>
+    <div class="ej-utrop">
+      <div style="font-size:72px;font-weight:800;letter-spacing:6px">PAUSAD</div>
+      <div class="tag" style="margin-top:14px">Spelledaren startar snart igen.</div>
+    </div>
+    <!-- UTROP (Klara 2026-12-21): spelledaren talar som Centralmakten -->
+    <div class="utrop-ruta">
+      <div class="utrop-sigill" id="utrop-sigill"></div>
+      <div class="utrop-m1">MEDDELANDE FRÅN CENTRALMAKTEN</div>
+      <div class="utrop-m2">Lyssna. Spelet fortsätter strax.</div>
+    </div>
   </div></div>
 
   <!-- Byteshandel -->

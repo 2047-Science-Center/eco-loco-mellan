@@ -3592,6 +3592,9 @@ game.on('paused', m => {
   const any = manual || !!m.auto;     // händelse-/dilemma-paus (auto): frys men visa INGEN overlay
   uiPaused = any;                     // fryser award-popupens auto-nedräkning vid ALL paus
   $('ov-paus')?.classList.toggle('open', manual);   // overlay BARA vid manuell paus (ej händelse-/dilemmapaus)
+  const utrop = manual && !!m.utrop;  // UTROP: samma spärr, men Centralmaktens meddelanderuta i stället för PAUSAD
+  $('ov-paus')?.classList.toggle('utrop', utrop);
+  const sigill = $('utrop-sigill'); if (utrop && sigill && !sigill.firstChild) sigill.innerHTML = ico('centralmakten', 120);
 });
 game.on('gameEnd', () => $('ov-paus')?.classList.remove('open'));
 

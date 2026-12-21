@@ -312,13 +312,26 @@ def apply_kris(payload):
 
 # Paus (systemsignal, kringgår master): lugn blå bas + långsam wave = "fryst/väntar".
 # Hålls tills paus=0. Ambiencen rörs INTE (soundscapet loopar vidare under pausen).
+# UTROP (Klara 2026-12-21): payload "utrop" = paus där spelledaren talar som Centralmakten → Centralmaktens signal
+# (event_ident), varmt dovt guld i stället för pausens blå, och stämningsljudet tystnar så rösten hörs. "0" återställer allt.
+UTROP_LOOK = {"h": 45, "s": 70, "v": 30, "puls": 10}
+_amb_fore_utrop = None
 def apply_paus(payload):
-    global prev_sides, prev_spots
-    if payload == "1":
+    global prev_sides, prev_spots, _amb_target, _amb_fore_utrop
+    if payload in ("1", "utrop"):
         event_stop()
-        prev_sides = dict(last_sides); prev_spots = dict(last_spots)   # spara exakt vad som visas nu (pris/runda)
-        set_all(PAUS_LOOK); set_fx("wave", 15); spots_off(); play("paus")
+        if prev_sides is None:   # redan pausad (paus → utrop): behåll det som visades FÖRE pausen
+            prev_sides = dict(last_sides); prev_spots = dict(last_spots)   # spara exakt vad som visas nu (pris/runda)
+        spots_off()
+        if payload == "utrop":
+            set_all(UTROP_LOOK); set_fx("none"); play("event_ident")
+            if _amb_target: _amb_fore_utrop = _amb_target
+            _amb_target = None; _amb_kill()
+        else:
+            set_all(PAUS_LOOK); set_fx("wave", 15); play("paus")
     else:
+        if _amb_fore_utrop and _amb_target is None: _amb_target = _amb_fore_utrop   # stämningsljudet tillbaka efter utropet
+        _amb_fore_utrop = None
         set_fx("none")
         if prev_sides and any(v is not None for v in prev_sides.values()):
             for n in (1, 2, 3, 4):              # lägg tillbaka exakt det som visades före pausen

@@ -252,6 +252,7 @@ function aktivVariant() { return started ? runningVariant : selectedVariant; }
 const claims ={ aker: null, skog: null, tundra: null, stad: null };  // teamId → ws | 'bot' | null
 let klar = new Set();          // mänskliga lag som tryckt AVSLUTA
 let timerLeft = 0, timerInt = null;
+let utrop = false;        // UTROP (Klara 2026-12-21): spelledaren talar som Centralmakten → pausat + Centralmakten-signal i riggen + meddelanderuta på bänkarna
 let paused = false;       // MANUELL paus (spelledare/knapp) → frys spelmotorn. Riggen/ambiencen rörs ej.
 let autoPaused = false;   // AUTO-paus: ett spelledarstyrt dilemma pågår under byggfasen → frys timer + blockera
 let nollT = null, nollRunda = 0;   // SISTA CHANSEN: rutan "Ön är på 0" visas nu / året den senast visades
@@ -693,7 +694,7 @@ function resetToLobby(orsak = 'spelledare') {
   gmCueAv(); clearTimeout(cerTimer);
   slutdel = null; cer = null; lastAwards = null; resolvingNow = false;
   clearTimeout(politicsTimer); clearTimeout(botOrdforandeTimer); politics = null; clearTimeout(dilemmaTimer); clearTimeout(botDilemmaTimer); clearTimeout(yearT); dilemma = null;   // ÖRÅD-politik avbryts vid omstart
-  started = false; paused = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; stangNoll(); nollRunda = 0; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
+  started = false; paused = false; utrop = false; autoPaused = false; clearTimeout(crisisTimer); crisisTimer = null; stangNoll(); nollRunda = 0; riggEvTimers.forEach(clearTimeout); riggEvTimers = []; clearTimeout(eventCooldownTimer); eventCooldownTimer = null; crisisDueRound = 0;
   klar = new Set(); tutBeats = {}; awardsVantar = new Set(); trailerPlayedAuto = false;
   for (const id of TEAMS) if (claims[id] === 'bot') claims[id] = null;   // släpp botarna, behåll människornas platser
   // En bänk vars lag en bot tagit över är fortfarande ansluten och tror att den har laget → ge tillbaka det.
@@ -966,7 +967,7 @@ function stopTimer() {
 // overlayen). `auto` = händelse-/dilemma-paus (byggtimern fryses + bygge/handel blockeras, MEN ingen
 // paus-overlay — händelse-/dilemmarutan är det som ska synas). Klienten skiljer på de två via dessa fält.
 function broadcastPause() {
-  broadcast({ type: 'paused', paused, auto: autoPaused, left: timerLeft });
+  broadcast({ type: 'paused', paused, auto: autoPaused, left: timerLeft, utrop: paused && utrop });
 }
 
 // Varför bygge/handel är blockerat vid auto-paus — RÄTT text beroende på orsak. En företagshändelse
@@ -1016,12 +1017,27 @@ function setPaused(on) {
   on = !!on;
   if (on === paused || !started) return;
   paused = on;
+  if (!paused) utrop = false;   // fortsätt (pausknapp, arkadknapp, Blocks) avslutar också ett utrop
   if (paused) rostTystna();   // frys schemalagda delrepliker (pris/kröning) under paus → ingen röst mitt i en frys
   broadcastPause();
-  riggSend('ecoloco/rigg/paus', paused ? 1 : 0);
+  riggSend('ecoloco/rigg/paus', paused ? (utrop ? 'utrop' : 1) : 0);   // 'utrop' = paus + Centralmaktens signal + guldljus, musiken tystnar
   console.log(`[spel] paus = ${paused}`);
   if (!paused && politics?.stage === 'vote') checkBotVotes();   // en skärm kan ha tappats under pausen
   if (!paused && nagonMansklighetKlar() && engine?._decisionSystem === 'politics') maybeResolve();   // alla hann trycka AVSLUTA ÅR före eller under pausen
+}
+
+// UTROP: spelledaren vill säga något till alla. Pausar som pausknappen (inga handlingar, inga röster) men riggen spelar
+// Centralmaktens signal och bänkarna visar "Meddelande från Centralmakten". Står spelet redan pausat blir pausen ett utrop.
+function setUtrop(on) {
+  on = !!on;
+  if (!started || engine?.getState().over) return;
+  if (on) {
+    if (utrop && paused) return;
+    utrop = true;
+    if (paused) { riggSend('ecoloco/rigg/paus', 'utrop'); broadcastPause(); }
+    else setPaused(true);
+    console.log('[spel] UTROP: spelledaren talar');
+  } else if (utrop) setPaused(false);
 }
 
 // Prisutdelning: visa full rundtid men låt den stå stilla tills alla levande människor
@@ -1783,13 +1799,14 @@ wss.on('connection', ws => {
       }
       case 'selectCard': {
         if (!engine || !lag || resolvingNow) break;   // ingen motor (lobby/omstart) → ignorera vilsen klient i stället för att krascha
+        if (paused) { send(ws, { type: 'actionResult', reqId: m.reqId, res: { ok: false, reason: 'spelet är pausat' } }); break; }   // spelledarens paus/utrop → ingen kan bygga
         if (autoPaused) { send(ws, { type: 'actionResult', reqId: m.reqId, res: { ok: false, reason: autoPauseReason() } }); break; }   // auto-paus (händelse/beslut) → bygge fryst
         const res = engine.selectCard(lag, m.tier);
         send(ws, { type: 'actionResult', reqId: m.reqId, res });
         break;
       }
       case 'klar': {
-        if (cer || politics || (dilemma && !dilemma.buildPhase) || resolvingNow) break;   // KLAR nekas under prisutdelning, Ö-råd och bokslut — men sparas i glappet efter Ö-rådet (före byggtimern); räknas när startTimer() kör maybeResolve()
+        if (paused || cer || politics || (dilemma && !dilemma.buildPhase) || resolvingNow) break;   // KLAR nekas under paus/utrop, under prisutdelning, Ö-råd och bokslut — men sparas i glappet efter Ö-rådet (före byggtimern); räknas när startTimer() kör maybeResolve()
         if (lag && !klar.has(lag)) {
           klar.add(lag);
           broadcast({ type: 'klarUpdate', klar: [...klar], senast: lag, humans: liveHumanIds().length });
@@ -1846,6 +1863,7 @@ wss.on('connection', ws => {
         const nej = (kod, why, extra = {}) => send(ws, { type: 'tradeResult', reqId: m.reqId, res: { ok: false, kod, why, ...extra } });
         if (!engine || !lag || !TEAMS.includes(m.to)) { nej('fel', 'bytet gick inte'); break; }
         if (!timerInt) { nej('tid', 'tiden är slut'); break; }
+        if (paused) { nej('paus', 'spelet är pausat'); break; }
         stangOffers(o => o.fromWs === ws, 'ersatt av ny förfrågan', 'avbruten');   // ett lag har bara en förfrågan ute i taget
         const target = claims[m.to];
         const t = engine.team(lag);
@@ -1871,6 +1889,7 @@ wss.on('connection', ws => {
       case 'tradeAnswer': {
         const o = offers.get(m.offerId);
         if (!o || !engine) { if (m.accept && timerInt) send(ws, { type: 'tradeInfo', kod: 'forsent' }); break; }   // hann gå ut/avbrytas precis innan trycket
+        if (paused && m.accept) break;   // paus/utrop: ett JA väntar tills spelet fortsätter (förfrågan ligger kvar, dess tid står still)
         offers.delete(m.offerId); clearInterval(o.timer);
         tillObservatorer(o.to, { type: 'tradeStang', offerId: m.offerId, from: o.from, kod: 'kontakt' });   // ÖVERVAKNING: laget har svarat → stäng den speglade bytesrutan tyst
         if (!m.accept) { send(o.fromWs, { type: 'tradeResult', reqId: o.reqId, res: { ok: false, kod: 'nej', why: 'tackade nej' } }); break; }
@@ -1964,6 +1983,9 @@ function handleGmCmd(m) {
     }
     case 'pause':        // {on?:bool} eller toggla — frys bara spelmotorn (paus-knapp / arkadknapp / Blocks)
       setPaused(m.on !== undefined ? !!m.on : !paused);
+      break;
+    case 'utrop':        // {on?:bool} — spelledarens UTROP (pausa + Centralmaktens signal + meddelanderuta)
+      setUtrop(m.on !== undefined ? !!m.on : !utrop);
       break;
     case 'trailer':      // KOPPLING 2 (huvudväg): spela intro-trailern (video på skärmar + ljussekvens från servern)
       playTrailer();

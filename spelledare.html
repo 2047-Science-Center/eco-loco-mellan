@@ -165,7 +165,8 @@
   /* intromanus i ruta 2 tills START eller en genväg tryckts */
   #intro-manus{display:none}
   #k-spel.introlage #intro-manus{display:block}
-  #k-spel.introlage #pausbtn, #k-spel.introlage #val{display:none}
+  #k-spel.introlage #pausbtn, #k-spel.introlage #utropbtn, #k-spel.introlage #val{display:none}
+  .pausrad{display:flex;gap:10px}.pausrad>.btn{flex:1}
   #intro-manus .tal{border:2px solid var(--gold);border-radius:10px;padding:9px 13px;font-size:16px;line-height:1.5;background:#14110b;color:var(--text)}
   #intro-manus .tal p{margin:5px 0} #intro-manus .regi{color:var(--dim);font-size:12.5px;font-style:italic}
   /* MANUS-fliken (referens: intro, repliker, frågor, gå ur rollen, lägen) */
@@ -278,7 +279,7 @@
       <div class="kort" id="k-spel">
         <div class="rubrik"><div class="nr">2</div><div><h2>Under bygget</h2><p>Spelet går av sig självt</p></div></div>
         <div id="intro-manus"><div class="tal" id="intro-manus-text"></div><p class="note" style="margin-top:8px">Tryck sedan <b>STARTA SPELET</b> (ruta 1) och stå stilla och tyst. Då försvinner manuset och bygget visas här.</p></div>
-        <button class="btn" id="pausbtn">⏸ PAUSA SPELET</button>
+        <div class="pausrad"><button class="btn" id="pausbtn">⏸ PAUSA SPELET</button><button class="btn" id="utropbtn" hidden>📢 UTROP<small>pausar · du talar som Centralmakten</small></button></div>
         <div class="val" id="val">
           <div class="ejtext">Spelledarval finns inte i Flash</div>
           <div class="lbl">Händelser <span>— tryck två gånger</span></div>
@@ -539,7 +540,7 @@ function confirmAct(b, fn) {
 }
 
 // ——— lokal paneltillstånd ———
-let gmOn = false, paused = false, ansluten = false;
+let gmOn = false, paused = false, utrop = false, ansluten = false;
 let cmPa = false;           // Centralmaktens meddelanden PÅ/AV (servern äger valet; Flash = alltid på)
 const stod = new Spelledarstod({ forslagNamn: id => PROPOSALS.find(x => x.id === id)?.namn || 'ett förslag', dilemma: id => DILEMMAS.find(x => x.id === id),
   kroningSek: d => { try { return kroningLangd(d); } catch { return 60; } } });   // manusstödet: moment → text (texterna: spec/content/spelledarmanus.js)
@@ -615,13 +616,13 @@ function onEvent(ev, p) {
   else if (ev === 'roundStart') { roundKlar = new Set(); }
   else if (ev === 'tilllobby' || ev === 'tillattract' || ev === 'startGo') { roundKlar = new Set(); tutKlara = new Set(); }
   if (ev === 'timer') { timerLeft = p.left; }   // OBS: timer.paused=true kommer även under prisutdelningen → driv INTE paus härifrån, bara från äkta paused-eventet
-  else if (ev === 'paused') { paused = !!p.paused; if (p.left !== undefined) timerLeft = p.left; }
+  else if (ev === 'paused') { paused = !!p.paused; utrop = !!p.utrop; if (p.left !== undefined) timerLeft = p.left; }
   else if (ev === 'awardCeremony') { award = { i: -1, total: p.total }; }
   else if (ev === 'awardStep') { award = p; }
   else if (ev === 'awardDone' || ev === 'politicsStart') { award = null; polKvar = null; }
   else if (ev === 'politicsTimer') { polKvar = p.left; }
   else if (ev === 'gameEnd') { toast('Partiet är slut'); }
-  else if (ev === 'tilllobby') { timerLeft = null; paused = false; award = null; slutdelState = null; toast('Tillbaka i lobbyn'); }
+  else if (ev === 'tilllobby') { timerLeft = null; paused = false; utrop = false; award = null; slutdelState = null; toast('Tillbaka i lobbyn'); }
   else if (ev === 'slutdelStart') { slutdelState = { i: 0, total: p.total, label: 'steg 1' }; }
   else if (ev === 'slutdelQuestion') { slutdelState = { i: (slutdelState?.i ?? 0), total: slutdelState?.total, label: 'fråga: ' + (p.text || '') }; }
   else if (ev === 'slutdelReveal') { slutdelState = { i: (slutdelState?.i ?? 0), total: slutdelState?.total, label: 'kort' }; }
@@ -635,7 +636,7 @@ function render() {
   const s = net.reader?.S || {};
   // net.phase bärs i varje servermeddelande: 'lobby' | 'intro' | 'tutorial' | 'spel' | 'slutdel'.
   const ph = net.phase || 'lobby';
-  if (ph === 'lobby') { award = null; slutdelState = null; paused = false; timerLeft = null; }
+  if (ph === 'lobby') { award = null; slutdelState = null; paused = false; utrop = false; timerLeft = null; }
   const over = !!s.over;
   const inSpel = !!s.started && !over;
   const foreSpel = ph === 'lobby' || ph === 'intro' || ph === 'tutorial';
@@ -682,7 +683,13 @@ function render() {
   // 2 · under bygget + dina val (aktiva bara i spelledarläge, under byggfasen, utanför prisutdelningen)
   $('#pausbtn').disabled = !(inSpel || paused);
   $('#pausbtn').textContent = paused ? '▶ FORTSÄTT' : '⏸ PAUSA SPELET';
-  $('#pausbtn').classList.toggle('guld', paused);
+  $('#pausbtn').classList.toggle('guld', paused && !utrop);
+  // UTROP (Klara 2026-12-21): bara med spelledare (Mellan/Skola). Pausar + Centralmaktens signal i riggen + meddelanderuta på bänkarna.
+  $('#utropbtn').hidden = !gmOn;
+  $('#utropbtn').disabled = !(inSpel || utrop);
+  $('#utropbtn').innerHTML = utrop ? '▶ AVSLUTA UTROP<small>spelet fortsätter</small>' : '📢 UTROP<small>pausar · du talar som Centralmakten</small>';
+  $('#utropbtn').classList.toggle('guld', utrop);
+  if (utrop) $('#pausbtn').disabled = true;   // under utropet avslutas pausen med AVSLUTA UTROP
   const kanGm = gmOn && inSpel && ph === 'spel' && !orad;
   const anvanda = s.firedCompanyEvents || [], beslutAnvanda = s.gmDecisionsUsed || [];
   const markera = (b, klar) => { b.classList.toggle('klar', klar); b.disabled = !kanGm || klar; };
@@ -761,6 +768,7 @@ function render() {
 
   // "gör så här nu" + manusstödet: repliken (SÄG) och instruktionen för momentet, ur spec/content/spelledarmanus.js
   const m = !ansluten ? { gor: 'Ingen kontakt med servern. Vänta, panelen försöker igen.' }
+    : utrop ? { gor: 'UTROP: tala nu som Centralmakten. Tryck AVSLUTA UTROP när du är klar.' }
     : paused ? { gor: 'Spelet är pausat. Tryck FORTSÄTT när ni är redo.' }
     : !gmOn && award ? { gor: 'Prisutdelningen går av sig själv.' }
     : !gmOn && ph === 'spel' && !over ? { gor: 'Spelet går helt av sig självt.' }
@@ -814,6 +822,7 @@ $('#cm-btn').onclick    = () => {                                  // byter bara
 };
 setInterval(() => { if (ansluten) render(); }, 1000);              // moment som varar en stund ska släppa även när spelets timer står still
 $('#pausbtn').onclick   = () => { net.gmcmd({ cmd: 'pause', on: !paused }); };
+$('#utropbtn').onclick  = () => { net.gmcmd({ cmd: 'utrop', on: !utrop }); };
 $('#pengbtn').onclick   = e => confirmAct(e.currentTarget, () => { net.gmcmd({ cmd: 'pengaslapp' }); toast('Pengasläpp (+10/+10 till alla)'); });
 $$('[data-variant]').forEach(b => b.onclick = () => {
   const v = b.dataset.variant;
