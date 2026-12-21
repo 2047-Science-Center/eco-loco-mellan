@@ -382,9 +382,24 @@ function centralRost(id, tillfalle, alltid = false) {
 // "Örådet samlas. Hur har det gått i år?" — gatas av reglaget. Måste skickas EFTER award-scenen: hjärnan tystar
 // pågående röst vid varje scenbyte, så när den skickades före hördes den aldrig (Klara 2026-12-17). En halv sekunds
 // marginal, för varje riggmeddelande är ett eget mosquitto_pub och två samtidiga kan komma fram i fel ordning.
-function rostOradSamlas() {
+function rostOradSamlas(vanta = 500) {
   const tillfalle = 'orad:' + engine.getState().round;
-  rostTimers.push(setTimeout(() => centralRost('orad_samlas', tillfalle), 500));
+  rostTimers.push(setTimeout(() => centralRost('orad_samlas', tillfalle), vanta));
+}
+// Replikens längd i ms, uppskattad ur filstorleken (rösterna är CBR 128 kbit/s; ID3-taggen ger några tiotal ms marginal).
+// Sökvägen tas ur spec/assets.json (samma fil som hjärnan spelar). Saknas filen → 2 s.
+const ROST_ANDNING_MS = 350;
+let _rostFiler = null; const _rostLangd = new Map();
+function rostLangdMs(id) {
+  if (_rostLangd.has(id)) return _rostLangd.get(id);
+  let ms = 2000;
+  try {
+    _rostFiler ||= JSON.parse(readFileSync(join(ROOT, 'spec', 'assets.json'))).audio || {};
+    const f = _rostFiler[id] || (_rostFiler.sfx || {})[id];
+    if (typeof f === 'string') ms = Math.round(statSync(join(ROOT, f)).size * 8 / 128);
+  } catch {}
+  _rostLangd.set(id, ms);
+  return ms;
 }
 function rostTystna() { rostTimers.forEach(clearTimeout); rostTimers = []; }   // avbryt schemalagda delrepliker
 // Priset talas som en sekvens: "Årets X" → lagets namn → en slumpad kommentar, med paus emellan så de inte
@@ -392,10 +407,14 @@ function rostTystna() { rostTimers.forEach(clearTimeout); rostTimers = []; }   /
 function rostPris(typ, w, i) {
   const S = engine.getState(), bas = `pris:${S.round}${S.over ? 'slut' : ''}:${i}:${typ}`;   // året ingår → priserna läses upp VARJE år, inte bara första
   centralRost(`${typ}_intro`, `${bas}:intro`);                               // "Årets ledande företag/eldsjäl/sabotör"
-  const harLag = !!(w && w.teamId);
-  if (harLag) rostTimers.push(setTimeout(() => centralRost(`namn_${ROST_LAGKEY[w.teamId] || w.teamId}`, `${bas}:namn`), 1800));
+  // Nästa replik börjar först när den förra är slut (längden ur ljudfilen) + en kort andning. Förr fasta 1,8 s:
+  // "Årets ledande företag" är 2,1 s → lagnamnet klippte den (Klara 2026-12-21).
+  const harLag = !!(w && w.teamId), namnId = harLag ? `namn_${ROST_LAGKEY[w.teamId] || w.teamId}` : null;
+  const tNamn = rostLangdMs(`${typ}_intro`) + ROST_ANDNING_MS;
+  if (harLag) rostTimers.push(setTimeout(() => centralRost(namnId, `${bas}:namn`), tNamn));
   const k = 1 + Math.floor(Math.random() * 5);                              // kommentarerna passar alla företag → fritt slumpval
-  rostTimers.push(setTimeout(() => centralRost(`${typ}_komm_${k}`, `${bas}:komm`), harLag ? 3400 : 1800));
+  const tKomm = harLag ? tNamn + rostLangdMs(namnId) + ROST_ANDNING_MS : tNamn;
+  rostTimers.push(setTimeout(() => centralRost(`${typ}_komm_${k}`, `${bas}:komm`), tKomm));
 }
 
 let tutReadyFailsafe = null;         // lång failsafe: en död/seg bänk ska aldrig låsa rummet
@@ -1167,15 +1186,27 @@ function fireFinale() {
 // SELFPLAY: servern stegar ceremonin på en fast klocka så skärm + rigg kliver i takt. Första ticket
 // öppnar scenen (beginAwards + awardCeremony); följande tick stegar ett pris var CEREMONY_STEP_MS.
 // Paus fryser takten. Avbryts av clearTimeout(cerTimer) + cer=null (omstart/omspel).
+const SKYLT_FAILSAFE_MS = 12000;   // selfplay: längsta väntan på att någon skärm visat ÖRÅD-skylten (bokslutet kan ta en stund)
+function obsSkarmar() { let n = 0; wss?.clients?.forEach(c => { if (c.readyState === 1 && c._observe) n++; }); return n > 0; }
 function startAutoCeremony() {
   clearTimeout(cerTimer);
   const total = cer ? cer.steps.length : 0;
   cerTimer = setTimeout(function open() {
     if (!cer) return;
     rigg?.beginAwards();
-    rostOradSamlas();
     broadcast({ type: 'event', event: 'awardCeremony', payload: { total } });
-    cerTimer = setTimeout(step, 3500);                                 // paus medan skärmens ÖRÅD-popup visas (3,5 s → hinner läsas som ceremoni) → sedan första priset med full tid
+    // ÖRÅD-skylten kommer på skärmen först när bokslutet spelats klart där (skärmens kö), och det tar olika lång tid.
+    // Därför väntar servern in skärmens signal (introRost 'orad_samlas', se skyltVisas) innan rösten "Örådet samlas.
+    // Hur har det gått i år?" skickas, och första priset kommer först när rösten hunnit tala klart (Klara 2026-12-21:
+    // rösten kom före skylten och skylten byttes mot priserna innan rösten var klar). Failsafe om ingen skärm svarar.
+    const ingenSkarm = !liveHumanIds().length && !obsSkarmar();
+    cer.skylt = () => {
+      if (!cer || !cer.skylt) return;
+      cer.skylt = null; clearTimeout(cerTimer);
+      rostOradSamlas(300);
+      cerTimer = setTimeout(step, 300 + rostLangdMs('orad_samlas') + 1200);   // rösten klar + ~1 s andrum → första priset
+    };
+    cerTimer = setTimeout(() => cer?.skylt?.(), ingenSkarm ? 300 : SKYLT_FAILSAFE_MS);
   }, 300);
   function step() {
     if (!cer) return;
@@ -1711,6 +1742,8 @@ wss.on('connection', ws => {
         break;
       }
       case 'introRost': {
+        // Under spelet: skärmen visar ÖRÅD-skylten (selfplay-ceremonin väntar på det, se startAutoCeremony).
+        if (m.id === 'orad_samlas' && started) { cer?.skylt?.(); break; }
         // Centralmakten-replik i introt. Bara en skärm som kör introt får be om den, bara ett vitlistat id,
         // bara före spelstart, och EN gång per replik (flera bänkar ber → servern skickar ändå bara en gång).
         if (!lag || started || !introSkarmar.has(lag) || !INTRO_ROSTER.has(m.id) || introRosterSagda.has(m.id)) break;

@@ -848,6 +848,9 @@ game.on('awardCeremony', () => run(async () => {
     + (yr ? `<div class="vl"><span class="lab">ÅR</span><span class="num2">${yr}</span></div>` : '')
     + `</div>`;
   $('ov-award').classList.add('open');   // .overlay-bakgrunden släcker ner skärmen → kvar tänd genom hela prisutdelningen.
+  // Skylten syns NU → säg till servern: den skickar "Örådet samlas. Hur har det gått i år?" först nu och väntar ut
+  // rösten innan första priset (selfplay; spelledarläget ignoreras av servern). Klara 2026-12-21.
+  realGame?.net?.introRost?.('orad_samlas');
   // SELFPLAY: håll ÖRÅD-skylten kvar KLIENTSTYRT. Serverns paus räcker inte — bokslutet (byggen/öhälsa)
   // kan dra över den, och då racar skylten mot första priset och blinkar förbi. Här står den garanterat
   // kvar innan nästa köjobb (första awardStep) får rita över. Spelledarläge: skylten stegas av spelledaren.
@@ -1081,6 +1084,9 @@ game.on('oradLage', p => {
 game.on('dilemmaOpened', p => run(async () => {
   $('ov-choose').classList.remove('open');
   await vantaPaRiggCue();
+  // Flash Ö-råd (inte spelledarens händelse på ön): kontrollrummet ska ligga kvar tills politicsDone, som i Mellan.
+  // Förr släcktes det 2,5 s efter resultatrutan → efter SISTA örådet syntes ön en stund före kröningen (Klara 2026-12-21).
+  if (E()?.getState()?.orad !== false) oradAktivt = true;
   openDilemmaModal(p);
 }));
 game.on('dilemmaResolved', p => run(async () => {
