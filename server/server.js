@@ -1213,6 +1213,22 @@ function fireFinale() {
 const SKYLT_FAILSAFE_MS = 12000;   // selfplay: längsta väntan på att någon skärm visat ÖRÅD-skylten (bokslutet kan ta en stund)
 // Finns någon ansluten spelskärm (bänk med lag, även bot-spelad, eller observatör)? Pulten räknas inte.
 function obsSkarmar() { let n = 0; wss?.clients?.forEach(c => { if (c.readyState === 1 && (c._lag || c._observe)) n++; }); return n > 0; }
+// PULTEN BORTA (Klara 2026-12-22): med spelledare väntar prisutdelningen på NÄSTA PRIS. Är ingen pult ansluten
+// (stängd med hörnet, krasch, tappat nät) stegar ceremonin själv: första steget efter PULT_BORTA_MS, sedan i
+// självspelets takt. Partiet byter INTE läge. Öppnas pulten igen landar den på aktuellt pris och tar över direkt.
+const PULT_BORTA_MS = (parseFloat(process.env.PULT_BORTA_SEK) || 60) * 1000;
+let pultBortaMs = 0, pultNastaMs = 0;
+function pultAnsluten() { for (const ws of wss.clients) if (ws.readyState === 1 && ws._pult) return true; return false; }
+function pultVakt(ms) {
+  if (!gmMode || !started || !cer || paused || pultAnsluten()) { pultBortaMs = 0; pultNastaMs = 0; return; }
+  pultBortaMs += ms;
+  if (pultBortaMs < PULT_BORTA_MS || pultBortaMs < pultNastaMs) return;
+  if (!pultNastaMs) console.log(`[spel] ingen spelledarpult ansluten på ${PULT_BORTA_MS / 1000} s — prisutdelningen stegar själv`);
+  const klart = advanceCeremony();
+  pultNastaMs = klart ? 0 : pultBortaMs + ceremonyStepMs(cer ? cer.steps.length : 1);
+}
+setInterval(() => pultVakt(1000), 1000);
+
 function startAutoCeremony() {
   clearTimeout(cerTimer);
   const total = cer ? cer.steps.length : 0;
@@ -1939,7 +1955,8 @@ wss.on('connection', ws => {
       case 'rord': { forspelMs = 0; if (startRedo) startWindowLeft = startWindowTotal; break; }   // någon är kvar vid stationen → fortsätt vänta på alla lag
       // RUMS-FLÖDE: klienten säger att den gått in i solo-tutorialen → phase='tutorial' (bara i lobby, före start).
       case 'phaseTutorial': { if (!started && phase !== 'spel') phase = 'tutorial'; break; }
-      case 'gmcmd': { try { handleGmCmd(m); } catch (e) { console.warn(`[gm] fel vid WS-kommando: ${e.message}`); } break; }
+      case 'gmcmd': { if (m.cmd === 'pultHej' || m.cmd === 'award_next') ws._pult = true;   // spelledarpulten (se pultVakt)
+        try { handleGmCmd(m); } catch (e) { console.warn(`[gm] fel vid WS-kommando: ${e.message}`); } break; }
       // Spelledarpanel → riggen (grupp B): publicera en rigg-topic direkt. Bara ecoloco/rigg/* släpps igenom.
       case 'rigcmd': { if (typeof m.topic === 'string' && m.topic.startsWith('ecoloco/rigg/')) riggSend(m.topic, (m.payload && typeof m.payload === 'object') ? JSON.stringify(m.payload) : (m.payload ?? '')); break; }
     }
@@ -2058,6 +2075,8 @@ function handleGmCmd(m) {
     }
     // (Det gamla fullt slumpade händelse-flödet 'event'/'valjEvent'/'slumpaEvent' togs bort 2026-11-19.
     //  Spelledaren styr nu händelser via DIREKTA GM-HÄNDELSER (gmEvent) + DILEMMAN/OMRÖSTNINGAR (gmDecision).)
+    case 'pultHej':      // pulten säger till när den ansluter (markeras i 'gmcmd'-fallet) → pultVakt vet att en spelledare finns
+      break;
     case 'award_next': {   // GM: stega prisutdelningen ett pris — skärm + rigg i exakt takt (delad med selfplay)
       if (!gmMode || !cer) break;
       advanceCeremony();

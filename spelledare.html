@@ -593,7 +593,7 @@ const PRISER = {
 const vNamn = id => id ? id.charAt(0).toUpperCase() + id.slice(1) : 'Standard';
 const net = new ServerNet();
 net.on('disconnected', () => { ansluten = false; award = null; render(); });
-net.on('reconnected', () => { ansluten = true; render(); });
+net.on('reconnected', () => { ansluten = true; net.gmcmd({ cmd: 'pultHej' }); render(); });   // pultHej: servern vet att en spelledarpult finns (annars stegar prisutdelningen själv efter 60 s)
 ['timer','roundStart','ohalsa','roundEnd','gameEnd','lobby','notis','voteUpdate','paused',
  'event','award','awardCeremony','awardStep','awardDone','tilllobby','tillattract','trailer','trailerDone','start','startGo','startWindow',
  'klarUpdate','tutReadyUpdate','politicsStart','politicsTimer','politicsDone','finalOrad','dilemmaOpened','proposalOpened','proposalResolved',
@@ -601,6 +601,7 @@ net.on('reconnected', () => { ansluten = true; render(); });
  'slutdelStart','slutdelQuestion','slutdelReveal','slutdelDist','slutdelDone'].forEach(ev => net.on(ev, p => onEvent(ev, p)));
 
 const first = await net.connect(null);   // åskådare (inget lag)
+net.gmcmd({ cmd: 'pultHej' });
 ansluten = true;
 if (first?.state) net.reader.S = first.state;
 kopplaLas(net);                         // låst pult (obemannad Flash): se src/pult-las.js
